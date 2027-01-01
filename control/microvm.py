@@ -165,6 +165,7 @@ class MicroVM(Service):
                         db.execute(stmt)
                 for action in ('DELETE','UPDATE'):
                     db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
+                self.initialize_profile(db)
                 for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
                     self.recover(db,b)
             from lab.cell import Template
@@ -182,6 +183,18 @@ class MicroVM(Service):
             thread.join()
         self.template.close()
         os.close(self.owner_fd)
+
+    def initialize_profile(self,db):
+        pass
+
+    def idle_due(self,db,b,now):
+        return now-b['touched']>=self.idle
+
+    def suspend(self,channel,bid,payload,timeout):
+        return channel.call('pause',None,timeout)
+
+    def paused(self,db,b,reply):
+        self.checkpoints[b['id']]=reply['checkpoint']
 
     def discard_staged(self):
         # Caller holds guard. No VM can exist until worker commits the binding.
@@ -461,7 +474,7 @@ class MicroVM(Service):
                         jobs.fail(self,db,j,j['reason'] or 'STOPPED')
                     action='stop'
                     j=None
-                elif not j and self.auto_wake and b['state']=='READY' and now-b['touched']>=self.idle:
+                elif not j and self.auto_wake and b['state']=='READY' and self.idle_due(db,b,now):
                     # Reserve a durable operation before releasing the DB lock.
                     oid=uid()
                     owner=db.execute("SELECT owner FROM vm_sessions WHERE box=?",(bid,)).fetchone()['owner']
@@ -493,7 +506,8 @@ class MicroVM(Service):
                 continue
             start=time.monotonic()
             timeout=payload.get('timeout',15)
-            reply=channel.call(action,payload.get('values'),timeout)
+            reply=(self.suspend(channel,bid,payload,timeout) if action=='pause'
+                   else channel.call(action,payload.get('values'),timeout))
             need(time.monotonic()-start<=timeout,503,'TIMEOUT')
             pulse=time.monotonic()+.5
             with self.tx() as db:
@@ -519,7 +533,7 @@ class MicroVM(Service):
                     self.finish(db,b,sample)
                 elif action in ('boot','pause','resume'):
                     if action=='pause':
-                        self.checkpoints[bid]=reply['checkpoint']
+                        self.paused(db,b,reply)
                         if payload.get('idle'):
                             db.execute("INSERT INTO sleepers VALUES(?,?)",(bid,b['revision']+1))
                     elif action=='resume':
@@ -538,7 +552,7 @@ class MicroVM(Service):
                 if j:
                     jobs.append(db,j['id'],'exit','',0)
                     db.execute("UPDATE jobs SET state='succeeded' WHERE id=?",(j['id'],))
-            if action=='stop':
+            if action=='stop' or (action=='pause' and reply.get('detach')):
                 return
 
     def finish(self,db,b,sample):

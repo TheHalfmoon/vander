@@ -201,6 +201,7 @@ if __name__=='__main__':
     p.add_argument('--hosted',action='store_true',help='Require enrolled hosted identity on provisioned PG18')
     p.add_argument('--wake-on-command',action='store_true')
     p.add_argument('--renewable-grants',action='store_true',help='Dedicated SQLite simulation or linux-dev grant profile')
+    p.add_argument('--persistent-sleep',action='store_true',help='Dedicated Firecracker VM cell with encrypted restart snapshots')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
     p.add_argument('--tenant-schema',choices=('expanded','previous'),
@@ -239,6 +240,8 @@ if __name__=='__main__':
             p.error('--renewable-grants requires dedicated SQLite simulation or linux-dev without automatic wake')
         from .grants import RenewableService
         factory=RenewableService
+    if args.persistent_sleep and (args.backend!='firecracker-dev' or args.vm_idle is None):
+        p.error('--persistent-sleep requires firecracker-dev and --vm-idle')
     if args.vm_idle is not None and args.backend!='firecracker-dev':
         p.error('--vm-idle requires firecracker-dev')
     if args.backend=='firecracker-dev':
@@ -246,6 +249,9 @@ if __name__=='__main__':
             p.error('Firecracker development requires --assets, dedicated SQLite and --vm-idle for automatic wake')
         from .microvm import MicroVM
         factory=MicroVM
+        if args.persistent_sleep:
+            from .sleep import DurableVM
+            factory=DurableVM
         extra={'assets':args.assets}
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
