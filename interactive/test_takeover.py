@@ -100,6 +100,21 @@ class Gate(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 gate.input("lab","viewer",handle,self.fail)
 
+    def test_failed_frame_audit(self):
+        from .test_recording import PNG
+        with takeover(self.sim,self.owner,self.page) as gate:
+            grant = gate.invite("lab","owner","viewer")
+            handle = gate.exchange("lab","viewer",grant)
+            with patch.object(gate,"write",side_effect=OSError), self.assertRaises(OSError):
+                gate.frame("lab","viewer",handle,lambda:PNG)
+            self.assertTrue(gate.closed)
+            with self.assertRaises(PermissionError):
+                gate.frame("lab","viewer",handle,self.fail)
+        with takeover(self.sim,self.owner,self.page) as gate:
+            report = gate.report("lab","owner")
+            self.assertEqual(report["desktop_u"],0)
+            self.assertNotIn("edit-uncertain",[row[4] for row in report["history"]])
+
     def test_audit_failure_closes_access(self):
         with takeover(self.sim, self.owner, self.page) as gate:
             token = gate.invite("lab","owner","viewer",scopes=["input"])

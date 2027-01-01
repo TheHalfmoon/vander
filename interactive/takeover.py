@@ -109,11 +109,12 @@ class _Gate(Session):
                     db.execute("UPDATE desktop_state SET version=?", (self.page.version,))
                 self.write(db, "edit" if apply else "frame", units=units, event=finish, size=size)
         except BaseException:
+            if changed or apply is None:
+                self.closed = True
+                self._clear()
             if changed:
                 # The guest may have changed before a failed commit. Refuse
                 # further access until a replacement restores the journal.
-                self.closed = True
-                self._clear()
                 try:
                     with self.sim._transaction() as db:
                         self.write(db,"edit-uncertain")

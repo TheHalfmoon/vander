@@ -85,9 +85,21 @@ def _publish(path, data):
             temp.unlink(missing_ok=True)
 
 
+def transition(scope, previous, current):
+    return b"vander-checkpoint-v1\n"+json.dumps([scope,previous,current],separators=(",",":")).encode()
+
+
+def reconcile_receipt(path, scope, previous, current, signature, key):
+    """Authenticate a separately retained transition before reopening the witness."""
+    key.verify(signature,transition(scope,previous,current))
+    require(digest(path.read_bytes())==current,"checkpoint substitution")
+    return current
+
+
 class Rehearsal:
     """The private witness is authoritative. The host DB is a replaceable projection."""
-    def __init__(self, database, witness, policy, roots, key_available, clock, *, trusted_until, revoked=()):
+    def __init__(self, database, witness, policy, roots, key_available, clock, *, trusted_until, revoked=(), retain=None):
+        self.retain = retain
         self.database, self.witness = Path(database), Path(witness)
         a, b = self.database.parent.resolve(strict=True), self.witness.parent.resolve(strict=True)
         require(a != b and a not in b.parents and b not in a.parents and self.witness.name != "operator.lock",
@@ -121,12 +133,17 @@ class Rehearsal:
                 scope, roots, withdrawn = op.db.execute("SELECT * FROM anchor").fetchone()
                 require(scope == op.scope and json.loads(roots) == sorted(op.signers), "trust domain changed")
                 op.revoked = self.revoked.union(json.loads(withdrawn))
+                op.prior_checkpoint = head
                 yield op
 
     def _commit(self, op):
         with op.db:
             op.db.execute("UPDATE anchor SET withdrawn=?", (json.dumps(sorted(op.revoked)),))
         data = op.db.serialize()
+        if self.retain is not None:
+            # The custodian atomically checks its own prior head and stores the
+            # exact bytes before acknowledging. Lost replies require recovery.
+            self.retain(op.scope,op.prior_checkpoint,data)
         _publish(self.witness, data)
         # If interrupted here, recover the new digest from trusted custody before retry.
         self._project(op)

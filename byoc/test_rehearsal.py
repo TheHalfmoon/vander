@@ -103,12 +103,38 @@ class Local(unittest.TestCase):
             self.deploy(b"never installed")
         self.assertEqual(digest(self.witness.read_bytes()), self.head)
         self.assertEqual(list(self.db.parent.iterdir()), [self.db])
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from .rehearsal import transition, reconcile_receipt
+        signer = Ed25519PrivateKey.generate()
+        public = signer.public_key()
+        held = self.root/"custodian"
+        held.mkdir(mode=0o700)
+        old = self.witness.read_bytes()
+        def retain(scope,previous,data):
+            self.assertEqual(previous,self.head)
+            self.assertEqual(scope,self.f.op.scope)
+            with closing(sqlite3.connect(held/"archive")) as db,db:
+                db.execute("CREATE TABLE history(previous TEXT PRIMARY KEY,data BLOB,signature BLOB)")
+                db.execute("INSERT INTO history VALUES(?,?,?)",(previous,data,
+                    signer.sign(transition(scope,previous,digest(data)))))
+        self.operator.retain = retain
         newer = replace(self.f.grant, epoch=2)
         with patch.object(self.operator,"_project",side_effect=InterruptedError), self.assertRaises(InterruptedError):
             self.delegate(newer, self.head)
         with self.assertRaisesRegex(PermissionError, "checkpoint"):
             self.delegate(newer, self.head)
-        latest = digest(self.witness.read_bytes())
+        self.operator.retain = None
+        del signer
+        with closing(sqlite3.connect(held/"archive")) as db:
+            data,sig = db.execute("SELECT data,signature FROM history WHERE previous=?",(self.head,)).fetchone()
+        args = self.witness,self.f.op.scope,self.head,digest(data),sig,public
+        self.witness.write_bytes(old)
+        with self.assertRaisesRegex(PermissionError,"substitution"):
+            reconcile_receipt(*args)
+        with self.assertRaises(InvalidSignature):
+            reconcile_receipt(*args[:3],digest(old),sig,public)
+        self.witness.write_bytes(data)
+        latest = reconcile_receipt(*args)
         self.delegate(replace(newer,epoch=3),latest)
         with closing(sqlite3.connect(self.db)) as db:
             self.assertEqual(db.execute("SELECT seq FROM events ORDER BY rowid").fetchall(), [(1,),(2,),(3,)])
