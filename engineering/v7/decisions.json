@@ -13,9 +13,9 @@
     "review_sha": "2abbacb52218bd811e8c87808cef2618c21b84cf"
   },
   "R028": {
-    "sha": "3424a909900512c8d1b0a8266569d142b4788f5d",
+    "sha": "c55fb0116eb382d64a1a0500e82884571e93a925",
     "evidence": "engineering/v7/wire.md",
-    "review_evidence": "engineering/v7/wire-review.md",
+    "review_evidence": "engineering/v7/identity-review.md",
     "implementation": "pass",
     "integration": "pass",
     "test": "pass",
@@ -23,6 +23,19 @@
     "classification": "A",
     "remaining": "none",
     "external_dependency": "none",
-    "review_sha": "2fe88f529d0d7fde576cecea0c09baa246f066f9"
+    "review_sha": "e37fbb670f1b6c04f1248aa0bf7fde9b33374b2f"
+  },
+  "R029": {
+    "sha": "4b157f287945936d3190dd1b57c2572dd7025e08",
+    "evidence": "engineering/v7/identity.md",
+    "review_evidence": "engineering/v7/identity-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Qualify the trusted adapter against an authorized managed tenant and independent security assessment.",
+    "external_dependency": "Managed IdP tenant and security review",
+    "review_sha": "e37fbb670f1b6c04f1248aa0bf7fde9b33374b2f"
   }
 }
