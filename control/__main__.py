@@ -11,40 +11,42 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit,parse_qsl
 from .store import BASE,Problem,need
 from .service import Service
+from . import wire
 
 FILES={'/overview':('web/overview.html','text/html'),'/overview.js':('web/overview.js','application/javascript'),
        '/overview.css':('web/overview.css','text/css'), '/':('web/index.html','text/html'),'/web/style.css':('web/style.css','text/css'),
-       '/web/app.js':('web/app.js','application/javascript'),'/openapi.json':('docs/vander/api.json','application/json')}
+       '/web/app.js':('web/app.js','application/javascript')}
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
     def handle_api(self):
+        for name in ('Host','Origin','Authorization','Content-Length','Content-Type','Idempotency-Key','If-Match'):
+            need(len(self.headers.get_all(name,[]))<=1)
         host='127.0.0.1:'+str(self.server.server_port)
         need(self.headers.get('Host')==host,403,'HOST')
         need(self.headers.get('Origin','http://'+host)=='http://'+host,403,'ORIGIN')
         u=urlsplit(self.path)
+        if u.path=='/openapi.json' and self.command=='GET':
+            return 200,self.server.openapi,'application/json'
         if u.path in FILES and self.command=='GET':
             file,mime=FILES[u.path]
             return 200,(BASE.parent/file).read_bytes(),mime
         self.server.admit()
         auth=self.headers.get('Authorization','')
-        need(auth.startswith('Bearer '),401,'AUTH')
-        size=int(self.headers.get('Content-Length','0'))
-        need(0<=size<=400000 and 'Transfer-Encoding' not in self.headers,413,'SIZE')
-        data=json.loads(self.rfile.read(size).decode('utf8')) if size else {}
+        need(auth.startswith('Bearer ') and auth[7:] and auth.isascii(),401,'AUTH')
+        data,query=wire.parse_request(self,u)
         statement=re.fullmatch(r'/v1/tasks/([a-z0-9-]{1,48})/statement',u.path)
         if statement:
             from .evidence import export
-            need(self.command=='GET' and not size and not u.query,405,'METHOD')
             service=self.server.service
             need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
             need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
             return 200,json.dumps(export(service,statement[1],self.server.statement_key)).encode(),'application/json'
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
-            dict(parse_qsl(u.query,max_num_fields=10)))
+            query)
         if u.path.endswith('/events') and self.server.service.mode in ('linux-dev','firecracker-dev'):
             return status,self.stream(u,auth[7:],out),'text/event-stream'
         if u.path.endswith('/events'):
@@ -98,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError,Problem):
             self.close_connection=True
 
-    do_GET=do_POST=do_DELETE=do_PUT=dispatch
+    do_GET=do_POST=do_DELETE=do_PUT=do_PATCH=do_OPTIONS=dispatch
 
 class Server(ThreadingHTTPServer):
     def __init__(self,service,port=0,*,statement_key=None):
@@ -106,6 +108,9 @@ class Server(ThreadingHTTPServer):
             need(type(statement_key) is bytes and len(statement_key)==32,400,'SIGNING_KEY')
         self.statement_key=statement_key
         self.service=service
+        spec=wire.document(service)
+        self.openapi=json.dumps(spec,separators=(',',':')).encode()
+        self.routes=wire.routes(spec)
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
         self.lock=threading.Lock()
@@ -182,6 +187,8 @@ if __name__=='__main__':
     p.add_argument('--assets',help='Verified guest assets directory for firecracker-dev')
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--wake-on-command',action='store_true')
+    p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
+                   help='Seconds before an idle trusted VM sleeps and wakes on command')
     pg=p.add_mutually_exclusive_group()
     pg.add_argument('--reuse-postgres',action='store_true')
     pg.add_argument('--pool-size',type=int)
@@ -202,16 +209,20 @@ if __name__=='__main__':
     from .pool import PooledPostgres
     factory=PooledPostgres if args.pool_size is not None else SerialPostgres if args.reuse_postgres else Service
     extra={}
+    if args.vm_idle is not None and args.backend!='firecracker-dev':
+        p.error('--vm-idle requires firecracker-dev')
     if args.backend=='firecracker-dev':
         if not args.assets or args.provisioned or args.pool_size or args.reuse_postgres or args.wake_on_command:
-            p.error('Firecracker development requires --assets, dedicated SQLite and explicit resume')
+            p.error('Firecracker development requires --assets, dedicated SQLite and --vm-idle for automatic wake')
         from .microvm import MicroVM
         factory=MicroVM
         extra={'assets':args.assets}
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
                     **({'pool_size':args.pool_size} if args.pool_size is not None else {}))
-    service.auto_wake=args.wake_on_command
+    service.auto_wake=args.wake_on_command or args.vm_idle is not None
+    if args.vm_idle is not None:
+        service.idle=args.vm_idle
     if args.linux_fixture:
         from .linux import run
         run('check')
