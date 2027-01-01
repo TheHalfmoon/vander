@@ -17,6 +17,7 @@ CG=Path('/sys/fs/cgroup')
 BOOT=Path('/proc/sys/kernel/random/boot_id')
 MODE='firecracker-dev'
 HOLD=600
+MAX_COMMANDS=256
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS vm_sessions(box text PRIMARY KEY REFERENCES boxes,owner text REFERENCES credentials,
  epoch text UNIQUE NOT NULL,boot text NOT NULL,scope text,sequence integer DEFAULT 0 NOT NULL);
@@ -213,9 +214,16 @@ class MicroVM(Service):
         bid=b['id']
         v=db.execute('SELECT * FROM vm_sessions WHERE box=?',(bid,)).fetchone()
         need(v,503,'UNKNOWN_SESSION')
+        # The scope is committed before boot. A missing binding is safe only
+        # before the first dispatch, never for a previously measured launch.
+        if not v['scope']:
+            need(b['state']=='STARTING' and not latest(db,bid) and not db.execute(
+                "SELECT 1 FROM jobs WHERE box=? AND lease IS NOT NULL",(bid,)).fetchone(),
+                503,'SCOPE_UNVERIFIED')
         if not gone(v['boot'],v['scope']):
-            db.execute("UPDATE boxes SET state='QUARANTINE' WHERE id=?",(bid,))
-            self.audit(db,'controller','await-fence',bid)
+            if b['state']!='QUARANTINE':
+                db.execute("UPDATE boxes SET state='QUARANTINE' WHERE id=?",(bid,))
+                self.audit(db,'controller','await-fence',bid)
             return
         j=jobs.active(db,bid)
         if j:
@@ -272,6 +280,8 @@ class MicroVM(Service):
                 need(match=='"'+str(b['revision'])+'"',412,'REVISION')
                 need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
             if action=='commands':
+                need(db.execute("SELECT count(*) n FROM operations WHERE box=? AND action='commands'",
+                                (bid,)).fetchone()['n']<MAX_COMMANDS,422,'JOB_LIMIT')
                 validate(data,'Exec')
                 need('files' in scopes,403,'SCOPE')
                 argv=data['argv']

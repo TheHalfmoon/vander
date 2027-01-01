@@ -8,6 +8,78 @@ from .policy import Limits
 from .evidence import archive,history,verify,signature
 from clients.vander import Client,APIError
 
+
+def _controller():
+    """Dedicated subprocess with its own SQLite file. No HTTP listener or inherited keys."""
+    from .microvm import MicroVM
+    db, owner, key, spec = json.loads(sys.stdin.readline())
+    vm = MicroVM(db, owner, mode="firecracker-dev", assets=os.environ["VANDER_CELL_ASSETS"])
+    try:
+        token = vm.request("POST", "/v1/keys", owner, dict(
+            task="demo-task", project="demo", ttl_s=600, scopes=["run", "read", "files", "stop"]), uid())[1]["token"]
+        ticket = vm.request("POST", "/v1/sandboxes", token, spec, key)[1]
+        until = time.monotonic()+20
+        while time.monotonic() < until:
+            op = vm.request("GET", "/v1/operations/"+ticket["id"], token)[1]
+            if op["status"] == "succeeded":
+                print(json.dumps([ticket,token]), flush=True)
+                sys.stdin.readline()
+                return
+            if op["status"] != "pending":
+                raise RuntimeError("guest did not boot")
+            time.sleep(.05)
+        raise TimeoutError("boot timeout")
+    finally:
+        vm.close()
+
+
+@unittest.skipUnless(sys.platform=='linux' and os.getenv('VANDER_CELL_ASSETS'),'requires explicitly provisioned KVM fixture')
+class Crash(unittest.TestCase):
+    def test_sigkill(self):
+        import select, signal, sqlite3, subprocess
+        from contextlib import closing
+        from .microvm import MicroVM, gone, HOLD
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder)/"kill.db"
+            owner,key = uid(),uid()
+            spec = dict(task="demo-task",template="summary-v1",budget_u=1000,ttl_s=45)
+            with subprocess.Popen([sys.executable,"-B","-c","from control.test_microvm import _controller; _controller()"],
+                                  stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as child:
+                try:
+                    print(json.dumps([str(db),owner,key,spec]),file=child.stdin,flush=True)
+                    self.assertTrue(select.select([child.stdout],[],[],25)[0])
+                    ticket,token = json.loads(child.stdout.readline())
+                    with closing(sqlite3.connect(db)) as con:
+                        boot,scope = con.execute("SELECT boot,scope FROM vm_sessions").fetchone()
+                        self.assertTrue(scope)
+                        self.assertFalse(gone(boot,scope))
+                        self.assertGreater(con.execute("SELECT pids FROM vm_samples WHERE n=1").fetchone()[0],0)
+                        self.assertEqual(con.execute("SELECT held FROM budgets WHERE id='task/demo-task'").fetchone()[0],HOLD)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=4)
+                self.assertEqual(child.returncode,-signal.SIGKILL)
+            secret = os.urandom(32)
+            for _ in range(2):
+                with closing(MicroVM(db,owner,mode="firecracker-dev",assets=os.environ["VANDER_CELL_ASSETS"])) as vm:
+                    self.assertEqual(vm.request("POST","/v1/sandboxes",token,spec,key)[1],ticket)
+                    until=time.monotonic()+10
+                    while not gone(boot,scope) and time.monotonic()<until:
+                        time.sleep(.05)
+                    self.assertTrue(gone(boot,scope))
+                    vm.sweep()
+                    vm.sweep()
+                    self.assertEqual(vm.request("GET","/v1/sandboxes/"+ticket["resource"],token)[1]["state"],"TERMINATED")
+                    with vm.tx() as con:
+                        for sql,n in (("SELECT count(*) n FROM boxes",1),
+                                      ("SELECT count(*) n FROM audit WHERE action='fenced-waiver'",1),
+                                      ("SELECT count(*) n FROM audit WHERE action='boot'",1),
+                                      ("SELECT count(*) n FROM journal WHERE debit!=0",0),
+                                      ("SELECT count(*) n FROM budgets WHERE held!=0 OR spent!=0",0)):
+                            self.assertEqual(con.execute(sql).fetchone()["n"],n)
+                    self.assertEqual(archive(vm,"demo-task",secret)["net_u"],0)
+
 @unittest.skipUnless(sys.platform=='linux' and os.getenv('VANDER_CELL_ASSETS'),'requires explicitly provisioned KVM fixture')
 class Journey(unittest.TestCase):
     def setUp(self):
@@ -60,6 +132,9 @@ class Journey(unittest.TestCase):
             c.write(box,'data.json','[11,23,-4]')
             first=json.loads(list(c.run(box,['json-summary','data.json']))[0]['data'])
             self.assertEqual((first['sum'],first['sequence']),(30,1))
+            from unittest.mock import patch
+            with patch("control.microvm.MAX_COMMANDS",1), self.assertRaises(APIError):
+                c.start(box,['last-result'])
             c.pause(box)
             checkpoint=c.samples(box)['items'][-1]
             self.assertEqual(checkpoint['pids'],0)
