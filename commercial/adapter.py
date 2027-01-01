@@ -9,8 +9,9 @@ TRIAL = 2_000_000  # micro-USD
 MONTH = 30 * 86400
 FEE = 1_000_000  # test fixture only
 PROJECTS = tuple(f"test-{n}" for n in range(1, 6))
-MONEY = {"settle", "refund", "reserve", "finish"}
-ACTIONS = MONEY | {"consent-v1", "withdraw", "verify", "decline", "trial",
+PROVIDER = {"provider-refund", "case-open", "case-won", "case-lost"}
+MONEY = {"settle", "refund", "reserve", "finish"} | PROVIDER
+ACTIONS = MONEY | {"consent-v1", "consent-v2", "terms-v2", "withdraw", "verify", "decline", "trial",
                    "subscribe", "cancel", "dispute", "appeal", "clear"}
 
 
@@ -18,6 +19,11 @@ ACTIONS = MONEY | {"consent-v1", "withdraw", "verify", "decline", "trial",
 class Wallet:
     at: int = 0
     consent: bool = False
+    version: int = 1
+    acceptance: int = 0
+    contested: int = 0
+    chargebacks: int = 0
+    shortfall: int = 0
     verified: bool = False
     review: str = "open"
     granted: int = 0
@@ -39,9 +45,29 @@ class Wallet:
         self.at = at
         if self.held and at >= self.deadline:
             self.release()  # no metered work was finalized in this simulation
-        if action == "withdraw":
+        if action == "terms-v2" and self.version == 2:
+            return "already-current"
+        if action in ("withdraw", "terms-v2"):
+            if action == "terms-v2":
+                self.version = 2
             self.consent = False
+            self.acceptance = 0
+            self.verified = False
+            self.until = 0
             self.release()
+        elif action == "case-open":
+            self.contested += amount
+            self.release()
+        elif action in ("case-won", "case-lost"):
+            if amount > self.contested:
+                return "invalid-transition"
+            self.contested -= amount
+            if action == "case-lost":
+                recovered = min(amount, self.paid)
+                self.paid -= recovered
+                self.chargebacks += amount
+                self.shortfall += amount - recovered
+                self.until = 0
         elif action == "dispute":
             self.review = "disputed"
             self.release()
@@ -51,14 +77,26 @@ class Wallet:
             self.review = "open"
         elif action == "cancel":
             self.until = 0
+        elif action == "provider-refund":
+            self.release()
+            recovered = min(amount, self.paid)
+            self.paid -= recovered
+            self.refunded += amount
+            self.shortfall += amount - recovered
+            if self.shortfall:
+                self.until = 0
         elif action == "refund":
             if self.held or amount > self.paid:
                 return "unavailable"
             self.paid -= amount
             self.refunded += amount
-        elif self.review != "open":
+        elif self.review != "open" or self.contested or self.shortfall:
             return "suspended"
-        elif action == "consent-v1":
+        elif action in ("consent-v1", "consent-v2"):
+            if action != f"consent-v{self.version}":
+                return "wrong-version"
+            if not self.consent:
+                self.acceptance = event
             self.consent = True
         elif not self.consent:
             return "consent-required"
@@ -67,11 +105,11 @@ class Wallet:
             if not self.verified:
                 self.release()
                 return "declined"
+        elif action == "trial" and self.granted:
+            return "already-granted"
         elif not self.verified:
             return "verification-required"
         elif action == "trial":
-            if self.granted:
-                return "already-granted"
             self.granted = self.promo = TRIAL
         elif action == "settle":
             if self.settled + amount > 10_000_000:
@@ -106,7 +144,8 @@ class Wallet:
 
     def snapshot(self):
         total = self.granted + self.settled
-        if total != self.promo + self.paid + self.usage + self.fees + self.refunded:
+        if total + self.shortfall != (self.promo + self.paid + self.usage + self.fees
+                                     + self.refunded + self.chargebacks):
             raise RuntimeError("unbalanced ledger")
         return dict(asdict(self), available=self.promo + self.paid - self.held,
                     subscribed=self.until > self.at)
@@ -128,7 +167,33 @@ class Simulator:
 
     def post(self, project, event, action, at, amount=0, job=0):
         """Use a fixed synthetic clock in seconds and integer micro-USD."""
+        if action in PROVIDER:
+            raise ValueError("signed provider notification required")
         return self._post(project, event, action, at, amount, job, None)
+
+    def history(self, project):
+        """Return verified consent decisions, declines and economic events in commit order."""
+        if project not in PROJECTS:
+            raise ValueError("unknown project")
+        with self._transaction() as db:
+            records = []
+            self.replay(db, project, records)
+            return records
+
+    @staticmethod
+    def replay(db, project, records=None):
+        state = Wallet()
+        for prior_id, raw, receipt in db.execute(
+                "SELECT event,request,receipt FROM events WHERE project=? ORDER BY seq", (project,)):
+            prior = json.loads(receipt)
+            request = json.loads(raw)
+            status = state.apply(prior_id, *request)
+            if (prior_id != prior["event"] or project != prior["project"]
+                    or status != prior["status"] or state.snapshot() != prior["wallet"]):
+                raise RuntimeError("replay mismatch")
+            if records is not None:
+                records.append(dict(prior, request=request))
+        return state
 
     @contextmanager
     def _transaction(self):
@@ -158,14 +223,7 @@ class Simulator:
             if old:
                 if old[0] != request:
                     raise ValueError("event conflict")
-            state = Wallet()
-            for prior_id, raw, receipt in db.execute(
-                    "SELECT event,request,receipt FROM events WHERE project=? ORDER BY seq", (project,)):
-                prior = json.loads(receipt)
-                status = state.apply(prior["event"], *json.loads(raw))
-                if (prior_id != prior["event"] or project != prior["project"]
-                        or status != prior["status"] or state.snapshot() != prior["wallet"]):
-                    raise RuntimeError("replay mismatch")
+            state = self.replay(db, project)
             if old:
                 return json.loads(old[1])
             status = state.apply(event, action, at, amount, job)
