@@ -22,7 +22,7 @@ else:
 
 def exercise(root, assets, package, setup_only):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
-    for name in ("manage.py", "cell.py"):
+    for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
     shutil.copyfile(package, root / "release.zip")
     key = Ed25519PrivateKey.generate()

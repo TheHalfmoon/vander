@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manage
+import upgrade
 from manage import check
 
 VM = "firecracker-dev"
@@ -105,7 +106,7 @@ def preflight(mode, tmp, limits):
 
 def database(home, cfg):
     name = cfg.get("database", "data.db")
-    check(name in ("data.db", "data-v3.db"), "Invalid database generation")
+    check(upgrade.database_name(name), "Invalid database generation")
     return home / name
 
 
@@ -219,6 +220,8 @@ def operate(home, cfg, args, tmp):
     db = database(home, cfg)
     mode = cfg["mode"]
     check(mode in MODES, "Unsupported backend")
+    if mode != VM and (action == "rollback" or (action == "upgrade" and not args.from_v2)):
+        return upgrade.transition(home, cfg, args, tmp, db, stage, verify, preflight, publish)
     if action != "setup":
         check(db.is_file() and not db.is_symlink(), "Missing database")
         with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
@@ -228,13 +231,10 @@ def operate(home, cfg, args, tmp):
                   "VM cells require forward-only signed updates")
     if action in ("setup", "upgrade"):
         stage(home, cfg, args)
-    elif action == "rollback":
-        check(cfg["previous"], "No previous version")
-        cfg.update(active=cfg["previous"], previous=None)
     release = cfg["active"]
     verify(cfg["key"], release)
     root = tmp / "release"
-    manage.install(home / (release["sha"] + ".zip"), root, release["sha"])
+    upgrade.install(home, release, root, historical=mode != VM and action not in ("setup", "upgrade"))
     manage.ROOT = root
     sys.path.insert(0, str(root))
     from control.policy import Limits
@@ -257,7 +257,7 @@ def operate(home, cfg, args, tmp):
         manage.snapshot(db, args.destination)
         print(manage.checksum(args.destination))
         return
-    if action in ("upgrade", "rollback"):
+    if action == "upgrade":
         Service, _ = preflight(mode, tmp, limits)
         copy = tmp / "test.db"
         migrate = action == "upgrade" and args.from_v2
@@ -305,7 +305,7 @@ def remove_managed(home, db):
     managed = {"data.db", "lock", "owner", "cell.json", db.name}
     files = list(home.iterdir())
     check(all(p.is_file() and not p.is_symlink() and
-              (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
+              (p.name in managed or upgrade.managed(p.name) or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
           "Unexpected files. Inspect before removal")
     for path in files:
         if path.name != "lock":
@@ -380,6 +380,7 @@ def main():
         return diagnostics(home, json.loads((home / "cell.json").read_bytes()), args.action == "health")
     with exclusive(home):
         cfg = json.loads((home / "cell.json").read_bytes())
+        upgrade.recover(home, cfg)
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
             operate(home, cfg, args, Path(tmp))
     if args.action == "uninstall":

@@ -32,7 +32,7 @@ GROUPS = {
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
-    "distribution": "cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
+    "distribution": "upgrade.py test_upgrade.py cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
     "lab": "__init__.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
@@ -50,7 +50,7 @@ REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
 
 
-REQUIRED.update({"supply/provenance.py", "supply/runtime.spdx.json", "supply/notices.txt",
+REQUIRED.update({"distribution/upgrade.py", "supply/provenance.py", "supply/runtime.spdx.json", "supply/notices.txt",
                  "supply/firecracker/THIRD-PARTY", "runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
                  "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",

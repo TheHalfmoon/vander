@@ -4,7 +4,7 @@ Use one unprivileged operator on one host with a private parent directory on enc
 
 ## Signed installation
 
-From a clean reviewed checkout run `python -B distribution/test_cell.py` and `python -B distribution/test_release.py`. Build as below with `python -B distribution/manage.py bundle ../vault/vander.zip`. Authenticate the two bootstrap files `cell.py` and `manage.py` independently before placing them in the vault. Run these examples from the vault. On the offline signing station only, use a protected raw 32-byte Ed25519 private key. Set a new increasing sequence for each release.
+From a clean reviewed checkout run `python -B distribution/test_cell.py` and `python -B distribution/test_release.py`. Build as below with `python -B distribution/manage.py bundle ../vault/vander.zip`. Authenticate the three bootstrap files `cell.py`, `manage.py` and `upgrade.py` independently before placing them in the vault. Run these examples from the vault. On the offline signing station only, use a protected raw 32-byte Ed25519 private key. Set a new increasing sequence for each release.
 
 ```sh
 python -I -B cell.py sign vander.zip release.json signing.key 1
@@ -25,7 +25,7 @@ In another terminal run `python -I -B cell.py health node` to probe the UI, unau
 
 Use a trusted, unprivileged x86-64 Linux development account with KVM access, delegated user systemd scopes, CPU, memory and PID controllers, a static C compiler toolchain and at least 768 MiB temporary space. Stage the pinned Firecracker, jailer, guest kernel and guest modules separately. Keep them in a private directory outside both the application home and the checkout. Never put binaries, keys or customer data into the release ZIP. The jailer artifact is verified but unused. This mode runs only a fixed synthetic calculation with no production isolation claim.
 
-Use the independently authenticated V4 bootstrap scripts and signed ZIP described above. From the private vault run
+Use the independently authenticated bootstrap scripts and signed ZIP described above. From the private vault run
 
 ```sh
 python3 -I -B cell.py setup vm vander.zip release.json trusted.pub --mode firecracker-dev --assets ../dev-assets
@@ -50,7 +50,7 @@ python -I -B cell.py upgrade node next.zip next.json
 python -I -B cell.py diagnose node
 ```
 
-Upgrade checks the new runtime and sweeps a validated database copy before atomically changing the active package. Use `python -I -B cell.py rollback node` to return once to the previous compatible code after draining. Both releases use the same database to preserve writes and revocations. Cross-schema migrations are unsupported. Restart with serve and check health. For recovery use `python -I -B cell.py setup recovered next.zip next.json trusted.pub --restore backup.db BACKUP_DIGEST` with a fresh signature, matching mode and limits. Follow the quarantine guidance below before starting the restored instance. A new owner is generated. Never run both copies against the same clients.
+Use the next signed sequence after the highest installed sequence. Upgrade verifies the installed archive, tests the new runtime, checks a drained database copy with both readers and atomically selects the new package and database in `cell.json`. The only grandfathered package is the exact V6 simulation or Linux worker bundle pinned in `upgrade.py`, for existing installations or a compatible rollback. New setups and incoming packages require current provenance. Use `python -I -B cell.py rollback node` to return once to the previous compatible code after draining. Rollback copies the latest state to a fresh database and restores its prior SQLite user_version marker. Both directions preserve writes and revocations. Incompatible schemas need a separate migration. Failed or interrupted attempts leave the last published pair authoritative. Run backup under the launcher lock to recover and inspect `migration.json` before retrying. Keep enough space for retained database generations and protect them as backups until uninstall. Restart with serve and check health. For recovery use `python -I -B cell.py setup recovered next.zip next.json trusted.pub --restore backup.db BACKUP_DIGEST` with a fresh signature, matching mode and limits. Follow the quarantine guidance below before starting the restored instance. A new owner is generated. Never run both copies against the same clients.
 
 After drain and archival, `python -I -B cell.py uninstall node --delete-data` removes managed packages, owner, configuration and database. It refuses unknown files. This is logical deletion. Retire detached backups, exports and encryption keys separately under your retention policy.
 

@@ -21,7 +21,7 @@ class Cell(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        for name in ("manage.py", "cell.py"):
+        for name in ("manage.py", "cell.py", "upgrade.py"):
             shutil.copyfile(Path(__file__).with_name(name), self.root / name)
         key = Ed25519PrivateKey.generate()
         (self.root / "private").write_bytes(key.private_bytes_raw())
