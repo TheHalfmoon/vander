@@ -114,6 +114,16 @@ class Vault:
                        (int(time.time()), sid))
             return dict(db.execute(f"SELECT {_RECEIPT} FROM snapshots WHERE sid=?", (sid,)).fetchone())
 
+    def discard_pending(self, sid, binding):
+        """Only the sole writer of this snapshot can abandon its registration."""
+        _validate(sid,binding)
+        with self._tx() as db:
+            row = db.execute("SELECT binding FROM snapshots WHERE sid=?", (sid,)).fetchone()
+        if row is None:
+            portable.remove(self.directory,sid)
+        elif row[0] != binding or not self.verify(self.destroy(sid,binding,"orphan")):
+            raise PermissionError("registration disposal unverified")
+
     def reconcile(self, live):
         """Only under the controller's exclusive lock, before any worker starts."""
         import re

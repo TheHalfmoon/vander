@@ -106,12 +106,12 @@ class Appeal(unittest.TestCase):
         with vm.tx() as db:
             db.execute("INSERT INTO boxes VALUES('a','demo-task','TERMINATED',1,1,1,NULL,NULL)")
             db.executemany("INSERT INTO movements VALUES('a',?,'2026-01-01',0,0)",
-                           ((i,) for i in range(ops.MAX_LEDGER_ROWS)))
+                           ((i,) for i in range(8192)))
             db.executemany("INSERT INTO budgets(id,cap) VALUES(?,1)",
                            ((k,) for k in ("box/a","period/demo-org/2026-01-01","period/demo-org/2026-01")))
             db.executemany("INSERT INTO budgets(id,cap) VALUES(?,1)",
-                           ((str(i),) for i in range(ops.MAX_LEDGER_ROWS-7)))
-        with self.assertRaisesRegex(Problem, "RECONCILIATION_LIMIT"):
+                           ((str(i),) for i in range(8192-7)))
+        with patch.object(ops,"MAX_STEPS",3), self.assertRaisesRegex(Problem, "RECONCILIATION_PENDING"):
             ops.confirm(vm, owner, case)
         with vm.tx() as db:
             db.execute("DELETE FROM budgets WHERE id='0'")
@@ -125,12 +125,10 @@ class Appeal(unittest.TestCase):
         ops.configure_reviewer(vm, self.public)
         signature = self.signer.sign(ops.appeal_request(vm, owner, case))
         with vm.tx() as db:
-            db.execute("INSERT INTO movements VALUES('a',?,'2026-01-01',0,0)", (ops.MAX_LEDGER_ROWS,))
-        with self.assertRaisesRegex(Problem, "RECONCILIATION_LIMIT"):
-            ops.confirm(vm, owner, case)
-        with self.assertRaisesRegex(Problem, "RECONCILIATION_LIMIT"):
-            ops.reinstate(vm, owner, case, signature)
-        self.assertEqual(ops.inspect(vm, owner, case)["state"], "confirmed")
+            db.execute("INSERT INTO movements VALUES('a',?,'2026-01-01',0,0)", (8192,))
+        ops.confirm(vm, owner, case)
+        ops.reinstate(vm, owner, case, signature)
+        self.assertEqual(ops.inspect(vm, owner, case)["state"], "reinstated")
 
 
 @unittest.skipUnless(sys.platform == "linux" and os.getenv("VANDER_CELL_ASSETS"), "requires KVM assets")

@@ -1,0 +1,3 @@
+# R042 implementation readiness
+
+The independent reviewer identified a major gap between vault registration and committing the controller's frozen record. A failed acknowledgement could leave a live key after incident confirmation. The controller now persists a pending identity before registration and transfers it atomically to the frozen row. Sealing discards incomplete registrations and verifies disposal. Confirmation checks the pending table too. The new KVM fault test raises after successful registration while suspending, then checks confirmation, file removal and refused key retrieval. The reviewer rechecked the correction and reported no remaining major finding in this path. C pending sustained-write, fleet and broader abuse-operations validation.

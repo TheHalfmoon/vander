@@ -1,5 +1,6 @@
-"""Read-only launch preparation and unprivileged negative tests for Jailer 1.19.0."""
-from dataclasses import dataclass
+"""Guardian-bound Jailer acceptance, read-only host checks and delegated user drills."""
+from dataclasses import asdict, dataclass
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -13,7 +14,8 @@ import tempfile
 
 from supply.origin import LOCK
 from .adapter import Launch
-from .firecracker import Journal
+from . import guardian
+from .firecracker import Journal, Machine, Peer, UnixAPI
 from .trial import measure
 
 HELP_SHA256 = "b63240b7dddae506620d55a5314baf921591197c4a3d5a04e541e088a7acef7d"
@@ -200,6 +202,45 @@ class Plan:
         if members() != tids:
             raise PermissionError("task membership changed")
 
+    def observe(self, pid, expected_denials=0):
+        """Require the root drive and controller to refer to the same device."""
+        usage = self.verify_scope(pid)
+        disk = self.root / "rootfs"
+        if disk.resolve(strict=True) != disk:
+            raise PermissionError("aliased backing file")
+        info = disk.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not info.st_size
+                or (os.major(info.st_dev), os.minor(info.st_dev)) != (self.major, self.minor)):
+            raise PermissionError("unexpected backing device")
+        scope = CGROUP / self.parent
+        for name in ("memory.current", "pids.current", "memory.events", "pids.events", "io.stat"):
+            _trusted(scope / name, stat.S_ISREG)
+        memory = int((scope / "memory.current").read_text("ascii"))
+        pids = int((scope / "pids.current").read_text("ascii"))
+        if (not 0 < memory <= 4352 << 20 or not 1 <= pids <= 256
+                or _counters(scope / "memory.events")["oom_kill"]
+                or _counters(scope / "pids.events")["max"] != expected_denials):
+            raise PermissionError("invalid running scope")
+        device = f"{self.major}:{self.minor}"
+        io = {}
+        for row in (scope / "io.stat").read_text("ascii").splitlines():
+            if not row.strip():
+                continue
+            name, *counters = row.split()
+            if name in io:
+                raise PermissionError("duplicate device")
+            values = {}
+            for pair in counters:
+                field, value = pair.split("=")
+                if field in values or not value.isdecimal():
+                    raise PermissionError("invalid device counter")
+                values[field] = int(value)
+            io[name] = values
+        if device not in io or any(any(r.values()) for d,r in io.items() if d != device):
+            raise PermissionError("unverified device activity")
+        return dict(cpu_us=usage, memory=memory, pids=pids,
+                    **{k:io[device][k] for k in ("rbytes","wbytes","rios","wios")})
+
     def verify_removed(self):
         """Additional observation after an independent fence. Never delete on uncertain identity."""
         if BOOT.read_text("ascii").strip() != self.launch.boot:
@@ -258,6 +299,146 @@ class Reservations:
             raise PermissionError("independent fence missing")
         plan.verify_removed()
         self._journal._set(key, "RETIRED")
+
+
+    def drain(self, *plans):
+        """Retry interrupted pair cleanup without ever relaunching an owner."""
+        pending = []
+        for plan in plans:
+            if self.state(plan) in ("RESERVED", "RETIRED"):
+                continue
+            # Persist uncertainty before any RPC, including after a lost start reply.
+            self._journal._set(plan.launch, "QUARANTINE")
+            pending.append(plan)
+        failed = []
+        for plan in pending:
+            def fenced(key):
+                reply = guardian.exchange("fence-and-clean", key)
+                return (reply.get("fenced") is True and reply.get("owners") == []
+                        and reply.get("clean") is True)
+            try:
+                self.confirm_cleanup(plan, fenced)
+            except Exception as error:
+                failed.append(error)
+        if failed:
+            raise ExceptionGroup("guardian cleanup unconfirmed", failed)
+
+    def qualify_pair(self, left, right, host, image):
+        """Two empty scopes, two guardian decisions, two live canaries, no customer grant."""
+        plans = left, right
+        if (any(self.state(p) != "RESERVED" for p in plans)
+                or left.launch.boot != right.launch.boot or left.uid == right.uid
+                or left.gid == right.gid or left.launch.identity == right.launch.identity
+                or not re.fullmatch("[A-Za-z0-9-]{1,64}",host)
+                or not re.fullmatch("[a-f0-9]{64}",image)):
+            raise PermissionError("invalid isolation pair")
+        if LOCK["launch"] != "QUALIFIED":
+            raise PermissionError("release HOLD")
+        results = []
+        with ExitStack() as stack:
+            stack.callback(self.drain, *plans)
+            for plan in plans:
+                self.prepare_once(plan)
+            for plan in plans:
+                key = plan.launch
+                # The remote guardian, never this client, owns the root invocation.
+                policy = dict(uid=plan.uid, gid=plan.gid, limits=plan.limits, root=str(plan.root))
+                approved = guardian.exchange("bind-isolation", key, host=host, image=image, policy=policy)
+                if approved.get("bound") is not True:
+                    raise PermissionError("policy not bound")
+                peer = guardian.provision(key,host,image)
+                pid = peer["pid"]
+                if (type(pid) is not int or pid <= 1 or peer["root"] != str(plan.root)
+                        or type(peer.get("uid")) is not int or type(peer.get("gid")) is not int
+                        or peer["uid"] != plan.uid or peer.get("gid") != plan.gid
+                        or any(pid == old[1] for old in results)):
+                    raise PermissionError("owner mismatch")
+                # Keep the original task referenced across both observations.
+                fd = os.pidfd_open(pid)
+                stack.callback(os.close,fd)
+                plan.verify_scope(pid)
+                machine = Machine(UnixAPI(Peer(plan.root,plan.uid,pid),key),key,
+                                  lambda k, pid=pid: guardian.exchange("lease",k,pid=pid)["active"] is True)
+                machine.create()
+                results.append((machine,pid,fd))
+            before = [p.observe(pid) for p,(_,pid,_) in zip(plans,results)]
+            owners = [asdict(p.launch) for p in plans]
+            # No executable command, arbitrary host path or customer traffic is accepted.
+            proof = guardian.exchange("isolation-canary",left.launch,owners=owners)
+            if (proof.get("owners") != owners
+                or any(type(o["epoch"]) is not int for o in proof["owners"]) or any(proof.get(k) is not True for k in
+                ("identity_denied","network_denied","cpu_limited","memory_limited",
+                 "pids_limited","io_limited","watchdog"))):
+                raise PermissionError("independent canary missing")
+            samples = []
+            import select
+            for plan, (machine,pid,fd), baseline in zip(plans,results,before):
+                machine.confirm()
+                current = plan.observe(pid, expected_denials=1)
+                if (select.select([fd],[],[],0)[0]
+                        or any(current[k] <= baseline[k] for k in ("cpu_us","rbytes","rios"))
+                        or any(current[k] < baseline[k] for k in ("wbytes","wios"))):
+                    raise PermissionError("stale or incomplete canary")
+                samples.append(current)
+            for machine,_,_ in results:
+                machine.stop()
+        return dict(samples=samples, launch="HOLD")
+
+
+def delegated_drill():
+    """One disposable delegated development leaf, no jailer or principal changes."""
+    from lab.scope import delegated, stats
+    from lab.smoke import bounded_unit
+    bounded_unit()
+    script = """
+import hashlib, sys, threading, time
+if sys.stdin.buffer.read(1) != b'g':
+    raise SystemExit(2)
+pool = []
+gate = threading.Event()
+threading.stack_size(262144)
+for _ in range(64):
+    thread = threading.Thread(target=gate.wait, args=(4,), daemon=True)
+    try:
+        thread.start()
+    except RuntimeError:
+        break
+    pool.append(thread)
+gate.set()
+for thread in pool:
+    thread.join()
+block = bytes(1024*1024)
+def work():
+    end = time.monotonic()+0.75
+    while time.monotonic() < end:
+        hashlib.sha256(block).digest()
+runners = [threading.Thread(target=work) for _ in range(3)]
+for t in runners:
+    t.start()
+for t in runners:
+    t.join()
+print(len(pool))
+"""
+    with delegated() as scope:
+        leaf = scope.vmm
+        with subprocess.Popen([sys.executable,"-I","-B","-S","-c",script],
+                              stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+            try:
+                scope.attach(proc.pid)
+                output,_ = proc.communicate(b"g",timeout=8)
+            except BaseException:
+                proc.kill()
+                raise
+            counters = scope.measure()
+            if (proc.returncode or int(output) != 63 or not counters["pids_events"]["max"]
+                    or counters["pids_current"] or stats(leaf/"cgroup.events")["populated"]
+                    or counters["memory_events"]["oom_kill"] or not counters["memory_peak_bytes"]
+                    or not counters["cpu_stat"]["nr_throttled"]):
+                raise RuntimeError("incomplete local limit evidence")
+    _absent(leaf)
+    return dict(pid_limit=64, denied=counters["pids_events"]["max"],
+                throttled=counters["cpu_stat"]["nr_throttled"], peak=counters["memory_peak_bytes"],
+                removed=True, delegation=delegation(), launch="HOLD")
 
 
 def delegation():
@@ -338,5 +519,6 @@ def probe(assets):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python3 -B -m runtime.jailer ASSETS")
-    print(json.dumps(probe(sys.argv[1]), sort_keys=True))
+        raise SystemExit("usage: python3 -B -m runtime.jailer ASSETS|--delegated-drill")
+    result = delegated_drill() if sys.argv[1] == "--delegated-drill" else probe(sys.argv[1])
+    print(json.dumps(result, sort_keys=True))

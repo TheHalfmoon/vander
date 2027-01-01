@@ -28,6 +28,9 @@ def export(service,task,key):
             JOIN boxes b ON j.box=b.id WHERE b.task=? ORDER BY c.reversal,c.original''',(task,))]
         data=dict(backend=service.mode,receipt=receipt,entries=entries,samples=samples,caps=caps,credits=credits)
         if service.mode=='firecracker-dev':
+            data['vm_bindings']={r['box']:dict(epoch=r['epoch'],boot=r['boot']) for r in db.execute(
+                """SELECT v.box,v.epoch,v.boot FROM vm_sessions v JOIN boxes b ON b.id=v.box
+                   WHERE b.task=? ORDER BY v.box""",(task,))}
             data['meter']=[dict(row) for row in db.execute("""SELECT m.* FROM vm_samples m JOIN boxes b
                 ON m.box=b.id WHERE b.task=? ORDER BY m.box,m.n""",(task,))]
         result=dict(data=data,mac=signature(key,data))

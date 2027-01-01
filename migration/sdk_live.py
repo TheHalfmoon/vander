@@ -1,6 +1,6 @@
 """Bounded lockstep SDK experiment. No listening provider endpoint."""
 import argparse
-from contextlib import contextmanager, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -102,7 +102,86 @@ def envelope(e2b, box):
                      cpu=1, gpu=0, memory=1, disk=1, toolboxProxyUrl="https://fixture.invalid")
 
 
-def journey(process, profile, assets=None):
+def guest_wire(client, box, e2b, expect, reply):
+    root = "" if e2b else "/toolbox/"+box+"/toolbox"
+    files = root+"/files"
+    session = root+"/process/session"
+    start = "/process.Process/Start"
+    payload = "[-3, 4, 7]"
+    expect(["POST", (files if e2b else files+"/upload")+"?path=data.json", payload])
+    rev, key = client.inspect(box)["revision"], uid()
+    upload = client.write(box,"data.json",payload,key,rev)
+    check(client.write(box,"data.json",payload,key,rev) == upload)
+    reply(200,[{"path":"data.json","name":"data.json","type":"file"}] if e2b else None)
+    expect(["GET",(files if e2b else files+"/download")+"?path=data.json",None])
+    downloaded = client.read(box,"data.json")
+    check(downloaded == payload)
+    reply(200,downloaded)
+
+    expect(["POST", start, dict(process=dict(cmd="json-summary",args=["data.json"]))] if e2b else
+           ["POST", root+"/process/execute", dict(command="json-summary data.json")])
+    rev, key = client.inspect(box)["revision"], uid()
+    job = client.start(box,["json-summary","data.json"],3,key,rev)
+    check(client.start(box,["json-summary","data.json"],3,key,rev) == job)
+    frames = list(client.events(job["id"]))
+    client.wait(job)
+    check(len(frames) == 2 and frames[0]["channel"] == "stdout"
+          and frames[1]["channel"] == "exit" and frames[1]["exit_code"] == 0)
+    result = json.loads(frames[0]["data"])
+    check(result == dict(sum=8,count=3,min=-3,max=7,sequence=1))
+    if e2b:
+        reply(200,dict(pid=1,chunks=1))
+        reply(200,frames[0]["data"])
+        reply(200,json.dumps(dict(exitCode=0,exited=True,status="exited")))
+        expect(["POST",start,dict(process=dict(cmd="pty-demo",args=["live"]))])
+    else:
+        reply(200,dict(result=frames[0]["data"],exitCode=0))
+        expect(["POST",session,dict(sessionId="demo")])
+        reply(200,None)
+        expect(["POST",session+"/demo/exec",dict(command="pty-demo live",runAsync=True)])
+
+    live = client.start(box,["pty-demo","live"],3)
+    oid = live["id"]
+    if e2b:
+        reply(200,dict(pid=2,chunks=2))
+    else:
+        reply(200,dict(cmdId=oid))
+        expect(["GET",session+"/demo/command/"+oid+"/logs?follow=true",None])
+        reply(200,None)
+    with closing(client.events(oid)) as stream:
+        first = next(stream)
+        check(first["data"] == "tty ready\n" and client.poll(oid)["status"] == "pending")
+        reply(200,first["data"])
+        client.terminal(oid,input="sum")
+        second = next(stream)
+        check(second["data"] == "21\n" and client.poll(oid)["status"] == "pending")
+        reply(200,second["data"])
+        expect(["POST","/process.Process/SendSignal",dict(process=dict(pid=2),signal="SIGNAL_SIGKILL")]
+               if e2b else ["DELETE",session+"/demo",None])
+        check(client.poll(oid)["status"] == "pending")
+        key = uid()
+        cancelled = client.cancel(oid,key)
+        check(client.cancel(oid,key) == cancelled)
+        tail = list(stream)
+        check(len(tail) == 1 and tail[0]["channel"] == "cancelled")
+    check(client.poll(oid)["error"] == "CANCELLED" and list(client.events(oid,after=2)) == tail)
+    reply(200,{} if e2b else None)
+    reply(200,json.dumps(dict(exitCode=-1,exited=False,status="cancelled")) if e2b else "")
+    return result
+
+
+def require_call(line, profile, call):
+    def unique(items):
+        if len(dict(items)) != len(items):
+            raise ValueError("Unexpected SDK request")
+        return dict(items)
+    expected = json.dumps([profile,call],sort_keys=True)
+    if (not line or len(line)>4096 or
+            json.dumps(json.loads(line,object_pairs_hook=unique),sort_keys=True) != expected):
+        raise ValueError("Unexpected SDK request")
+
+
+def journey(process, profile, assets=None, *, wire=False):
     guest = assets is not None
     spec = VM_SPEC if guest else SPEC
     e2b = profile == E2B
@@ -110,10 +189,7 @@ def journey(process, profile, assets=None):
     prefix = "/sandboxes/" if e2b else "/sandbox/"
 
     def expect(call):
-        line = process.stdout.readline(4097)
-        expected = ["e2b" if e2b else "daytona", call]
-        if len(line) > 4096 or json.dumps(json.loads(line), sort_keys=True) != json.dumps(expected, sort_keys=True):
-            raise ValueError("Unexpected SDK request")
+        require_call(process.stdout.readline(4097),"e2b" if e2b else "daytona",call)
 
     def reply(status, body):
         process.stdin.write(json.dumps([status, body]) + "\n")
@@ -131,7 +207,21 @@ def journey(process, profile, assets=None):
         expect(create)
         check(client.create(**spec, key=key) == op)
         reply(*envelope(e2b, box))
-        if guest:
+        if wire:
+            check(guest)
+            first = guest_wire(client,box,e2b,expect,reply)
+            values = [-3, 4, 7]
+            if not e2b:
+                for action in ("stop","start"):
+                    expect(["POST",prefix+box+"/"+action,None])
+                    if action == "stop":
+                        client.pause(box)
+                        check(client.inspect(box)["state"] == "PAUSED")
+                    else:
+                        client.resume(box)
+                        check(guest_result(client,box) == first)
+                    reply(*envelope(False,box))
+        elif guest:
             values = [-3, 4, 7]
             first = guest_result(client, box, values)
         else:
@@ -190,16 +280,18 @@ def journey(process, profile, assets=None):
             raise AssertionError("Revoked token accepted")
 
 
-def run(cache, assets=None):
+def run(cache, assets=None, *, wire=False):
+    if wire and assets is None:
+        raise ValueError("--guest-wire requires trusted guest assets")
     cancellation()
     with isolated_command(cache) as (command, env):
-        with subprocess.Popen(command + ["--live"], env=env, text=True,
+        with subprocess.Popen(command + ["--guest-wire" if wire else "--live"], env=env, text=True,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             watchdog = Timer(120 if assets is not None else 60, process.kill)
             watchdog.start()
             try:
                 for profile in (E2B, DAYTONA):
-                    journey(process, profile, assets)
+                    journey(process, profile, assets, wire=wire)
                 process.stdin.close()
                 check(process.stdout.read(1) == "" and process.wait() == 0)
             finally:
@@ -207,12 +299,15 @@ def run(cache, assets=None):
                 if process.poll() is None:
                     process.kill()
     mode = "firecracker-dev summary-v1 TTL 45s" if assets is not None else "simulation"
-    print("PASS", E2B, DAYTONA, mode, "bridged lifecycle, native data plane and separate linux-dev queued cancellation")
+    print("PASS", E2B, DAYTONA, mode, "bridged lifecycle",
+          "E2B envd wire, Daytona Toolbox, running PTY cancellation" if wire else "native data plane",
+          "and separate linux-dev queued cancellation")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cache", type=Path)
     parser.add_argument("--assets", type=Path, help="Run the trusted Firecracker summary-v1 guest")
+    parser.add_argument("--guest-wire", action="store_true", help="Exercise bounded provider data requests")
     args = parser.parse_args()
-    run(args.cache, args.assets)
+    run(args.cache, args.assets, wire=args.guest_wire)

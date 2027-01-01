@@ -17,7 +17,7 @@ GROUPS = {
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
-    "control": "guest_terminal.py terminal.py test_terminal.py incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "control": "guest_terminal.py terminal.py test_terminal.py ledger_scan.py test_ledger_scan.py incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "terminal.test.ts test_terminal.py README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "edge": "__init__.py stream.py test_stream.py netns.py netns_probe.py test_netns.py gateway.py test_gateway.py test_vm_gateway.py policy.py preboot.md test_policy.py",
     "enterprise": "__init__.py pg_identity.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
@@ -36,7 +36,8 @@ GROUPS = {
     "lab": "__init__.py portable.py test_portable.py guardian.py test_guardian.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
-GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"
+GROUPS["control"] += " custody.py test_custody.py test_wake_recovery.py pg_grants.py test_pg_grants.py resource_intervals.py test_resource_intervals.py"
+GROUPS["control/migrations"] = "005_grants.sql 001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"
 GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
@@ -48,9 +49,23 @@ GROUPS["migration"] += " sdk_live.py test_sdk_live.py"
 GROUPS["runtime"] += " capabilities.py placement.py deploy.py test_capabilities.py test_placement.py test_deploy.py"
 GROUPS["byoc"] += " provider.py test_provider.py"
 GROUPS["supply"] += " readiness.py test_readiness.py"
+GROUPS["supply"] += " ubuntu_archive.py notice_audit.py link_audit.py test_link_audit.py test_notice_audit.py test_ubuntu_archive.py"
+GROUPS["supply"] += " link-proof.json notice-anes-LICENSE-APACHE.txt notice-anes-LICENSE-MIT.txt notice-crates.txt notice-register.json notice-vhost-LICENSE-BSD-3-Clause.txt notice-vhost-LICENSE.txt notice-winapi-LICENSE-APACHE.txt notice-winapi-LICENSE-MIT.txt ubuntu-proof.json"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
+# V8 development tools remain opt-in. Historic compatible archives omit them.
+GROUPS["clients"] += " catalog_guest.py test_catalog_guest.py"
+GROUPS["lab"] += " node_guest.py node_init.c test_node_guest.py"
+GROUPS["edge"] += " guest_grant.py guest_network.py test_guest_network.py"
+GROUPS["interactive"] += " takeover.py test_takeover.py enrolled.py test_enrolled.py"
+GROUPS["commercial"] += " stripe_sandbox.py test_stripe_sandbox.py"
+GROUPS["byoc"] += " rehearsal.py test_rehearsal.py"
+GROUPS["distribution"] += " domain.py test_domain.py"
+GROUPS["builds"] += " guest_volume.py guest_volume_init.c guest_volume_worker.py test_guest_volume.py"
+GROUPS["runtime"] += " guest_dispatch.py test_guest_dispatch.py fleet_install.py test_fleet_install.py"
+GROUPS["supply"] += " patch_session.py test_patch_session.py"
+GROUPS["control"] += " test_sibling_loss.py"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
-REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
+REQUIRED = {"control/pg_grants.py", "control/migrations/005_grants.sql", "control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
@@ -101,6 +116,16 @@ def tracked():
 
 # These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
 ORIGINS = {
+    "supply/link-proof.json": "4c1c7e9782fe85cad1edcf1b4f5d4ea75c86f0170d54c3c9ea670f940d14386f",
+    "supply/notice-anes-LICENSE-APACHE.txt": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+    "supply/notice-anes-LICENSE-MIT.txt": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "supply/notice-crates.txt": "d485350b5f7f2a49ef3ac40f1d04445f1b2364652349c764a60201c993325c5c",
+    "supply/notice-register.json": "2386b6472f36139808c02d8c4176e02a90325d1768f36091ed3c7b93ef65b5d2",
+    "supply/notice-vhost-LICENSE-BSD-3-Clause.txt": "384d909ea26750484e9b5f088aad6de12a900d62a3fe89b05d29768f639c028d",
+    "supply/notice-vhost-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "supply/notice-winapi-LICENSE-APACHE.txt": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "supply/notice-winapi-LICENSE-MIT.txt": "5b19674a1db628a475850a131956ed49521b744e3dda8f5a94141f9aba681219",
+    "supply/ubuntu-proof.json": "e4387d9f8b45a7c93591a03a67ea2c8104cd1f3da2c0cf01a66db3819f61b999",
     "supply/dev_modules.py": "a7e15b4ecc51a3938a8a3ef6ca79e26f3372c05b93ce7c29edb2a78a1f413c63",
     "supply/dev_assets.py": "7be8e2a7f6803dd478f8b5e28a81049bc62089341638438bb1d0a9b40073443f",
     "lab/guest.c": "3f710f9c5338dc3041a51fa0637e151cdd8611caeae198ac0ff0945d431ef5f5",
@@ -225,6 +250,9 @@ def validate_db(db, legacy=False, vm=False):
             fixture.executescript(SCHEMA)
             for action in ("UPDATE", "DELETE"):
                 fixture.execute(f"CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
+            if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ledger_scan'").fetchone():
+                from control.ledger_scan import install
+                install(fixture)
         terminal = not legacy and db.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='terminal_inputs'").fetchone()
         if terminal:

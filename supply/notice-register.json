@@ -1,0 +1,110 @@
+{
+  "files": {
+    "notice-anes-LICENSE-APACHE.txt": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+    "notice-anes-LICENSE-MIT.txt": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "notice-crates.txt": "d485350b5f7f2a49ef3ac40f1d04445f1b2364652349c764a60201c993325c5c",
+    "notice-vhost-LICENSE-BSD-3-Clause.txt": "384d909ea26750484e9b5f088aad6de12a900d62a3fe89b05d29768f639c028d",
+    "notice-vhost-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "notice-winapi-LICENSE-APACHE.txt": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "notice-winapi-LICENSE-MIT.txt": "5b19674a1db628a475850a131956ed49521b744e3dda8f5a94141f9aba681219"
+  },
+  "packages": {
+    "anes": {
+      "archive_sha256": "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+      "license": "MIT OR Apache-2.0",
+      "notices": [
+        "notice-anes-LICENSE-APACHE.txt",
+        "notice-anes-LICENSE-MIT.txt"
+      ],
+      "repository": "zrzka/anes-rs",
+      "revision": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+      "version": "0.1.6"
+    },
+    "bitcode_derive": {
+      "archive_sha256": "238b90427dfad9da4a9abd60f3ec1cdee6b80454bde49ed37f1781dd8e9dc7f9",
+      "license": "MIT OR Apache-2.0",
+      "notices": [
+        "notice-crates.txt#bitcode-0.6.9/LICENSE-MIT"
+      ],
+      "repository": "SoftbearStudios/bitcode",
+      "revision": "f41da053c08178189aaee8c62f4c6e738add6eda",
+      "source_archive": "0a6ed1b54d8dc333e7be604d00fa9262f4635485ffea923647b6521a5fff045d",
+      "version": "0.6.9"
+    },
+    "device_tree": {
+      "archive_sha256": "f18f717c5c7c2e3483feb64cccebd077245ad6d19007c2db0fd341d38595353c",
+      "gap": "MIT declared. No separate notice or VCS metadata. Repository manifest at bed843c6f5904abd3bc397df221925c8252478e6 specifies 1.0.3, not 1.1.0. Obtain authoritative license text and attribution for the packaged release.",
+      "license": "MIT",
+      "notices": [],
+      "repository": "mbr/device_tree-rs",
+      "revision": null,
+      "version": "1.1.0"
+    },
+    "r-efi": {
+      "archive_sha256": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+      "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+      "notices": [
+        "notice-crates.txt#r-efi-6.0.0/AUTHORS"
+      ],
+      "repository": "r-efi/r-efi",
+      "revision": "7e1b0322d31d625f81a5656096330934f9cd835d",
+      "source_archive": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+      "version": "6.0.0"
+    },
+    "vhost": {
+      "archive_sha256": "8feccbba622dfd3ac9e94767ea73a39ee470c4b0917bb5627a2d998d8338cfd3",
+      "license": "Apache-2.0 OR BSD-3-Clause",
+      "notices": [
+        "notice-vhost-LICENSE.txt",
+        "notice-vhost-LICENSE-BSD-3-Clause.txt"
+      ],
+      "repository": "rust-vmm/vhost",
+      "revision": "a3a6b988cb4c3b8530278e80b44590c59697793b",
+      "version": "0.18.1"
+    },
+    "winapi-i686-pc-windows-gnu": {
+      "archive_sha256": "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
+      "license": "MIT OR Apache-2.0",
+      "notices": [
+        "notice-winapi-LICENSE-APACHE.txt",
+        "notice-winapi-LICENSE-MIT.txt"
+      ],
+      "repository": "retep998/winapi-rs",
+      "revision": "9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa",
+      "scope": "Source comparison only. Generated import archives require separate review.",
+      "version": "0.4.0"
+    },
+    "winapi-x86_64-pc-windows-gnu": {
+      "archive_sha256": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+      "license": "MIT OR Apache-2.0",
+      "notices": [
+        "notice-winapi-LICENSE-APACHE.txt",
+        "notice-winapi-LICENSE-MIT.txt"
+      ],
+      "repository": "retep998/winapi-rs",
+      "revision": "9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa",
+      "scope": "Source comparison only. Generated import archives require separate review.",
+      "version": "0.4.0"
+    }
+  },
+  "redistribution": "HOLD",
+  "unresolved": [
+    "device_tree"
+  ],
+  "upstream": {
+    "https://raw.githubusercontent.com/SoftbearStudios/bitcode/f41da053c08178189aaee8c62f4c6e738add6eda/LICENSE-MIT": "d3419a82898ce3b9b1360f8d3e646e32fc7609619cbe3d8428197d7d059f7aa5",
+    "https://raw.githubusercontent.com/r-efi/r-efi/7e1b0322d31d625f81a5656096330934f9cd835d/AUTHORS": "d027e91dbc9cdbb2f1190068e498bd6b61cff022b6a032b191021ba658d96111",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/LICENSE-APACHE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/LICENSE-MIT": "5b19674a1db628a475850a131956ed49521b744e3dda8f5a94141f9aba681219",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/i686/Cargo.toml": "5257d6f5283ab052b6af51f578a8c74e14c31deb53a7c6cd9e6fa16135d57eb3",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/i686/build.rs": "4344ce95f51197e1377429cd9ef7a8e3f97d39546776705857991f2f9416f545",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/i686/src/lib.rs": "79212a91f610f8a77aa6ed4cc77212c2531eeb35630388bf07323cc328fcca42",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/x86_64/Cargo.toml": "d158846cdb1259d606bfbeb050e386484cb18f14db41478568114eddb76ec43e",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/x86_64/build.rs": "b4ab421e1dc98159dd4440813cdaf7d9ea98278324bc6118d0f7cf378933f371",
+    "https://raw.githubusercontent.com/retep998/winapi-rs/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa/x86_64/src/lib.rs": "79212a91f610f8a77aa6ed4cc77212c2531eeb35630388bf07323cc328fcca42",
+    "https://raw.githubusercontent.com/rust-vmm/vhost/a3a6b988cb4c3b8530278e80b44590c59697793b/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "https://raw.githubusercontent.com/rust-vmm/vhost/a3a6b988cb4c3b8530278e80b44590c59697793b/LICENSE-BSD-3-Clause": "384d909ea26750484e9b5f088aad6de12a900d62a3fe89b05d29768f639c028d",
+    "https://raw.githubusercontent.com/zrzka/anes-rs/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+    "https://raw.githubusercontent.com/zrzka/anes-rs/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+  }
+}

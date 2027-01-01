@@ -4,10 +4,10 @@ import hmac
 import json
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from . import jobs
+from . import jobs, ledger_scan
 from .store import DEN, Problem, need, uid
 
-MAX_LEDGER_ROWS = 8192
+MAX_STEPS = 96
 APPEAL_SECONDS = 300
 
 SCHEMA = """
@@ -34,7 +34,8 @@ def blocked(db, task):
 
 def _authorize(vm, token):
     from .microvm import MicroVM
-    need(type(vm) is MicroVM and not vm.shutdown.is_set(), 409, "PROFILE")
+    from .sleep import DurableVM
+    need(type(vm) in (MicroVM, DurableVM) and not vm.shutdown.is_set(), 409, "PROFILE")
     need(type(token) is str and token.isascii() and hmac.compare_digest(vm.owner, token),
          403, "OPERATOR")
 
@@ -63,7 +64,25 @@ def report(vm, token, kind, target, reason):
         return case
 
 
-def suspend(vm, token, case):
+def escalation_request(vm, token, case):
+    """Generate a short-lived review request without transferring the operator token."""
+    _authorize(vm, token)
+    with vm.tx() as db:
+        row = _case(db,case)
+        need(row["state"]=="reported",409,"INCIDENT_STATE")
+        return _escalation(vm,row,int(vm.clock()))
+
+
+def _escalation(vm,row,issued):
+    pin = getattr(vm,"_appeal_pin",None)
+    need(pin,403,"REVIEW_DISABLED")
+    need(type(issued) is int,400,"BAD_TIME")
+    return json.dumps(dict(action="vander.incident.suspend.v1",case=dict(row),
+                      reviewer=pin[1],instance=pin[2],issued=issued,expires=issued+APPEAL_SECONDS),
+                      sort_keys=True,separators=(",",":")).encode()
+
+
+def suspend(vm, token, case, *, escalation=None):
     """Snapshot every nonterminal session atomically with admission denial."""
     _authorize(vm, token)
     with vm.tx() as db:
@@ -71,6 +90,17 @@ def suspend(vm, token, case):
         if row["state"] in ("suspended", "confirmed"):
             return
         need(row["state"] == "reported", 409, "INCIDENT_STATE")
+        if escalation is not None:
+            issued, signature = escalation
+            decision = _escalation(vm,row,issued)
+            need(issued <= vm.clock() < issued+APPEAL_SECONDS and type(signature) is bytes
+                 and len(signature)==64,403,"ESCALATION_INVALID")
+            key,fingerprint,_ = vm._appeal_pin
+            try:
+                key.verify(signature,decision)
+            except InvalidSignature as exc:
+                raise Problem(403,"ESCALATION_INVALID") from exc
+            vm.audit(db,"reviewer/"+fingerprint,"incident-escalated",case)
         db.execute("""INSERT INTO incident_sessions(incident,box,epoch,boot,scope)
             SELECT ?, b.id, v.epoch, v.boot, v.scope FROM boxes b JOIN tasks t ON t.id=b.task
             LEFT JOIN vm_sessions v ON v.box=b.id WHERE b.state!='TERMINATED'
@@ -98,6 +128,9 @@ def _verify(vm, db, session):
     need(box["hold_day"] is None and bid not in vm.checkpoints and not jobs.active(db, bid)
          and not db.execute("SELECT 1 FROM files WHERE box=? UNION ALL SELECT 1 FROM sleepers WHERE box=?",
                             (bid, bid)).fetchone(), 409, "RECLAIM_PENDING")
+    if hasattr(vm,"vault"):
+        need(not db.execute("SELECT 1 FROM frozen WHERE box=? UNION ALL SELECT 1 FROM activity WHERE box=? "
+                            "UNION ALL SELECT 1 FROM pending_sleep WHERE box=?", (bid,bid,bid)).fetchone(),409,"RECLAIM_PENDING")
     gross = 0
     entries = db.execute("SELECT * FROM journal WHERE box=? AND reason!='start'", (bid,)).fetchall()
     if sample and sample["action"] == "stop":
@@ -117,30 +150,22 @@ def _verify(vm, db, session):
     return v["scope"], proof, gross
 
 
-def _balances(db):
-    # Dedicated development ledger. Other live sessions may still hold funds.
-    for table in ("movements", "budgets"):
-        need(not db.execute(f"SELECT 1 FROM {table} LIMIT 1 OFFSET ?",
-                            (MAX_LEDGER_ROWS,)).fetchone(), 409, "RECONCILIATION_LIMIT")
-    totals = {}
-    for row in db.execute("""SELECT m.*,b.task,t.org,t.project,t.agent FROM movements m
-                             LEFT JOIN boxes b ON b.id=m.box LEFT JOIN tasks t ON t.id=b.task"""):
-        need(row["org"] is not None, 409, "ACCOUNTING_MISMATCH")
-        period = "period/" + row["org"] + "/"
-        for key in ("box/"+row["box"], "task/"+row["task"], "project/"+row["project"],
-                    "agent/"+row["agent"], "org/"+row["org"], "wallet/"+row["org"],
-                    period+row["day"], period+row["day"][:7]):
-            held, spent = totals.get(key, (0, 0))
-            totals[key] = held + row["delta_hold"], spent + row["delta_spent"]
-    for row in db.execute("SELECT id,held,spent FROM budgets"):
-        need(totals.pop(row["id"], (0, 0)) == (row["held"], row["spent"]),
-             409, "ACCOUNTING_MISMATCH")
-    need(not totals, 409, "ACCOUNTING_MISMATCH")
+def reconcile(vm, token, case):
+    """Advance a bounded number of durable pages. Retry on a pending result."""
+    _authorize(vm, token)
+    with vm.tx() as db:
+        need(_case(db,case)["state"] in ("suspended","confirmed"),409,"INCIDENT_STATE")
+        ledger_scan.install(db)
+    for _ in range(MAX_STEPS):
+        with vm.tx() as db:
+            if ledger_scan.advance(db):
+                return
+    raise Problem(409, "RECONCILIATION_PENDING")
 
 
 def confirm(vm, token, case):
     """Retry after sweep if pending. Never release funds or infer a stop from elapsed time."""
-    _authorize(vm, token)
+    reconcile(vm, token, case)
     with vm.tx() as db:
         row = _case(db, case)
         need(row["state"] in ("suspended", "confirmed"), 409, "INCIDENT_STATE")
@@ -148,7 +173,7 @@ def confirm(vm, token, case):
             scope, proof, gross = _verify(vm, db, session)
             db.execute("""UPDATE incident_sessions SET scope=?,proof=?,gross_u=?
                 WHERE incident=? AND box=?""", (scope, proof, gross, case, session["box"]))
-        _balances(db)
+        ledger_scan.verified(db)
         if row["state"] == "suspended":
             _transition(vm, db, case, "confirmed")
 
@@ -156,7 +181,8 @@ def confirm(vm, token, case):
 def configure_reviewer(vm, public_key):
     """Trusted startup only. Never accept the pin through a case action."""
     from .microvm import MicroVM
-    need(type(vm) is MicroVM and not vm.shutdown.is_set(), 409, "PROFILE")
+    from .sleep import DurableVM
+    need(type(vm) in (MicroVM, DurableVM) and not vm.shutdown.is_set(), 409, "PROFILE")
     need(type(public_key) is bytes and len(public_key) == 32, 400, "REVIEW_KEY")
     with vm.guard:
         need(not hasattr(vm, "_appeal_pin"), 409, "REVIEW_PINNED")
@@ -191,7 +217,7 @@ def appeal_request(vm, token, case):
 
 def reinstate(vm, token, case, signature=None):
     """Consume one independent approval atomically with the owner's transition."""
-    _authorize(vm, token)
+    reconcile(vm, token, case)
     with vm.tx() as db:
         row = _case(db, case)
         need(row["state"] == "confirmed", 409, "INCIDENT_STATE")
@@ -204,7 +230,7 @@ def reinstate(vm, token, case, signature=None):
             key.verify(signature, decision)
         except InvalidSignature as exc:
             raise Problem(403, "APPEAL_INVALID") from exc
-        _balances(db)
+        ledger_scan.verified(db)
         need(req["issued"] <= vm.clock() < req["issued"]+APPEAL_SECONDS, 403, "APPEAL_EXPIRED")
         db.execute("UPDATE incident_appeals SET signature=? WHERE incident=?", (signature, case))
         vm.audit(db, "reviewer/"+fingerprint, "incident-approved", case)

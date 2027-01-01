@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from lab import portable
-from . import jobs
+from . import jobs, incidents
 from .microvm import BOOT, MicroVM, latest, record
 from .store import Problem, need, uid
 from .vault import Vault
@@ -18,6 +18,16 @@ from .vault import Vault
 def metadata(db, b, revision):
     seq = db.execute("SELECT sequence FROM vm_sessions WHERE box=?", (b["id"],)).fetchone()["sequence"]
     return json.dumps([b["task"], b["id"], revision, seq, b["expires"]], separators=(",", ":"))
+
+
+def _check_wake(db, box, job, owner, now):
+    # A different credential on the same task may have requested the wake.
+    current = jobs.active(db, box["id"])
+    need(current and current["id"] == job["id"] and current["state"] == "queued"
+         and not incidents.blocked(db, box["task"]) and box["expires"] > now
+         and jobs.valid(db, current, now) and db.execute(
+             "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
+             (owner, now)).fetchone(), 409, "FENCED")
 
 
 class Continued:
@@ -38,16 +48,33 @@ class Continued:
 class DurableVM(MicroVM):
     profile_prefix = "sleep-v1/"
 
+    def __init__(self, path, *args, custody=None, **kwargs):
+        self.custody = custody
+        if custody is not None:
+            from .custody import Custodian
+            keys,witness,identity,head = custody
+            directory = Path(str(Path(path).resolve()) + ".sleep")
+            directory.mkdir(mode=0o700, exist_ok=True)
+            self.custodian = Custodian(directory,keys,witness,identity,head)
+            self.profile_prefix = "custody-v1/" + identity + "/"
+        super().__init__(path,*args,**kwargs)
+
     def initialize_profile(self, db):
         self.directory = Path(str(Path(self.path).resolve()) + ".sleep")
         self.directory.mkdir(mode=0o700, exist_ok=True)
-        self.vault = Vault(self.directory)
+        if self.custody is None:
+            self.vault = Vault(self.directory)
+        else:
+            self.vault = self.custodian
+            self.vault.bind_cell()
         db.execute("""CREATE TABLE IF NOT EXISTS frozen(
             box text PRIMARY KEY REFERENCES boxes, sid text UNIQUE, binding text,
             saved_us integer, size integer, consuming integer DEFAULT 0)""")
         db.execute("""CREATE TABLE IF NOT EXISTS activity(
             box text PRIMARY KEY REFERENCES boxes, until_s integer NOT NULL)""")
 
+        db.execute("""CREATE TABLE IF NOT EXISTS pending_sleep(
+            box TEXT PRIMARY KEY REFERENCES boxes, sid TEXT UNIQUE NOT NULL, binding TEXT NOT NULL)""")
         self.vault.reconcile({row["sid"] for row in db.execute("SELECT sid FROM frozen")})
 
     def protect(self, owner, task, bid, seconds):
@@ -81,15 +108,28 @@ class DurableVM(MicroVM):
         try:
             size = portable.save(self.directory, sid, key, reply["checkpoint"],
                                  self.template.initrd_sha256, binding=binding)
+            with self.tx() as db:
+                db.execute("INSERT INTO pending_sleep VALUES(?,?,?)",(bid,sid,binding))
             self.vault.register(sid, key, binding, b["expires"], size)
         except FileExistsError:
             raise
         except (OSError, sqlite3.OperationalError):
+            with self.tx() as db:
+                self._discard_pending(db,bid)
             portable.remove(self.directory, sid)
             return dict(channel.call("resume", None, timeout), refusal="SNAPSHOT_SPACE")
         return dict(reply, detach=True, snapshot_bytes=size, frozen=(bid,sid,binding,saved,size))
 
+    def _discard_pending(self, db, bid):
+        row = db.execute("SELECT * FROM pending_sleep WHERE box=?", (bid,)).fetchone()
+        if row:
+            self.vault.discard_pending(row["sid"],row["binding"])
+            db.execute("DELETE FROM pending_sleep WHERE box=?", (bid,))
+            self.audit(db,"vault","discarded/"+row["sid"],bid)
+
     def paused(self, db, b, reply):
+        need(db.execute("DELETE FROM pending_sleep WHERE box=? AND sid=? AND binding=?",
+                        reply["frozen"][:3]).rowcount==1,503,"PENDING_SLEEP")
         db.execute("INSERT INTO frozen(box,sid,binding,saved_us,size) VALUES(?,?,?,?,?)", reply["frozen"])
         db.execute("DELETE FROM activity WHERE box=?", (b["id"],))
 
@@ -100,6 +140,7 @@ class DurableVM(MicroVM):
         self.audit(db, "vault", "removed/"+row["sid"], row["box"])
 
     def seal(self, db, bid):
+        self._discard_pending(db,bid)
         row = db.execute("SELECT * FROM frozen WHERE box=?", (bid,)).fetchone()
         if row:
             reason = "expired" if int(self.clock()) >= json.loads(row["binding"])[-1] else "stopped"
@@ -124,7 +165,7 @@ class DurableVM(MicroVM):
                 snapshot_bytes=0 if final else row["size"], peak_bytes=0, pids=0))
         return prev
 
-    def recover(self, db, b):
+    def recover(self, db, b, *, wake_error="WAKE_INTERRUPTED"):
         bid = b["id"]
         row = db.execute("SELECT * FROM frozen WHERE box=?", (bid,)).fetchone()
         if not row or b["state"] != "PAUSED":
@@ -138,12 +179,12 @@ class DurableVM(MicroVM):
                                 (j["id"],)).fetchone()
         valid = db.execute("SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
                            (v["owner"], now)).fetchone()
-        if not stop and valid and b["expires"] > now:
+        if not stop and valid and not incidents.blocked(db,b["task"]) and b["expires"] > now:
             if row["consuming"]:
                 # A guest was never authorized to execute a command until the
                 # wake transaction committed. The replacement scope is fenced.
                 if j:
-                    jobs.fail(self,db,j,"WAKE_INTERRUPTED")
+                    jobs.fail(self,db,j,j["reason"] or wake_error)
                 db.execute("UPDATE frozen SET consuming=0 WHERE box=?", (bid,))
                 self.audit(db,"supervisor","wake-recovered",bid)
             return
@@ -152,7 +193,7 @@ class DurableVM(MicroVM):
                 jobs.append(db,j["id"],"exit","",0)
                 db.execute("UPDATE jobs SET state='succeeded', payload=NULL WHERE id=?", (j["id"],))
             else:
-                jobs.fail(self,db,j,"EXPIRED")
+                jobs.fail(self,db,j,j["reason"] or "EXPIRED")
         self.finish(db,b,self._advance(db,b,row,True))
 
     def sweep(self):
@@ -194,7 +235,7 @@ class DurableVM(MicroVM):
                 v = db.execute("SELECT * FROM vm_sessions WHERE box=?", (bid,)).fetchone()
                 j = jobs.active(db,bid)
                 now = int(self.clock())
-                need(row and b["state"]=="PAUSED" and b["expires"]>now and self.fenced(db,v)
+                need(row and not incidents.blocked(db,b["task"]) and b["state"]=="PAUSED" and b["expires"]>now and self.fenced(db,v)
                      and j and j["state"]=="queued" and jobs.valid(db,j,now),409,"FENCED")
                 need(row["binding"] == metadata(db,b,b["revision"]),409,"STALE")
                 op = db.execute("SELECT action FROM operations WHERE id=?", (j["id"],)).fetchone()["action"]
@@ -207,17 +248,10 @@ class DurableVM(MicroVM):
             with portable.restore(self.directory,row["sid"],secret,self.template.initrd_sha256,
                                   binding=row["binding"]) as ref:
                 with self.tx() as db:
-                    current = jobs.active(db,bid)
-                    now = int(self.clock())
-                    need(current and current["id"]==j["id"] and current["state"]=="queued"
-                         and jobs.valid(db,current,now) and b["expires"]>now and db.execute(
-                         "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
-                         (v["owner"],now)).fetchone(),409,"FENCED")
+                    _check_wake(db, b, j, v["owner"], int(self.clock()))
                 reply = channel.call("boot",ref,15)
             with self.tx() as db:
-                current = jobs.active(db,bid)
-                need(current and current["id"]==j["id"] and current["state"]=="queued"
-                     and jobs.valid(db,current,int(self.clock())),409,"FENCED")
+                _check_wake(db, b, j, v["owner"], int(self.clock()))
                 # Retain ciphertext until boot acknowledgement. The final
                 # interval includes both allocated RAM and snapshot storage.
                 prior = self._advance(db,b,row,False,reply["elapsed_us"])
@@ -239,8 +273,12 @@ class DurableVM(MicroVM):
                 code = error.body["code"] if isinstance(error, Problem) else type(error).__name__
                 self.audit(db,"supervisor",phase+"-failure/"+code,bid)
                 current = jobs.active(db,bid)
-                if current:
-                    jobs.fail(self,db,current,"WAKE_FAILED" if phase=="wake" else "RESUMED_"+code)
+                # Do not expose an idle job slot before the failed replacement
+                # has drained. Otherwise recovery can fail a new retry instead.
+                draining = db.execute("SELECT 1 FROM frozen WHERE box=? AND consuming=1", (bid,)).fetchone()
+                if current and not draining:
+                    failure = "WAKE_FAILED" if phase=="wake" else "RESUMED_"+code
+                    jobs.fail(self,db,current,current["reason"] or failure)
         finally:
             try:
                 if channel:
@@ -248,7 +286,7 @@ class DurableVM(MicroVM):
                 with self.tx() as db:
                     b = db.execute("SELECT * FROM boxes WHERE id=?", (bid,)).fetchone()
                     if b["state"] != "TERMINATED":
-                        self.recover(db,b)
+                        self.recover(db,b,wake_error="WAKE_FAILED")
             finally:
                 with self.guard:
                     self.threads.pop(bid,None)

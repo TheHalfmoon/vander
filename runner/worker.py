@@ -172,7 +172,7 @@ def _drain(proc, emit, cancelled, master=None, pump=None):
 
 
 def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None, scratch="/tmp",
-        terminal_driver=None):
+        terminal_driver=None, before_launch=None):
     """Emit stdout/stderr lines, then return Linux process metrics. Timeout exits 124."""
     if sys.platform != "linux" or os.geteuid() == 0:
         raise RuntimeError("An unprivileged Linux account is required")
@@ -248,6 +248,8 @@ def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None, scratch="/t
             started = time.monotonic_ns()
             if cancelled and cancelled():
                 raise RuntimeError('Lease cancelled before launch')
+            if before_launch is not None:
+                before_launch()
             with _streams(terminal) as (stdin, stdout, master), subprocess.Popen(
                                   cmd, env={"PATH": "/usr/bin"}, stdin=stdin,
                                   stdout=stdout, stderr=subprocess.PIPE,

@@ -211,6 +211,20 @@ class Wire(unittest.TestCase):
             self.assertTrue(self.valid(self.spec['components']['schemas']['Error'], json.loads(data)))
         self.assertEqual(len(self.call('sandboxes', 200)['items']), 1)
 
+    def test_statement_bindings(self):
+        from .wire import matches
+        from uuid import uuid4
+        profile = SimpleNamespace(mode='firecracker-dev',linux=False,limits=Limits(),hold=140)
+        schemas = document(profile)['components']['schemas']
+        data = schemas['Statement']['properties']['data']
+        self.assertIn('vm_bindings',data['required'])
+        rule = data['properties']['vm_bindings']
+        row = dict(epoch=uid(),boot=str(uuid4()))
+        for value,expected in (({uid():row},True),({'box':row},False),({uid():dict(row,secret='x')},False),
+                               ({uid():dict(row,epoch=1)},False),({uid():dict(row,boot='')},False)):
+            self.assertEqual(matches(schemas,rule,value),expected)
+            self.assertEqual(Draft202012Validator(rule).is_valid(value),expected)
+
     def test_bad_backend_output(self):
         from unittest.mock import patch
         self.start()

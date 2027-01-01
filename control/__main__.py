@@ -200,7 +200,9 @@ if __name__=='__main__':
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--hosted',action='store_true',help='Require enrolled hosted identity on provisioned PG18')
     p.add_argument('--wake-on-command',action='store_true')
-    p.add_argument('--renewable-grants',action='store_true',help='Dedicated SQLite simulation or linux-dev grant profile')
+    p.add_argument('--renewable-grants',action='store_true',help='Dedicated SQLite or provisioned PG18 test-prepaid worker')
+    p.add_argument('--custody',nargs=3,metavar=('KEY_DIR','WITNESS_DIR','IDENTITY'),
+                   help='Use an enrolled split-custody persistent-sleep cell')
     p.add_argument('--persistent-sleep',action='store_true',help='Dedicated Firecracker VM cell with encrypted restart snapshots')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
@@ -235,11 +237,20 @@ if __name__=='__main__':
     extra={}
     if args.renewable_grants:
         if (args.backend not in ('simulation','linux-dev') or args.linux_fixture or args.wake_on_command
-                or args.db.startswith(('postgres:', 'postgresql:')) or args.pool_size is not None
-                or args.reuse_postgres or args.provisioned):
-            p.error('--renewable-grants requires dedicated SQLite simulation or linux-dev without automatic wake')
-        from .grants import RenewableService
-        factory=RenewableService
+                or args.pool_size is not None or args.reuse_postgres or args.hosted):
+            p.error('Renewable grants require a dedicated worker profile')
+        if args.db.startswith(('postgres:', 'postgresql:')):
+            if not args.provisioned or args.tenant_schema != 'expanded' or args.backend != 'linux-dev':
+                p.error('PG grants require --backend linux-dev --provisioned --tenant-schema expanded')
+            from .pg_grants import PgRenewableService
+            factory=PgRenewableService
+        else:
+            if args.provisioned:
+                p.error('SQLite grants require bootstrap')
+            from .grants import RenewableService
+            factory=RenewableService
+    if (args.custody or 'VANDER_CUSTODY_HEAD' in os.environ) and not (args.persistent_sleep and args.custody):
+        p.error('A custody head requires --custody and --persistent-sleep')
     if args.persistent_sleep and (args.backend!='firecracker-dev' or args.vm_idle is None):
         p.error('--persistent-sleep requires firecracker-dev and --vm-idle')
     if args.vm_idle is not None and args.backend!='firecracker-dev':
@@ -253,6 +264,8 @@ if __name__=='__main__':
             from .sleep import DurableVM
             factory=DurableVM
         extra={'assets':args.assets}
+        if args.custody:
+            extra['custody']=(*args.custody,os.environ.pop('VANDER_CUSTODY_HEAD',None))
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
                     **({'pool_size':args.pool_size} if args.pool_size is not None else {}))

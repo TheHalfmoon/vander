@@ -251,7 +251,6 @@ Interrupted(path, owner, clock=lambda: now).request(*args)
         self.now += 24
         op = self.post('commands')
         claimed = jobs.claim(self.s)
-        self.now += 4
         settle = self.s.settle
 
         def delayed(*args):
@@ -259,6 +258,8 @@ Interrupted(path, owner, clock=lambda: now).request(*args)
             self.now += 1
 
         def runner(*args, **kwargs):
+            # Launch inside the window, then inject a slow worker and a late commit.
+            self.now += 4
             return dict(cpu_us=500000, wall_us=600000, peak_kib=1024, exit_code=0)
 
         with patch.object(self.s, 'settle', delayed):

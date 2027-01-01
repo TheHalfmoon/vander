@@ -1,0 +1,35 @@
+{
+  "archive_signer": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+  "inrelease": "14456a7c452690bdca65cda46f8c0a200b94874c8a3ce900e54e7ff0f8c24633",
+  "packages": {
+    "linux": {
+      "binary": "linux-modules-7.0.0-56-generic",
+      "descriptor": "26b1579f0c6a7f721c1f46314701295d0a5c5b03d41d88856788f35b958460ea",
+      "members": {
+        "linux_7.0.0-56.56.diff.gz": [
+          "94b76ae28e364f27cc4f861d7505c0505d4fdec8b1c633f6f499d28eb4d674b8",
+          7727149
+        ],
+        "linux_7.0.0.orig.tar.gz": [
+          "c6343795c8c7e4feff55f5b309365c8e0eaf49cd6abcb412e32315313f149536",
+          254937830
+        ]
+      },
+      "sha256": "2434e3476eb8f77d37905fd3faddf87026507e4a66aa3e04d12ddccf2e3d34ae",
+      "version": "7.0.0-56.56"
+    },
+    "linux-signed": {
+      "binary": "linux-image-7.0.0-56-generic",
+      "descriptor": "969204fd8001b3667f1bd55c632b527b59834e8504a6b68de48f5b12c7ec3ce0",
+      "members": {
+        "linux-signed_7.0.0-56.56.tar.xz": [
+          "213bf3adaa1cc22d6358bc42b85f714730cc91cb632ff4f0102cab4ac790cb90",
+          17656
+        ]
+      },
+      "sha256": "8151b2f53785fdd46b228b1765ab64bc4ba43e6f5b700e83357f5844a3bbfdba",
+      "version": "7.0.0-56.56"
+    }
+  },
+  "snapshot": "https://snapshot.ubuntu.com/ubuntu/20270101T040000Z/dists/resolute-updates/"
+}

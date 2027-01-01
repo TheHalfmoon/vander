@@ -129,7 +129,11 @@ class Inventory:
                 target, = [key for spec, key in ids.items() if spec == dep or spec.split()[0] == dep]
                 self.link(ids[row["name"] + " " + row["version"]], "DEPENDS_ON", target)
 
-    def generate(self, cache, assets, out):
+    def generate(self, cache, assets, out, publication):
+        from .ubuntu_archive import verify as verify_publication
+        evidence = verify_publication(publication, cache)
+        if evidence != json.loads((ROOT / "supply/ubuntu-proof.json").read_bytes()):
+            raise ValueError("Ubuntu publication drift")
         for filename, (_, pin) in SOURCES.items():
             checked(cache / filename, pin)
         verify((cache / "fc.tgz").read_bytes())
@@ -238,8 +242,8 @@ class Inventory:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ["cache", "assets", "output"]:
+    for name in ["cache", "assets", "output", "publication"]:
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     args.output.mkdir()
-    Inventory().generate(args.cache, args.assets, args.output)
+    Inventory().generate(args.cache, args.assets, args.output, args.publication)

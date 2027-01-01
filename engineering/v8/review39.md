@@ -1,0 +1,3 @@
+# R039 implementation readiness
+
+Independent read-only review of ac6c9fc82ded9318b96e31d94ec6711a489fdf75 reproduced 29 tests. The reviewer found the post-canary PID criterion contradicted the live denial and numeric equality admitted malformed peer and epoch fields. Require zero then exactly one live-leaf denial, strict integer identity fields and strict epoch type. Regression fixtures now cover stale, missing, extra and expected denials and malformed numeric proofs. All 29 tests passed again. An ordinary delegated drill observed one denial and eight throttled periods and removed its leaf. The pair success fixture substitutes the guardian. Two independent host principals and backing-device limits still need live proof. Retain C and HOLD.

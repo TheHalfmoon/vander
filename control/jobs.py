@@ -133,6 +133,7 @@ def execute(s, *, claimed=None, runner=None):
             need(valid(db,current(db),int(s.clock())),409,'FENCED')
             append(db,oid,channel,text)
     launched=False
+    measured=False
     try:
         with s.job_tx(oid) as db:
             grant=db.execute("SELECT * FROM jobs WHERE state='running' AND id=? AND lease=?",(oid,lease)).fetchone()
@@ -144,7 +145,25 @@ def execute(s, *, claimed=None, runner=None):
             from .terminal import driver
             need(runner is None,409,'TERMINAL_RUNNER')
             options['terminal_driver']=driver(s,oid,lease)
+        if getattr(s,'renewable_grants',False):
+            def authorize():
+                with s.job_tx(oid) as db:
+                    j=current(db)
+                    now=s.clock()
+                    need(valid(db,j,int(now)),409,'FENCED')
+                    b=db.execute('SELECT * FROM boxes WHERE id=?',(j['box'],)).fetchone()
+                    end=min(j['deadline'],s.grant_deadline(db,b,j['actor'],int(now)))
+                    # Leave room for GNU timeout, its kill grace and startup.
+                    need(b['state']=='READY' and end-s.clock()>=timeout+0.5,409,'WINDOW')
+            authorize()
+            if runner is None:
+                options['before_launch']=authorize
         stats=run(argv,files,timeout,emit,cancelled=cancelled,**options)
+        if hasattr(s,'record_completion'):
+            measured=True
+            s.record_completion(oid,lease,stats,sum(len(t.encode()) for t in files.values()))
+            s.post_completion(oid)
+            return True
         with s.job_tx(oid) as db:
             j=current(db)
             now=int(s.clock())
@@ -175,6 +194,10 @@ def execute(s, *, claimed=None, runner=None):
             j=db.execute('SELECT * FROM jobs WHERE id=? AND lease=? AND '+ACTIVE,(oid,lease)).fetchone()
             # A delayed worker cannot attest its own disappearance after lease loss.
             if not j or j['state']=='quarantine' or not bound(db):
+                return True
+            if measured and j['state'] in ('launched','stopping'):
+                db.execute("UPDATE jobs SET state='quarantine',reason='MEASUREMENT_UNCONFIRMED' WHERE id=?",(oid,))
+                s.audit(db,'controller','measurement-unconfirmed',oid)
                 return True
             if j and j['state'] in ('launched','stopping') and j['deadline']<=int(s.clock()):
                 quarantine(s,db,oid)

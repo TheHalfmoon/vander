@@ -16,7 +16,8 @@ def inventory():
     raw = (root / "runtime.spdx.json").read_bytes()
     packages = json.loads(raw)["packages"]
     lock = json.loads((root / "components.lock.json").read_bytes())
-    return dict(sbom=digest(raw), components=sorted(p["SPDXID"] for p in packages),
+    return dict(sbom=digest(raw), components=sorted(p["SPDXID"] for p in packages)+["Vander-Control-Wire"],
+                wire=digest((root.parent/"control/wire.py").read_bytes()),
                 vmm=lock["tag"], archive=lock["sha256"])
 
 

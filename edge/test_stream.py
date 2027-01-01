@@ -196,3 +196,97 @@ class CellStream(unittest.TestCase):
                 finally:
                     server.shutdown()
                     thread.join()
+
+    def test_live_guest_terminal(self):
+        from control.microvm import MicroVM
+        from control.policy import Limits
+        from .policy import LIMIT
+        from .stream import TerminalGateway, TerminalPreview
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with closing(MicroVM(root/"cell", uid(), mode="firecracker-dev", limits=Limits(seconds=12),
+                                 assets=os.environ["VANDER_CELL_ASSETS"])) as vm, Server(vm) as server:
+                thread = Thread(target=server.serve_forever)
+                thread.start()
+                try:
+                    origin = "http://127.0.0.1:" + str(server.server_port)
+                    owner = Client(vm.owner, origin)
+                    key = owner.issue("demo", "demo-task")
+                    peer = owner.issue("demo", "demo-task")
+                    c = Client(key["token"], origin)
+                    with c.sandbox(task="demo-task", template="summary-v1", budget_u=1200, ttl_s=45) as box:
+                        def start():
+                            op = c.start(box, ["pty-demo", "live"], 10)["id"]
+                            with closing(c.events(op)) as events:
+                                self.assertEqual(next(events)["data"], "tty ready\n")
+                            return op
+
+                        def stream(after=0):
+                            w, viewer = g.enroll(vm.owner, box, key["id"])
+                            return TerminalPreview(g, w, viewer, after=after)
+
+                        g = TerminalGateway(vm, root/"edge", start())
+                        with closing(g.db):
+                            with self.assertRaises(PermissionError):
+                                g.enroll(vm.owner, box, peer["id"])
+                            for bad in (-1,26,False,1.0,"1",None):
+                                with self.assertRaises(ValueError):
+                                    stream(bad)
+                                self.assertFalse(g.sessions or g.tokens)
+                                g.select(g.operation)
+                            with self.assertRaises(PermissionError), stream(2):
+                                self.fail()
+                            with stream() as flow:
+                                self.assertEqual(next(flow), b"tty ready\n")
+                                c.terminal(g.operation, input="sum")
+                                self.assertEqual(next(flow), b"21\n")
+                                self.assertEqual(c.poll(g.operation)["status"], "pending")
+                            c.terminal(g.operation, input="count")
+                            c.terminal(g.operation, rows=500, cols=500)
+                            with stream(flow.cursor) as resumed:
+                                self.assertEqual(next(resumed), b"3\n")
+                                self.assertEqual(resumed.cursor, 3)
+                                self.assertEqual(g.db.execute("SELECT used FROM transfers").fetchone()[0], 15)
+                                c.terminal(g.operation, input="quit")
+                                self.assertEqual(list(resumed), [b"size 500x500\n", b"bye\n"])
+                                self.assertEqual(resumed.exit_code, 0)
+                            self.assertFalse(g.sessions or g.tokens)
+                            g.select(start())
+                            with stream() as flow:
+                                flow.cancel()
+                                self.assertEqual(list(flow), [])
+                            with stream() as flow:
+                                c.cancel(g.operation)
+                                with self.assertRaises(PermissionError):
+                                    next(flow)
+                            self.assertEqual(list(c.events(g.operation))[-1]["channel"], "cancelled")
+                            self.assertFalse(g.sessions or g.tokens)
+                            g.select(start())
+                            with stream() as flow:
+                                next(flow)
+                                with self.assertRaises(PermissionError):
+                                    g.select(uid())
+                                with g.db:
+                                    g.db.execute("UPDATE transfers SET used=?", (LIMIT,))
+                                c.terminal(g.operation, input="count")
+                                with self.assertRaises(PermissionError):
+                                    next(flow)
+                                self.assertEqual(flow.cursor, 1)
+                            with g.db:
+                                g.db.execute("UPDATE transfers SET used=0")
+                            with stream() as flow:
+                                self.assertEqual(next(flow), b"tty ready\n")
+                                self.assertGreaterEqual(len(g._seen),2)
+                                used = g.db.execute("SELECT used FROM transfers").fetchone()[0]
+                                self.assertLess(used+FRAME,LIMIT)
+                                g.revoke(flow.w)
+                                with self.assertRaises(PermissionError):
+                                    next(flow)
+                                self.assertEqual(flow.cursor,1)
+                                self.assertEqual(g.db.execute("SELECT used FROM transfers").fetchone()[0],used)
+                            self.assertFalse(g.sessions or g.tokens)
+                            c.cancel(g.operation)
+                            self.assertEqual(list(c.events(g.operation))[-1]["channel"], "cancelled")
+                finally:
+                    server.shutdown()
+                    thread.join()
