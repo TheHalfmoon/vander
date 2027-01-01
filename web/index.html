@@ -69,6 +69,7 @@ Content-Type: application/json
 <details><summary data-ar="مسارات لوحة التحكم">Console endpoints</summary><pre>POST   /v1/keys
 DELETE /v1/keys/{key}
 GET    /v1/system
+GET    /v1/alerts
 GET    /v1/balance
 GET    /v1/sandboxes
 GET    /v1/sandboxes/{id}
@@ -99,16 +100,33 @@ GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 <p data-ar="استخدم رمز المالك من الخادم المحلي لإصدار مفتاح مؤقت.">Use the local server’s owner token to issue a temporary task key.</p>
 <div class="pair"><label><span data-ar="المشروع">Project</span><input required id="project" value="demo"></label><label><span data-ar="المهمة">Task</span><input id="task" required value="demo-task"></label></div>
 <label><span data-ar="رمز المالك للإصدار أو الإلغاء">Owner token to issue or revoke</span><input required type="password" id="owner" autocomplete="off"></label>
+<label><span data-ar="صلاحيات المفتاح">Task permissions</span><select id="preset" dir="auto">
+<option value="lead" data-ar="إدارة البيئات والملفات ونسخها">Manage sandboxes and files, including forks</option>
+<option value="developer" data-ar="إدارة البيئات والملفات دون النسخ">Manage sandboxes and files without forks</option>
+<option value="observer" data-ar="عرض النشاط والتكاليف فقط">View activity and costs only</option></select></label>
 <button class="primary" data-ar="إصدار وربط مفتاح لساعة">Issue and connect for 1 hour</button></form>
 </div><form id="revoke" class="row"><label><span data-ar="معرّف المفتاح للإلغاء">Key ID to revoke</span><input id="keyid" required></label><button class="danger" data-ar="إلغاء المفتاح">Revoke key</button></form>
 </details>
 <p data-ar="مسح الجلسة لا يوقف البيئات ولا يلغي المفاتيح.">Clearing the session leaves sandboxes and keys active.</p>
 <div hidden id="workspace">
 <div class="row runtime"><b id="mode" dir="ltr"></b><span id="context" dir="ltr"></span><span id="warning"></span></div>
+<article class="account">
+<div class="row"><h2 data-ar="صلاحيات المهمة">Task access</h2><b id="permissions" dir="ltr"></b></div>
+<div id="policy" hidden>
+<h3 data-ar="حدود عامل لينكس">Linux worker limits</h3>
+<dl>
+<div><dt data-ar="عدد العمال">Workers</dt><dd id="workers"></dd></div>
+<div><dt data-ar="سعة المهام">Job slots</dt><dd id="slots"></dd></div>
+<div><dt data-ar="الحد الزمني للأمر">Command limit</dt><dd id="seconds"></dd></div>
+<div><dt data-ar="مهلة حفظ المخرجات بعد الموعد النهائي">Output retention after deadline</dt><dd id="retention"></dd></div>
+</dl></div>
+<div class="row"><h3 data-ar="تنبيهات الإنفاق">Spending alerts</h3><span id="asof"></span></div>
+<p id="alertnote" role="status"></p><ul id="alerts"></ul>
+</article>
 <div class="row"><h2 id="active"></h2><button id="refresh" data-ar="تحديث">Refresh</button></div>
 <div class="row"><label for="allocation" id="percent"></label><progress id="allocation"></progress></div><div class="three" id="balance"><article><span data-ar="المتاح">Available</span><strong id="available"></strong></article><article><span data-ar="المحجوز">Held</span><strong id="held"></strong></article><article><span data-ar="المستهلك">Spent</span><strong id="spent"></strong></article></div>
 <div class="pair">
-<article><h2 data-ar="إنشاء بيئة">New sandbox</h2>
+<article id="newbox"><h2 data-ar="إنشاء بيئة">New sandbox</h2>
 <form id="create">
 <div class="trio"><label><span data-ar="القالب">Template</span><select id="template"><option>python-v1</option></select></label>
 <label><span data-ar="حد الإنفاق بالميكرو دولار">Ceiling (µUSD)</span><input id="cap" type="number" required min="140" max="1000000" value="50000"></label>

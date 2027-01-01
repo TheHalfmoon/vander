@@ -90,6 +90,11 @@ class Commands(unittest.TestCase):
         for scope in ('task/'+self.task,'box/'+bid):
             with self.assertRaisesRegex(Problem,'IMMUTABLE_CAP'):
                 limit(self.s,scope,220)
+        from .evidence import archive,history
+        secret=uid().encode()
+        original=archive(self.s,self.task,secret)
+        self.assertEqual(original['net_u'],61)
+        self.assertEqual(original,archive(self.s,self.task,secret))
         changed=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(changed,first)
         with self.s.tx() as db:
@@ -98,6 +103,24 @@ class Commands(unittest.TestCase):
         receipt=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(receipt['receipt_version'],changed['receipt_version']+1)
         self.assertEqual(receipt['net_u'],41)
+        with self.s.tx() as db:
+            entries=db.execute('SELECT original,amount FROM credits WHERE reversal=?',('refund/credit-'+bid,)).fetchall()
+            self.assertEqual(len(entries),2)
+            self.assertEqual(sum(x['amount'] for x in entries),20)
+            org=db.execute('SELECT org FROM tasks WHERE id=?',(self.task,)).fetchone()['org']
+            self.assertEqual(self.s.budget(db,'wallet/'+org)['spent'],41)
+            self.assertEqual(self.s.budget(db,'period/'+org+'/'+day(self.now))['spent'],61)
+            with self.assertRaisesRegex(Problem,'EXCESS_REFUND'):
+                self.s.refund(db,bid,day(self.now),14,uid(),entries[0]['original'])
+        correction=archive(self.s,self.task,secret)
+        self.assertEqual(correction['credits_u'],20)
+        self.assertFalse(correction['collectible'])
+        self.assertEqual(history(self.s,self.task,original['version'],secret)['data']['receipt'],first)
+        with self.assertRaisesRegex(Problem,'SIGNATURE'):
+            history(self.s,self.task,correction['version'],uid().encode())
+        with self.s.tx() as db:
+            sums=db.execute("SELECT account,sum(amount) n FROM postings WHERE box=? GROUP BY account",(bid,)).fetchall()
+            self.assertEqual({x['account']:int(x['n']) for x in sums},{'prepaid':-41,'usage':41})
         self.assertEqual(self.get('balance')['spent_u'],61)
 
     def test_pause_fork(self):
@@ -163,3 +186,39 @@ class Commands(unittest.TestCase):
         with self.assertRaises(Problem):
             self.call(data=dict(self.spec,budget_u=139))
         self.assertEqual(self.s.hold,140)
+
+    def test_account_history(self):
+        from .operator import compact
+        bid=self.call(data=self.spec)['resource']
+        self.assertEqual(compact(self.s)['requests'],0)
+        self.now+=610
+        self.s.sweep()
+        with self.s.tx() as db:
+            values=db.execute('SELECT delta_hold FROM movements WHERE box=? ORDER BY seq',(bid,)).fetchall()
+            self.assertEqual([v['delta_hold'] for v in values],[140,-140])
+            db.execute('UPDATE credentials SET revoked=1 WHERE task=?',(self.task,))
+        self.assertGreaterEqual(compact(self.s)['requests'],1)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')
+
+    def test_each_ancestor(self):
+        with self.s.tx() as db:
+            row=db.execute('SELECT * FROM tasks WHERE id=?',(self.task,)).fetchone()
+            org=row['org']
+            period=day(self.now)
+            for date in [period,period[:7]]:
+                db.execute('INSERT INTO budgets(id,cap) VALUES(?,250)',('period/'+org+'/'+date,))
+        for target in ('task/'+self.task,'project/'+self.project,'agent/'+row['agent'],
+                       'org/'+org,'wallet/'+org,'period/'+org+'/'+period,'period/'+org+'/'+period[:7]):
+            with self.subTest(target=target):
+                with self.s.tx() as db:
+                    db.execute('UPDATE budgets SET cap=139 WHERE id=?',(target,))
+                with self.assertRaisesRegex(Problem,'BUDGET'):
+                    self.call(data=self.spec)
+                with self.s.tx() as db:
+                    self.assertFalse(db.execute('SELECT 1 FROM boxes WHERE task=?',(self.task,)).fetchone())
+                    db.execute('UPDATE budgets SET cap=250 WHERE id=?',(target,))
+        bid=self.call(data=dict(self.spec,budget_u=140))['resource']
+        self.call('/'+bid+'/commands',dict(argv=['pwd'],timeout_s=1))
+        self.assertEqual(self.get('sandboxes/'+bid)['state'],'PAUSED')
+        self.assertEqual(self.get('balance')['held_u'],0)

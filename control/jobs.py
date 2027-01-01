@@ -1,7 +1,7 @@
 """Durable, single-cell dispatch. Only the trusted Linux development worker can claim."""
 import json
 import threading
-from .store import day, need, uid, Problem, DEN
+from .store import Pg, day, need, uid, Problem, DEN
 
 ACTIVE="state IN ('queued','running','launched','stopping','quarantine')"
 
@@ -30,25 +30,29 @@ def request_stop(s,db,job,reason):
         db.execute("UPDATE jobs SET state='stopping',reason=? WHERE id=?",(reason,job['id']))
     return False
 
-def reconcile(s,db,now):
-    for j in db.execute('SELECT * FROM jobs WHERE '+ACTIVE+' AND deadline<=?',(now,)).fetchall():
+def reconcile(s,db,now,task=None):
+    clause=' AND box IN (SELECT id FROM boxes WHERE task=?)' if task else ''
+    params=(task,) if task else ()
+    for j in db.execute('SELECT * FROM jobs WHERE '+ACTIVE+' AND deadline<=?'+clause,(now,*params)).fetchall():
         if j['state']=='quarantine':
             continue
         if not request_stop(s,db,j,'LEASE_EXPIRED'):
             db.execute("UPDATE jobs SET state='quarantine',reason='STOP_UNCONFIRMED' WHERE id=?",(j['id'],))
             s.audit(db,'controller','quarantine',j['id'])
     db.execute("""UPDATE operations SET frames=NULL WHERE frames IS NOT NULL AND id IN
-        (SELECT id FROM jobs WHERE deadline<? AND state IN ('succeeded','failed'))""",(now-3600,))
+        (SELECT id FROM jobs WHERE deadline<? AND state IN ('succeeded','failed')"""+clause+')',(now-s.limits.retention,*params))
 
 def enqueue(s,db,b,oid,data,now,actor):
     need(b['expires']>now+1 and b['hold_day']==day(now),409,'WINDOW')
-    need(day(now+5)==day(now),409,'ROLLOVER')
+    if isinstance(db,Pg):
+        db.execute("SELECT pg_advisory_xact_lock(303,1)")
+    need(day(now+s.limits.seconds+2)==day(now),409,'ROLLOVER')
     need(not active(db,b['id']),409,'BUSY')
-    need(db.execute('SELECT count(*) n FROM jobs WHERE '+ACTIVE).fetchone()['n']<2,429,'QUEUE_FULL')
+    need(db.execute('SELECT count(*) n FROM jobs WHERE '+ACTIVE).fetchone()['n']<s.limits.slots,429,'QUEUE_FULL')
     need(db.execute('SELECT count(*) n FROM jobs WHERE box=?',(b['id'],)).fetchone()['n']<256,422,'JOB_LIMIT')
     db.execute("INSERT INTO operations VALUES(?,?,?,?)",(oid,b['id'],'commands','[]'))
     db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",
-               (oid,b['id'],actor,json.dumps(data),min(now+10,b['expires'])))
+               (oid,b['id'],actor,json.dumps(data),min(now+s.limits.queue_seconds,b['expires'])))
     db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,b['id']))
     return 202,dict(id=oid,resource=b['id'],status='pending',error=None)
 
@@ -58,18 +62,26 @@ def valid(db,job,now):
 
 def claim(s):
     need(s.mode=='linux-dev',403,'WRONG_BACKEND')
-    with s.tx() as db:
-        now=int(s.clock())
-        s.reconcile(db,now)
-        j=db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY deadline,id LIMIT 1").fetchone()
-        if not j:
+    with s.tx(shared=True) as db:
+        candidates=db.execute("""SELECT j.id,b.task FROM jobs j JOIN boxes b ON b.id=j.box
+            WHERE j.state='queued' ORDER BY j.deadline,j.id LIMIT 24""").fetchall()
+        for candidate in candidates:
+            if not s.lock_task(db,candidate['task'],attempt=True):
+                continue
+            now=int(s.clock())
+            s.reconcile(db,now,candidate['task'])
+            j=db.execute("SELECT * FROM jobs WHERE id=? AND state='queued'",(candidate['id'],)).fetchone()
+            if not j:
+                return
+            break
+        else:
             return
         b=db.execute('SELECT * FROM boxes WHERE id=?',(j['box'],)).fetchone()
-        if not valid(db,j,now) or b['state']!='READY' or b['hold_day']!=day(now) or day(now+5)!=day(now):
+        if not valid(db,j,now) or b['state']!='READY' or b['hold_day']!=day(now) or day(now+s.limits.seconds+2)!=day(now):
             fail(s,db,j,'GRANT_DENIED')
             return
         data=json.loads(j['payload'])
-        timeout=min(3,data['timeout_s'],b['expires']-now-1)
+        timeout=min(s.limits.seconds,data['timeout_s'],b['expires']-now-1)
         if timeout<=0:
             fail(s,db,j,'EXPIRED')
             return
@@ -88,19 +100,19 @@ def execute(s):
     def current(db):
         return db.execute("SELECT * FROM jobs WHERE state='launched' AND id=? AND lease=?",(oid,lease)).fetchone()
     def cancelled():
-        with s.tx() as db:
+        with s.job_tx(oid) as db:
             return not valid(db,current(db),int(s.clock()))
     def emit(channel,text):
-        with s.tx() as db:
+        with s.job_tx(oid) as db:
             need(valid(db,current(db),int(s.clock())),409,'FENCED')
             append(db,oid,channel,text)
     try:
-        with s.tx() as db:
+        with s.job_tx(oid) as db:
             grant=db.execute("SELECT * FROM jobs WHERE state='running' AND id=? AND lease=?",(oid,lease)).fetchone()
             need(valid(db,grant,int(s.clock())),409,'FENCED')
             db.execute("UPDATE jobs SET state='launched' WHERE id=?",(oid,))
         stats=run(argv,files,timeout,emit,cancelled=cancelled)
-        with s.tx() as db:
+        with s.job_tx(oid) as db:
             j=current(db)
             now=int(s.clock())
             need(valid(db,j,now),409,'FENCED')
@@ -120,7 +132,7 @@ def execute(s):
             s.audit(db,'worker','settle',oid)
         return True
     except Exception as error:
-        with s.tx() as db:
+        with s.job_tx(oid) as db:
             j=db.execute('SELECT * FROM jobs WHERE id=? AND lease=? AND '+ACTIVE,(oid,lease)).fetchone()
             if j:
                 fail(s,db,j,j['reason'] or (error.body['code'] if isinstance(error,Problem) else

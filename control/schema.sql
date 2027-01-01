@@ -20,5 +20,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS active_job_v2 ON jobs(box) WHERE state IN ('qu
 CREATE INDEX IF NOT EXISTS due_job ON jobs(state,deadline);
 CREATE TABLE IF NOT EXISTS samples (id text PRIMARY KEY REFERENCES jobs, cpu_us bigint NOT NULL, wall_us bigint NOT NULL, peak_kib bigint NOT NULL, stored_bytes bigint NOT NULL, exit_code integer NOT NULL);
 CREATE TABLE IF NOT EXISTS sleepers (box text PRIMARY KEY REFERENCES boxes, revision bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS credits (reversal text REFERENCES journal, original text REFERENCES journal, amount bigint NOT NULL CHECK(amount>0), PRIMARY KEY(reversal,original));
+CREATE TABLE IF NOT EXISTS statements (task text REFERENCES tasks, version bigint, document text NOT NULL, PRIMARY KEY(task,version));
+CREATE TABLE IF NOT EXISTS deliveries (event text PRIMARY KEY REFERENCES outbox, token text NOT NULL, deadline bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS movements (box text REFERENCES boxes, seq bigint, day text NOT NULL, delta_hold bigint NOT NULL, delta_spent bigint NOT NULL, PRIMARY KEY(box,seq));
+CREATE VIEW IF NOT EXISTS postings AS SELECT id,box,day,'prepaid' AS account,-debit AS amount FROM journal UNION ALL SELECT id,box,day,'usage',debit FROM journal;
 CREATE TABLE IF NOT EXISTS members (project text, member text, role text NOT NULL, PRIMARY KEY(project,member));
 CREATE TABLE IF NOT EXISTS bindings (project text, member text, credential text PRIMARY KEY REFERENCES credentials, request_id text NOT NULL, FOREIGN KEY(project,member) REFERENCES members, UNIQUE(project,member,request_id));

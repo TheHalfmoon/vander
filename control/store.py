@@ -1,5 +1,6 @@
 """Serial transaction boundary for single-cell synthetic runs."""
 import hashlib
+from .policy import Limits
 import json
 import secrets
 import sqlite3
@@ -58,11 +59,14 @@ def day(now):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
 
 class Store:
-    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True):
+    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True,limits=None):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
         need(mode in ('simulation','linux-dev','linux-fixture'),400,'BACKEND')
         self.mode=mode
+        self.limits=limits or Limits()
+        need(isinstance(self.limits,Limits))
+        self.parallel=threading.local()
         self.fifo=fifo
         self.waiters=deque()
         self.turn=threading.Condition()
@@ -88,7 +92,39 @@ class Store:
             self.seed(db,'demo-task','demo','demo-agent','demo-org',cap)
 
     @contextmanager
-    def tx(self,init=False):
+    def tx(self,init=False,shared=False):
+        self.parallel.enabled=shared
+        try:
+            with self._tx(init) as db:
+                yield db
+        finally:
+            self.parallel.enabled=False
+
+    def pg_gate(self,db):
+        db.execute("SET LOCAL lock_timeout='5s'")
+        if getattr(self.parallel,'enabled',False):
+            db.execute('SELECT pg_advisory_xact_lock_shared(80731429)')
+        else:
+            db.execute('SELECT pg_advisory_xact_lock(80731429)')
+
+    @staticmethod
+    def lock_task(db,task,attempt=False):
+        if isinstance(db,Pg):
+            if attempt:
+                return db.execute('SELECT pg_try_advisory_xact_lock(301,hashtext(?)) ok',(task,)).fetchone()['ok']
+            db.execute('SELECT pg_advisory_xact_lock(301,hashtext(?))',(task,))
+        return True
+
+    @contextmanager
+    def job_tx(self,oid):
+        with self.tx(shared=True) as db:
+            row=db.execute('SELECT b.task FROM boxes b JOIN jobs j ON b.id=j.box WHERE j.id=?',(oid,)).fetchone()
+            need(row,409,'LOST')
+            self.lock_task(db,row['task'])
+            yield db
+
+    @contextmanager
+    def _tx(self,init=False):
         if not self.fifo or self.path.startswith(('postgresql://','postgres://')):
             with self.transaction(init) as db:
                 yield db
@@ -122,13 +158,13 @@ class Store:
             db.execute('BEGIN IMMEDIATE')
         with closing(db),db:
             if pg:
-                db.execute('SELECT pg_advisory_xact_lock(80731429)')
+                self.pg_gate(db)
             if init:
                 for sql in (BASE/'schema.sql').read_text().split(';'):
                     if sql.strip():
-                        db.execute(sql)
+                        db.execute(sql.replace('CREATE VIEW IF NOT EXISTS','CREATE OR REPLACE VIEW') if pg else sql)
                 if not pg:
-                    for table in ('journal','samples','audit'):
+                    for table in ('journal','samples','audit','movements','statements','credits'):
                         for action in ('UPDATE','DELETE'):
                             db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db
@@ -152,13 +188,17 @@ class Store:
     def adjust(self,db,box,held,spent,period):
         t=db.execute('SELECT * FROM tasks WHERE id=?',(box['task'],)).fetchone()
         org=t['org']
+        if isinstance(db,Pg):
+            db.execute('SELECT pg_advisory_xact_lock(302,hashtext(?))',(org,))
         keys=['box/'+box['id'],'task/'+t['id'],'project/'+t['project'],'agent/'+t['agent'],'org/'+org,'wallet/'+org]
         for p in (period,period[:7]):
             k='period/'+org+'/'+p
             db.execute('INSERT INTO budgets(id,cap) VALUES(?,?) ON CONFLICT DO NOTHING',(k,self.budget(db,'org/'+org)['cap']))
             keys.append(k)
+        seq=db.execute('SELECT coalesce(max(seq),0)+1 n FROM movements WHERE box=?',(box['id'],)).fetchone()['n']
+        db.execute('INSERT INTO movements VALUES(?,?,?,?,?)',(box['id'],seq,period,held,spent))
         for k in sorted(keys):
-            row=self.budget(db,k)
+            row=db.execute('SELECT * FROM budgets WHERE id=?'+(' FOR UPDATE' if isinstance(db,Pg) else ''),(k,)).fetchone()
             need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')
             if k.startswith('task/') and spent>0:
                 for mark in (80,95,100):
@@ -199,16 +239,38 @@ class Store:
         db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(event,bid,period,cpu,ram,amount,source))
         db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(bid,))
 
-    def refund(self,db,bid,period,amount,reference):
+    def refund(self,db,bid,period,amount,reference,original=None):
         need(type(amount) is int and amount>0)
+        row=db.execute('SELECT t.org,b.task FROM tasks t JOIN boxes b ON t.id=b.task WHERE b.id=?',(bid,)).fetchone()
+        need(row,404,'NOT_FOUND')
+        self.lock_task(db,row['task'])
+        if isinstance(db,Pg):
+            db.execute('SELECT pg_advisory_xact_lock(302,hashtext(?))',(row['org'],))
         key='refund/'+reference
         old=db.execute('SELECT * FROM journal WHERE id=?',(key,)).fetchone()
         if old:
             need((old['box'],old['day'],old['debit'])==(bid,period,-amount),409,'CONFLICT')
+            if original is not None:
+                need(db.execute('SELECT 1 FROM credits WHERE reversal=? AND original=? AND amount=?',(key,original,amount)).fetchone(),409,'CONFLICT')
             return
-        available=sum(x['gross_u']-x['refund_u'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
-        need(amount<=available,422,'EXCESS_REFUND')
+        parts=[]
+        remaining=amount
+        for entry in db.execute('''SELECT j.id,j.debit-coalesce(sum(c.amount),0) available
+            FROM journal j LEFT JOIN credits c ON j.id=c.original WHERE j.box=? AND j.day=? AND j.debit>0
+            GROUP BY j.id,j.debit ORDER BY j.id''',(bid,period)).fetchall():
+            if original is not None and original!=entry['id']:
+                continue
+            take=min(remaining,int(entry['available']))
+            if take>0:
+                parts.append((key,entry['id'],take))
+                remaining-=take
+        need(not remaining,422,'EXCESS_REFUND')
+        need(not db.execute('''SELECT j.id FROM journal j LEFT JOIN credits c ON j.id=c.reversal
+            WHERE j.box=? AND j.debit<0 GROUP BY j.id,j.debit HAVING -j.debit<>coalesce(sum(c.amount),0)''',(bid,)).fetchone(),409,'LEGACY_CREDIT')
         db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(key,bid,period,0,0,-amount,'refund'))
+        for part in parts:
+            db.execute('INSERT INTO credits VALUES(?,?,?)',part)
+        need(db.execute('UPDATE budgets SET spent=spent-? WHERE id=? AND spent>=?',(amount,'wallet/'+row['org'],amount)).rowcount==1,409,'WALLET')
         self.audit(db,'operator','refund',bid)
 
 class Pg:

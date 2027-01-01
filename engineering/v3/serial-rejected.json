@@ -1,0 +1,12 @@
+{
+  "attempted": 1,
+  "failure_code": "trial_failed",
+  "failures": 1,
+  "percentile_method": "nearest-rank; successful trials only",
+  "production": false,
+  "profile": "wsl-trusted-fixture",
+  "requested": 10,
+  "samples": [],
+  "succeeded": 0,
+  "summary": {}
+}

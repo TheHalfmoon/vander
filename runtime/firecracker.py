@@ -8,9 +8,12 @@ import socket
 import sqlite3
 import stat
 import struct
+import time
 from typing import Callable, Protocol
 
-from .adapter import cold_config, Launch, launch
+from .adapter import cold_config, Launch
+from .contract import validate
+from .guardian import authorize as launch
 from .guest import check
 
 
@@ -46,19 +49,23 @@ class Transport(Protocol):
 
 
 class UnixAPI:
-    def __init__(self, peer: Peer):
+    def __init__(self, peer: Peer, key: Launch | None = None):
         self.peer = peer
+        self.key = key
 
     def request(self, method: str, path: str, body: dict | None) -> dict:
+        # Freeze mutable input before validation and external approval.
+        data = None if body is None else json.dumps(body, allow_nan=False).encode()
+        body = json.loads(data) if data is not None else None
         if (method, path, body) != ("GET", "/", None):
-            launch()  # always raises until independent release gates are implemented
+            launch(self.key, self.peer, method, path, body)
+        accepted = validate(method, path, body)
         conn = HTTPConnection("localhost", timeout=1)
         conn.sock = self.peer.connect("api.socket")
         try:
-            data = None if body is None else json.dumps(body).encode()
             conn.request(method, path, data, {"Content-Type": "application/json"})
             with conn.getresponse() as response:
-                if response.status != (200 if method == "GET" else 204):
+                if response.status not in accepted:
                     raise ConnectionError(f"unexpected Firecracker status {response.status}")
                 if method != "GET":
                     return {}
@@ -104,6 +111,26 @@ class Machine:
         ):
             self.authorize()
             self.api.request("PUT", path, body)
+        self.confirm()
+
+    def checkpoint(self) -> None:
+        if self.inspect() != "Paused":
+            raise RuntimeError("pause before checkpoint")
+        self.authorize()
+        self.api.request("PUT", "/snapshot/create", {
+            "snapshot_type": "Full", "snapshot_path": "/checkpoint/state",
+            "mem_file_path": "/checkpoint/memory", "sync_snapshot_files": True})
+        if self.inspect() != "Paused":
+            raise RuntimeError("checkpoint raced resume")
+
+    def restore(self) -> None:
+        if self.inspect() != "Not started":
+            raise RuntimeError("restore requires fresh jail")
+        self.authorize()
+        self.api.request("PUT", "/snapshot/load", {
+            "snapshot_path": "/checkpoint/state", "resume_vm": False,
+            "mem_backend": {"backend_type": "File", "backend_path": "/checkpoint/memory"}})
+        self.resume()
 
     def pause(self) -> None:
         if self.inspect() != "Running":
@@ -120,11 +147,25 @@ class Machine:
         self.confirm()
 
     def confirm(self) -> None:
-        self.authorize()
-        if self.inspect() != "Running":
-            raise RuntimeError("not running")
-        self.api.ready()
-        self.authorize()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            self.authorize()
+            if self.inspect() != "Running":
+                raise RuntimeError("not running")
+            if time.monotonic() >= deadline:
+                break
+            try:
+                self.api.ready()
+            except PermissionError:
+                raise
+            except OSError:
+                time.sleep(max(0, min(.1, deadline - time.monotonic())))
+                continue
+            self.authorize()
+            if time.monotonic() < deadline:
+                return
+            break
+        raise TimeoutError("guest readiness deadline")
 
     def stop(self) -> None:
         if self.inspect() != "Running":
@@ -142,12 +183,26 @@ class Journal:
           id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, boot TEXT NOT NULL,
           state TEXT NOT NULL)""")
 
-    def claim(self, vm: Machine) -> None:
-        k = vm.key
+    def reserve(self, *keys: Launch) -> None:
         with self.db:
-            self.db.execute("INSERT INTO claims VALUES(?,?,?,'STARTING')",
-                            (k.identity, k.epoch, k.boot))
-        vm.create()  # even a lost ACK consumes the only start attempt
+            self.db.executemany("INSERT INTO claims VALUES(?,?,?,'RESERVED')",
+                                [(k.identity, k.epoch, k.boot) for k in keys])
+
+    def begin(self, key: Launch) -> None:
+        with self.db:
+            changed = self.db.execute("""UPDATE claims SET state='STARTING'
+                WHERE id=? AND epoch=? AND boot=? AND state='RESERVED'""",
+                (key.identity, key.epoch, key.boot))
+            if changed.rowcount != 1:
+                raise PermissionError("missing unused reservation")
+
+    def claim(self, vm: Machine, *, restore=False) -> None:
+        self.reserve(vm.key)
+        self.begin(vm.key)
+        if restore:
+            vm.restore()
+        else:
+            vm.create()  # even a lost ACK consumes the only start attempt
 
     def state(self, key: Launch) -> str:
         row = self.db.execute("SELECT state FROM claims WHERE id=? AND epoch=? AND boot=?",
@@ -161,6 +216,12 @@ class Journal:
             self.db.execute("UPDATE claims SET state=? WHERE id=? AND epoch=? AND boot=?",
                             (state, key.identity, key.epoch, key.boot))
         return state
+
+    def admitted(self, vm: Machine, inventory: list[Launch]) -> None:
+        if inventory != [vm.key] or self.state(vm.key) != "STARTING":
+            raise RuntimeError("ambiguous inventory")
+        vm.authorize()
+        self._set(vm.key, "READY")
 
     def stop(self, vm: Machine) -> None:
         if self.state(vm.key) != "READY":

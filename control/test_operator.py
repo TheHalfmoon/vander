@@ -62,3 +62,31 @@ class Ops(unittest.TestCase):
             finally:
                 server.shutdown()
                 t.join()
+
+    def test_outbox_fencing(self):
+        from .operator import compact
+        from unittest.mock import patch
+        s=self.s
+        with s.tx() as db:
+            event=db.execute('SELECT event FROM outbox').fetchone()['event']
+            db.execute('INSERT INTO deliveries VALUES(?,?,?)',(event,'lost',int(s.clock())+60))
+        self.assertFalse(notify(s,9999,uid()))
+        with s.tx() as db:
+            db.execute('UPDATE deliveries SET deadline=0')
+        with patch('http.client.HTTPConnection') as client:
+            def race(*args):
+                self.assertFalse(notify(s,9999,uid()))
+                with s.tx() as db:
+                    db.execute("UPDATE deliveries SET token='other'")
+            conn=client.return_value
+            conn.request.side_effect=race
+            conn.getresponse.return_value.status=204
+            with self.assertRaisesRegex(Problem,'STALE'):
+                notify(s,9999,uid())
+            self.assertEqual(compact(s)['delivered'],0)
+            with s.tx() as db:
+                db.execute('UPDATE deliveries SET deadline=0')
+            conn.request.side_effect=None
+            self.assertTrue(notify(s,9999,uid()))
+        self.assertEqual(compact(s)['delivered'],1)
+        self.assertEqual(compact(s)['delivered'],0)

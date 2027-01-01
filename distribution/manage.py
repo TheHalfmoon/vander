@@ -17,25 +17,28 @@ GROUPS = {
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
-    "control": "reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "control": "pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
+    "edge": "__init__.py policy.py preboot.md test_policy.py",
+    "enterprise": "__init__.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
-    "interactive": "live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
+    "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "handoff.py test_handoff.py README.md adapter.py test_adapter.py",
-    "runtime": "firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
-    "supply": "hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
+    "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
+    "supply/firecracker": "contract.json LICENSE NOTICE README.md",
+    "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py",
-    "distribution": "README.md manage.py test_release.py",
+    "distribution": "cell.py test_cell.py README.md manage.py test_release.py",
 }
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
-            "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
+            "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
 
 
 def check(ok, message):
@@ -99,18 +102,51 @@ def install(package, dest, expected):
             f.write(data)
 
 
-def validate_db(db):
+V2_SCHEMA = "6866310273bfe4f6acfe80c3b325d5296a64fbe6ced8338708a60a84077fcb8f"
+
+
+def check_v2(schema):
+    check(hashlib.sha256(schema.replace(b"\r\n", b"\n")).hexdigest() == V2_SCHEMA,
+          "Expected ef1b262 schema")
+
+
+def schema_sql(legacy=False):
+    sql = (ROOT / "control/schema.sql").read_text("utf8")
+    if legacy:
+        added = tuple("CREATE TABLE IF NOT EXISTS " + name + " " for name in
+                      ("movements", "credits", "statements", "deliveries"))
+        sql = "".join(line for line in sql.splitlines(True)
+                      if not line.startswith(added + ("CREATE VIEW IF NOT EXISTS postings ",)))
+        check_v2(sql.encode())
+    return sql
+
+
+def initialize(db, legacy=False):
+    db.executescript(schema_sql(legacy))
+    tables = ("journal", "samples", "audit")
+    if not legacy:
+        tables += ("movements", "statements", "credits")
+    for table in tables:
+        for action in ("UPDATE", "DELETE"):
+            db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
+
+
+def validate_db(db, legacy=False):
     db.execute("PRAGMA trusted_schema=OFF")
     check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "Damaged database")
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
-        fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
-        for table in ('journal','samples','audit'):
-            for action in ('UPDATE','DELETE'):
-                fixture.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
+        initialize(fixture, legacy)
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
         check(db.execute(sql).fetchall() == fixture.execute(sql).fetchall(), "Schema mismatch")
     check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
+    if legacy:
+        check(not db.execute("SELECT 1 FROM credentials WHERE revoked!=1").fetchone(), "Drain credentials first")
+        check(not db.execute("""SELECT 1 FROM journal WHERE debit<0 OR reason='refund'
+                              OR id LIKE 'refund/%'""").fetchone(), "Legacy refunds require manual reconciliation")
+        check(not db.execute("""SELECT 1 FROM jobs WHERE state NOT IN ('succeeded','failed')
+                              OR payload IS NOT NULL UNION ALL SELECT 1 FROM sleepers""").fetchone(),
+              "Legacy work unfinished")
     check(not db.execute("SELECT 1 FROM boxes WHERE state!='TERMINATED' OR hold_day IS NOT NULL").fetchone(),
           "Drain and terminate all sandboxes first")
     check(not db.execute("SELECT 1 FROM budgets WHERE held!=0 OR spent<0 OR spent>cap").fetchone(),
@@ -131,14 +167,14 @@ def validate_db(db):
             expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour'])//(3600000000*1024)
             check(gross==expected and net>=0,'Tariff mismatch')
             for name in scopes+['period/'+org+'/'+day,'period/'+org+'/'+day[:7]]:
-                totals[name]+=gross
+                totals[name]+=net if name.startswith('wallet/') else gross
     actual=dict(db.execute('SELECT id,spent FROM budgets'))
     check(set(totals)<=set(actual) and all(totals[k]==v for k,v in actual.items()),'Scope mismatch')
     check(not db.execute('SELECT 1 FROM files UNION ALL SELECT 1 FROM operations WHERE frames IS NOT NULL').fetchone(),
           'Workspace data remains')
 
 
-def snapshot(source, dest, expected=None):
+def snapshot(source, dest, expected=None, *, migrate_v2=False):
     check(source.is_file() and not source.is_symlink(), "Regular file required")
     check(not dest.exists() and not dest.is_symlink(), "Destination must be new")
     check(not any(Path(str(dest) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
@@ -155,6 +191,9 @@ def snapshot(source, dest, expected=None):
         with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
             with closing(sqlite3.connect(candidate)) as db:
                 src.backup(db)
+                if migrate_v2:
+                    validate_db(db, legacy=True)
+                    initialize(db)
                 validate_db(db)
                 if expected is not None:
                     with db:

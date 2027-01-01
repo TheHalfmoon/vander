@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def stream(self,u,token,frames):
         cursor=int(dict(parse_qsl(u.query)).get('after',0))
-        deadline=time.monotonic()+14
+        deadline=time.monotonic()+self.server.service.limits.queue_seconds+self.server.service.limits.seconds+4
         while time.monotonic()<deadline:
             for frame in frames:
                 yield ('data: '+json.dumps(frame)+'\n\n').encode()
@@ -101,14 +101,17 @@ class Server(ThreadingHTTPServer):
 
     def serve_forever(self,poll_interval=.1):
         from .jobs import Worker
-        worker=Worker(self.service) if self.service.mode=='linux-dev' else None
-        if worker:
+        workers=[]
+        if self.service.mode=='linux-dev':
+            workers=[Worker(self.service) for _ in range(self.service.limits.workers)]
+        for worker in workers:
             worker.start()
         try:
             super().serve_forever(poll_interval)
         finally:
-            if worker:
+            for worker in workers:
                 worker.done.set()
+            for worker in workers:
                 worker.join()
 
     def process_request(self,request,address):
@@ -164,8 +167,14 @@ if __name__=='__main__':
     p.add_argument('--backend',choices=['simulation','linux-dev'],default='simulation')
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--wake-on-command',action='store_true')
-    p.add_argument('--reuse-postgres',action='store_true')
+    pg=p.add_mutually_exclusive_group()
+    pg.add_argument('--reuse-postgres',action='store_true')
+    pg.add_argument('--pool-size',type=int)
+    from .policy import Limits
+    for name,value in vars(Limits()).items():
+        p.add_argument('--'+name,type=int,default=value)
     args=p.parse_args()
+    limits=Limits(args.workers,args.slots,args.seconds,args.retention)
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
     if args.linux_fixture and args.backend!='simulation':
@@ -175,9 +184,11 @@ if __name__=='__main__':
         if run(['pwd'],{},2,lambda *_:None)['exit_code']!=0:
             p.error('Linux preflight failed')
     from .reuse import SerialPostgres
-    factory=SerialPostgres if args.reuse_postgres else Service
+    from .pool import PooledPostgres
+    factory=PooledPostgres if args.pool_size is not None else SerialPostgres if args.reuse_postgres else Service
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
-                    mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned)
+                    mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,
+                    **({'pool_size':args.pool_size} if args.pool_size is not None else {}))
     service.auto_wake=args.wake_on_command
     if args.linux_fixture:
         from .linux import run
@@ -190,5 +201,5 @@ if __name__=='__main__':
         except KeyboardInterrupt:
             pass
         finally:
-            if args.reuse_postgres:
+            if hasattr(service,'close'):
                 service.close()

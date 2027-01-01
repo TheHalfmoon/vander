@@ -1,0 +1,29 @@
+package control
+
+import "testing"
+
+func TestOperation(t *testing.T) {
+	f := Start(t)
+	key := f.Key(t)
+	lost := f.Expect(t, 409, "POST", "keys", f.Owner, "issue", f.Issue())
+	if lost.Token != "" || lost.Code != "KEY_ALREADY_ISSUED" {
+		t.Fatal("unsafe key replay")
+	}
+	f.Expect(t, 403, "POST", "keys", key.Token, "another", f.Issue())
+	foreign := f.Spec(200)
+	foreign["task"] = "demo-task"
+	f.Expect(t, 404, "POST", "sandboxes", key.Token, "foreign", foreign)
+	create := func(status, cap int) Reply {
+		return f.Expect(t, status, "POST", "sandboxes", key.Token, "once", f.Spec(cap))
+	}
+	a, b := create(202, 200), create(202, 200)
+	if a.ID == "" || a.Resource == "" || a.ID != b.ID || a.Resource != b.Resource {
+		t.Fatal("replay diverged")
+	}
+	create(409, 240)
+	if len(f.Expect(t, 200, "GET", "sandboxes", key.Token, "", nil).Items) != 1 {
+		t.Fatal("duplicate")
+	}
+	f.Expect(t, 204, "DELETE", "keys/"+key.ID, f.Owner, "revoke", nil)
+	create(401, 200)
+}

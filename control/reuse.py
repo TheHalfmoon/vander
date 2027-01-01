@@ -37,7 +37,7 @@ class SerialPostgres(Service):
                                           autocommit=True,prepare_threshold=None)
             with self.conn.transaction():
                 self.conn.execute("SET LOCAL statement_timeout='5s'")
-                self.conn.execute('SELECT pg_advisory_xact_lock(80731429)')
+                self.pg_gate(self.conn)
                 yield Pg(self.conn)
         except BaseException:
             # Ambiguous commits must be reconciled via the original idempotency key.

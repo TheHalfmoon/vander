@@ -15,6 +15,26 @@ SOURCES = {
 }
 
 
+# Manual interpretations of the published comparison. A page string is never a quote.
+# Each tuple is (tier, region, USD billing basis in source order).
+BASIS={
+    "E2B": ("Pro","unspecified","2-vCPU/s","4-GiB/s"),
+    "Northflank": ("nf-compute-200","unspecified","plan/h"),
+    "Daytona": ("Zen 3","unspecified","core/h","GiB/h"),
+    "Modal": ("Sandbox","unspecified","core/s","GiB/s"),
+    "Vercel": ("Pro","Cleveland","active-vCPU/h","provisioned-GB/h"),
+    "Blaxel": ("Usage","unspecified","allocated-GB/s"),
+    "Sprites": ("Fly","unspecified","used-CPU/h","used-GB/h")
+}
+
+def matches_reference(name,url,tier,region,currency,lines):
+    """Compare separately reviewed structured inputs, never infer labels from HTML."""
+    if name not in BASIS or currency!="USD":
+        return False
+    source,*rates=SOURCES[name]
+    plan,location,*units=BASIS[name]
+    return (url,tier,region)==(source,plan,location) and list(lines)==list(zip(units,rates,strict=True))
+
 def probe(item):
     name, (url, *rates) = item
     try:
@@ -28,7 +48,7 @@ def probe(item):
             if not match:
                 return name + " REVIEW MISSING " + rate
             print(name, txt[max(0, match.start()-55):match.end()+55])
-        return name + " RATE STRINGS FOUND"
+        return name + " MANUAL REVIEW REQUIRED - RATE STRINGS FOUND"
     except OSError as err:
         return name + " UNAVAILABLE " + type(err).__name__
 
