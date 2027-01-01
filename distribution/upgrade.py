@@ -48,11 +48,16 @@ def install(home, release, root, *, historical):
 
 def _write(home, record):
     path = home / (REPORT + ".next")
-    with path.open("x", encoding="ascii") as out:
-        json.dump(record, out, sort_keys=True)
-        out.flush()
-        os.fsync(out.fileno())
-    path.replace(home / REPORT)
+    stream = path.open("x", encoding="ascii")
+    try:
+        with stream as out:
+            json.dump(record, out, sort_keys=True)
+            out.flush()
+            os.fsync(out.fileno())
+        path.replace(home / REPORT)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def recover(home, cfg):
@@ -90,8 +95,8 @@ def transition(home, cfg, args, tmp, db, stage, verify, preflight, publish):
         record.update(phase=phase, elapsed_ms=int(1000 * (time.monotonic() - started)), **fields)
         _write(home, record)
 
-    progress("source")
     try:
+        progress("source")
         mode = cfg["mode"]
         check(mode in ("simulation", "linux-dev"), "Unsupported backend")
         source = cfg["active"]
@@ -147,11 +152,19 @@ def transition(home, cfg, args, tmp, db, stage, verify, preflight, publish):
         cfg.update(database=generation)
         progress("publish")
         publish(home, cfg)
+        progress("complete", result="committed")
     except Exception as error:
         # Neither exception text nor CLI inputs belong in local migration telemetry.
-        committed = json.loads((home / "cell.json").read_bytes()).get("database") == generation
-        progress(record["phase"], result="committed" if committed else "failed",
-                 failure="io" if isinstance(error, OSError) else "validation")
-        raise ValueError("Migration stopped during " + record["phase"] + ". Check migration.json") from None
-    progress("complete", result="committed")
+        try:
+            committed = json.loads((home / "cell.json").read_bytes()).get("database") == generation
+        except Exception:
+            raise ValueError("Migration outcome unknown. Inspect selected generation before retry") from None
+        result = "committed" if committed else "failed"
+        message = "Migration " + result + " during " + record["phase"]
+        try:
+            progress(record["phase"], result=result,
+                     failure="io" if isinstance(error, OSError) else "validation")
+        except Exception:
+            raise ValueError(message + ". Report unavailable") from None
+        raise ValueError(message + ". Check migration.json") from None
     print("Activated", release["sequence"])

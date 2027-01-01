@@ -144,6 +144,52 @@ class Adjacent(unittest.TestCase):
         self.cli(*self.forward, status=1)
         self.cli("uninstall", "home", "--delete-data")
 
+    def test_report_write_errors(self):
+        script = """
+import sys,os
+sys.path.insert(0,os.getcwd())
+import cell, upgrade
+phase, repeat = sys.argv[1:3]
+del sys.argv[1:3]
+original = upgrade._write
+sync = os.fsync
+def broken(fd):
+    raise OSError('private-secret')
+def write(home, record):
+    if record['phase']==phase and (repeat=='always' or 'failure' not in record):
+        os.fsync = broken
+    try:
+        original(home,record)
+    finally:
+        os.fsync = sync
+upgrade._write = write
+cell.main()
+"""
+        for phase in ("source", "target", "complete"):
+            for repeat in ("once", "always"):
+                with self.subTest(phase=phase, repeat=repeat):
+                    copy = self.root / (phase + repeat)
+                    shutil.copytree(self.home, copy)
+                    p = subprocess.run([sys.executable, "-I", "-B", "-c", script, phase, repeat,
+                                        "upgrade", copy.name, "new.zip", "new.json"],
+                                       cwd=self.root, text=True, capture_output=True, timeout=30)
+                    self.assertNotEqual(p.returncode, 0)
+                    outcome = "committed" if phase == "complete" else "failed"
+                    self.assertIn("Migration " + outcome + " during " + phase, p.stderr)
+                    for secret in ("private-secret", str(copy)):
+                        self.assertNotIn(secret, p.stderr)
+                    self.assertFalse((copy/"migration.json.next").exists())
+                    cfg = json.loads((copy/"cell.json").read_bytes())
+                    self.assertEqual(cfg["highest"], 7 if phase == "complete" else 6)
+                    self.cli("backup", copy.name, copy.name+".db")
+                    report = copy/"migration.json"
+                    if repeat == "always" and phase == "source":
+                        self.assertFalse(report.exists())
+                    else:
+                        expected = outcome if repeat == "once" else (
+                            "recovered-committed" if phase == "complete" else "recovered-aborted")
+                        self.assertEqual(json.loads(report.read_bytes())["result"], expected)
+
     def test_refusal_and_redaction(self):
         original = self.cfg()
         self.cli("setup", "unsafe", "old.zip", "old.json", "public", status=1)
