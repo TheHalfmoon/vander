@@ -202,7 +202,7 @@ class Plan:
         if members() != tids:
             raise PermissionError("task membership changed")
 
-    def observe(self, pid):
+    def observe(self, pid, expected_denials=0):
         """Require the root drive and controller to refer to the same device."""
         usage = self.verify_scope(pid)
         disk = self.root / "rootfs"
@@ -219,7 +219,7 @@ class Plan:
         pids = int((scope / "pids.current").read_text("ascii"))
         if (not 0 < memory <= 4352 << 20 or not 1 <= pids <= 256
                 or _counters(scope / "memory.events")["oom_kill"]
-                or _counters(scope / "pids.events")["max"]):
+                or _counters(scope / "pids.events")["max"] != expected_denials):
             raise PermissionError("invalid running scope")
         device = f"{self.major}:{self.minor}"
         io = {}
@@ -349,6 +349,7 @@ class Reservations:
                 peer = guardian.provision(key,host,image)
                 pid = peer["pid"]
                 if (type(pid) is not int or pid <= 1 or peer["root"] != str(plan.root)
+                        or type(peer.get("uid")) is not int or type(peer.get("gid")) is not int
                         or peer["uid"] != plan.uid or peer.get("gid") != plan.gid
                         or any(pid == old[1] for old in results)):
                     raise PermissionError("owner mismatch")
@@ -364,7 +365,8 @@ class Reservations:
             owners = [asdict(p.launch) for p in plans]
             # No executable command, arbitrary host path or customer traffic is accepted.
             proof = guardian.exchange("isolation-canary",left.launch,owners=owners)
-            if (proof.get("owners") != owners or any(proof.get(k) is not True for k in
+            if (proof.get("owners") != owners
+                or any(type(o["epoch"]) is not int for o in proof["owners"]) or any(proof.get(k) is not True for k in
                 ("identity_denied","network_denied","cpu_limited","memory_limited",
                  "pids_limited","io_limited","watchdog"))):
                 raise PermissionError("independent canary missing")
@@ -372,7 +374,7 @@ class Reservations:
             import select
             for plan, (machine,pid,fd), baseline in zip(plans,results,before):
                 machine.confirm()
-                current = plan.observe(pid)
+                current = plan.observe(pid, expected_denials=1)
                 if (select.select([fd],[],[],0)[0]
                         or any(current[k] <= baseline[k] for k in ("cpu_us","rbytes","rios"))
                         or any(current[k] < baseline[k] for k in ("wbytes","wios"))):

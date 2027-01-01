@@ -186,7 +186,7 @@ class Contract(unittest.TestCase):
             self.assertTrue(all(call.args[0]=="fence-and-clean" for call in rpc.call_args_list))
 
     def test_pair_protocol(self):
-        for fault in ("", "peer", "proof", "pidfd", "counter"):
+        for fault in ("", "peer", "proof", "pidfd", "counter", "uid", "gid", "epoch", "bool"):
             with self.subTest(fault=fault), ExitStack() as stack:
                 ledger,plans,_ = self.pair()
                 def stub(obj,name,**kwargs):
@@ -206,6 +206,8 @@ class Contract(unittest.TestCase):
                 peers = [dict(uid=p.uid,gid=p.gid,pid=70+i,root=str(p.root)) for i,p in enumerate(plans)]
                 if fault=="peer":
                     peers[1]["pid"] = peers[0]["pid"]
+                if fault in ("uid","gid"):
+                    peers[1][fault] = float(peers[1][fault])
                 stub(jailer.guardian,"provision",side_effect=peers)
                 def exchange(operation,key,**params):
                     if operation=="bind-isolation":
@@ -214,6 +216,9 @@ class Contract(unittest.TestCase):
                         return dict(owners=[],fenced=True,clean=True)
                     self.assertEqual(operation,"isolation-canary")
                     self.assertEqual([o["identity"] for o in params["owners"]],["box-1","box-2"])
+                    if fault in ("epoch","bool"):
+                        owner = params["owners"][0]
+                        owner["epoch"] = (float if fault=="epoch" else bool)(owner["epoch"])
                     return dict(owners=params["owners"],identity_denied=True,network_denied=True,
                                 cpu_limited=True,memory_limited=True,pids_limited=True,
                                 io_limited=fault!="proof",watchdog=True)
@@ -243,6 +248,13 @@ class Contract(unittest.TestCase):
                     (leaf/name).write_text(value)
                 with patch.object(os,"major",return_value=8),patch.object(os,"minor",return_value=0):
                     self.assertEqual(self.plan.observe(70)["rbytes"],16)
+                    for seen, expected in ((1,0),(0,1),(2,1)):
+                        (leaf/"pids.events").write_text(f"max {seen}")
+                        with self.assertRaises(PermissionError):
+                            self.plan.observe(70,expected)
+                    (leaf/"pids.events").write_text("max 1")
+                    self.plan.observe(70,1)
+                    (leaf/"pids.events").write_text("max 0")
                     for name,value in (("io.stat","9:0 rbytes=1"),("io.stat",fields["io.stat"]+"\\n8:1 rbytes=1"),
                                        ("io.stat",fields["io.stat"]+" rios=2"),("pids.current","257"),
                                        ("memory.current",str(4352*2**20+1)),("memory.events","oom_kill 1")):
