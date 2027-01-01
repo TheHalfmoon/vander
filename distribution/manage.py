@@ -23,7 +23,7 @@ GROUPS = {
     "enterprise": "__init__.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
-    "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
+    "interactive": "desktop.py desktop.c test_desktop.py session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
@@ -37,7 +37,7 @@ GROUPS = {
     "clients/testdata": "journey.json firecracker.jsonl",
 }
 GROUPS["control/migrations"] = "001_up.sql 001_down.sql"
-GROUPS["control"] += " migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
+GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
 GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"
@@ -50,7 +50,7 @@ REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
 
 REQUIRED.update({"runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
-                 "control/microvm.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
+                 "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
                  "lab/__init__.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
                  "lab/payload.py", "lab/scope.py", "lab/smoke.py", "lab/deadline.py", "clients/firecracker.py",
                  "supply/origin.py", "supply/components.lock.json", "runtime/firecracker.py", "runtime/contract.py"})

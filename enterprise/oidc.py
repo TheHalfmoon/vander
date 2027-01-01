@@ -98,7 +98,7 @@ class OIDC(Bridge):
     def exchange(self, assertion, expected_nonce):
         raise PermissionError("Use the authorization code callback")
 
-    def complete(self, session, state, code, redeem):
+    def complete(self, session, state, code, redeem, *, owner=False):
         """redeem is a trusted, preconfigured token endpoint adapter."""
         require(type(session) is Session and type(state) is str and state.isascii()
                 and secrets.compare_digest(state, session.state))
@@ -128,6 +128,10 @@ class OIDC(Bridge):
             require(issued <= data["auth_time"] <= data["iat"] <= now < data["exp"] <= min(issued+120, key[3]))
             require(not db.execute("SELECT 1 FROM disabled WHERE subject=?", (subject,)).fetchone())
             db.execute("DELETE FROM challenges WHERE nonce=?", (session.nonce,))
+        if owner:
+            from control.owners import session as issue_owner_session
+            return issue_owner_session(self.service,project,self.bindings[subject,project],task,
+                                       session.nonce,data["exp"])
         return team.issue(self.service, project, self.bindings[subject, project], task,
                           hashlib.sha256(session.nonce.encode()).hexdigest())
 

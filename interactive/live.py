@@ -49,6 +49,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404)
         html = self.path == "/"
         body = Path(__file__).with_name("viewer.html" if html else "viewer.js").read_bytes()
+        if html and getattr(self.server, "desktop", False):
+            body = body.replace(b"Local browser session", b"Private Linux desktop")
         self.reply(200, body, "text/html; charset=utf-8" if html else "application/javascript")
 
     def do_POST(self):
@@ -69,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(204)
                 if self.path == "/audit":
                     report = gate.report("lab", "owner")
+                    if hasattr(self.server, "metrics"):
+                        report["desktop"] = dict(self.server.metrics)
                     return self.reply(200, json.dumps(report).encode(), "application/json")
                 scopes = {"/control": ["input"], "/review": ["capture", "record"], "/invite": []}[self.path]
                 grant = gate.invite("lab", "owner", "viewer", scopes=scopes)

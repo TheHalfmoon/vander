@@ -190,3 +190,40 @@ class Identity(unittest.TestCase):
 
         with ThreadPoolExecutor(4) as pool:
             self.assertEqual(sum(pool.map(approve, range(4))), 1)
+
+    def test_project_owner(self, _socket):
+        from control.owners import enroll
+        from control.store import uid
+        enroll(self.service,'demo','alice')
+        def authenticate(**changes):
+            s,r=self.a.begin(*self.start)
+            code=self.provider.authorize(r,**changes)
+            return self.b.complete(s,s.state,code,self.provider.redeem,owner=True)['token']
+        with self.assertRaises(PermissionError):
+            authenticate(amr=['pwd'])
+        owner=authenticate()
+        spec=dict(project='demo',task='demo-task',ttl_s=600,scopes=['read'])
+        key=uid()
+        def issue(s,token,body=spec,request=key):
+            return s.request('POST','/v1/keys',token,body,request)[1]
+        with self.assertRaisesRegex(Problem,'OWNER_MFA'):
+            issue(self.peer,self.peer.owner)
+        with self.assertRaisesRegex(Problem,'NOT_FOUND'):
+            issue(self.peer,owner,dict(spec,project='second',task='work'))
+        grant=issue(self.service,owner)
+        with self.assertRaisesRegex(Problem,'KEY_ALREADY_ISSUED') as replay:
+            issue(self.peer,authenticate())
+        self.assertEqual(replay.exception.body['key_id'],grant['id'])
+        self.assertNotIn('token',replay.exception.body)
+        self.assertEqual(self.peer.request('GET','/v1/system',grant['token'])[1]['task'],'demo-task')
+        self.peer.request('DELETE','/v1/keys/'+grant['id'],owner,key=uid())
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.service.request('GET','/v1/system',grant['token'])
+        next_key=issue(self.service,owner,request=uid())
+        self.b.disable('employee')
+        with self.assertRaisesRegex(Problem,'MEMBERSHIP'):
+            issue(self.service,owner)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.peer.request('GET','/v1/system',next_key['token'])
+        with self.assertRaisesRegex(Problem,'OWNER_MFA'):
+            issue(self.service,self.service.owner)
