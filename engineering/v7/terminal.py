@@ -1,4 +1,6 @@
 """Use one disposable live PTY through four clients. Node 24 required on PATH."""
+import argparse
+from contextlib import ExitStack, closing
 import json
 import os
 from pathlib import Path
@@ -16,10 +18,10 @@ from control.policy import Limits
 from control.store import uid
 
 
-def check(server):
+def check(server, guest):
     url = f"http://127.0.0.1:{server.server_port}"
     c = Client(Client(server.service.owner,url).issue("demo","demo-task")["token"],url)
-    with c.sandbox(task="demo-task",budget_u=2000) as box:
+    with c.sandbox(task="demo-task",budget_u=2000, ttl_s=45, template="summary-v1" if guest else "python-v1") as box:
         env = dict(os.environ,VANDER_URL=url,VANDER_KEY=c._key,VANDER_BOX=box,VANDER_ENABLE_TERMINAL="1")
         def run(command, data=None):
             return subprocess.check_output(command,input=data,env=env,cwd=ROOT,text=True,timeout=15)
@@ -55,20 +57,29 @@ for await (const f of c.events(process.env.OP,1)){
         all_frames = list(c.events(op))
         assert tail == all_frames[cursor:] and tail[-1]["exit_code"] == 0
         assert [f["seq"] for f in all_frames] == list(range(1,len(all_frames)+1))
-        for expected in ("size 24x80\n","21\n","3\n","closed\n"):
+        for expected in ("size 24x80\n","21\n","3\n","bye\n" if guest else "closed\n"):
             assert expected in [f["data"] for f in all_frames]
         print("4 clients, 4 accepted inputs, 1 exact retry,",len(all_frames),"ordered frames")
     assert c.usage(box)["held_u"] == 0
 
 
 if __name__=="__main__":
-    with tempfile.TemporaryDirectory() as tmp:
-        service = Service(Path(tmp)/"cell",uid(),mode="linux-dev",limits=Limits(seconds=30))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--assets",type=Path)
+    assets = parser.parse_args().assets
+    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+        db = Path(tmp)/"cell"
+        if assets:
+            from control.microvm import MicroVM
+            service = stack.enter_context(closing(MicroVM(db,uid(),mode="firecracker-dev",
+                assets=str(assets.resolve(strict=True)),limits=Limits(seconds=10))))
+        else:
+            service = Service(db,uid(),mode="linux-dev",limits=Limits(seconds=30))
         with Server(service,0) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
-                check(server)
+                check(server, bool(assets))
             finally:
                 server.shutdown()
                 thread.join()

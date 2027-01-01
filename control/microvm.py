@@ -341,6 +341,7 @@ class MicroVM(Service):
 
     def seal(self,db,bid):
         self.checkpoints.pop(bid,None)
+        db.execute("UPDATE operations SET frames=NULL WHERE box=? AND action='terminal'",(bid,))
         db.execute('DELETE FROM sleepers WHERE box=?',(bid,))
         db.execute('DELETE FROM files WHERE box=?',(bid,))
         db.execute("UPDATE boxes SET state='TERMINATED',revision=revision+1,hold_day=NULL WHERE id=?",(bid,))

@@ -228,7 +228,7 @@ class Journey(unittest.TestCase):
                 stream.close()
                 self.assertEqual(client.poll(op['id'])['status'],'pending')
                 return op['id']
-            oid=start(c)
+            oid=completed=start(c)
             with self.assertRaises(APIError):
                 other.terminal(oid,input='quit')
             with self.assertRaises(APIError):
@@ -259,6 +259,10 @@ class Journey(unittest.TestCase):
             with self.s.tx() as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM terminal_inputs').fetchone()[0],0)
         self.assertEqual(c.usage(box)['held_u'],0)
+        with self.assertRaises(APIError) as gone:
+            list(c.events(completed))
+        self.assertEqual(gone.exception.status,410)
+        self.assertEqual(c.poll(completed)['status'],'succeeded')
         archive(self.s,'screen',os.urandom(32))
 
     def test_restore_loss(self):
