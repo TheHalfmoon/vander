@@ -11,6 +11,22 @@ from .sdk_live import DAYTONA, E2B, SPEC, VM_SPEC, cancellation, data_plane, gue
 
 
 class LocalControls(unittest.TestCase):
+    def test_wire_refuses_request_drift(self):
+        from .sdk_live import require_call
+        command = ["POST","/toolbox/box/toolbox/process/execute",dict(command="json-summary data.json")]
+        good = json.dumps(["daytona",command])
+        require_call(good,"daytona",command)
+        for message in (good.replace("daytona","e2b"),good.replace("/box/","/peer/"),
+                        good.replace("json-summary","other"),good.replace('"command":','"command":"other","command":'),
+                        good+" "*4096, ""):
+            with self.assertRaisesRegex(ValueError,"Unexpected SDK"):
+                require_call(message,"daytona",command)
+
+    def test_wire_requires_assets(self):
+        from .sdk_live import run
+        with self.assertRaisesRegex(ValueError,"guest assets"):
+            run(Path("unused"),wire=True)
+
     def test_reject_changed_sdk_request_before_reply(self):
         trace = json.loads(Path(__file__).with_name("sdk-wire.json").read_text())
         for profile, name in ((E2B, "e2b"), (DAYTONA, "daytona")):
