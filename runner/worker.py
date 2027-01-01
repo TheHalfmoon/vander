@@ -1,4 +1,6 @@
 """Only named workloads may run. Never fall back to the host on setup errors."""
+from contextlib import contextmanager
+import errno
 import json
 import os
 import re
@@ -33,6 +35,24 @@ print("second", file=sys.stderr)
 time.sleep(.1)
 print("last")
 """
+TERMINAL = """
+import os, sys
+if not (os.isatty(0) and os.isatty(1)):
+    sys.exit(70)
+values = (3, 7, 11)
+print("tty ready")
+for _ in range(8):
+    print("choose sum, count or quit")
+    action = sys.stdin.readline(16)
+    if action == "quit\\n":
+        print("closed")
+        break
+    if action not in ("sum\\n", "count\\n"):
+        sys.exit(70)
+    print(sum(values) if action == "sum\\n" else len(values))
+else:
+    sys.exit(70)
+"""
 
 
 def _prepare(argv, files, directory):
@@ -47,6 +67,11 @@ def _prepare(argv, files, directory):
         return ["/usr/bin/pwd"]
     if argv == ["stream-demo"]:
         return PYTHON + ["-c", STREAM]
+    if command == "pty-demo":
+        if argv != ["pty-demo", "wait"] and (len(argv)>8 or any(
+                choice not in ("sum", "count") for choice in argv[1:])):
+            raise ValueError("Unsupported terminal choice")
+        return PYTHON + ["-c", TERMINAL]
     if argv == ["wait"]:
         return ["/usr/bin/sleep", "10"]
     if len(argv) != 2 or command not in ("python", "python3", "cat", "wc", "sha256sum", "json-summary"):
@@ -94,9 +119,27 @@ print("VANDER_USAGE", json.dumps(dict(exit_code=code, peak_kib=usage.ru_maxrss,
 """
 
 
-def _drain(proc, emit, cancelled):
+@contextmanager
+def _streams(terminal):
+    if not terminal:
+        yield subprocess.DEVNULL, subprocess.PIPE, None
+        return
+    import termios
+    master, slave = os.openpty()
+    try:
+        with os.fdopen(slave, "r+b", buffering=0) as stream:
+            settings = termios.tcgetattr(slave)
+            settings[3] &= ~termios.ECHO
+            settings[1] &= ~termios.ONLCR
+            termios.tcsetattr(slave, termios.TCSANOW, settings)
+            yield stream, stream, master
+    finally:
+        os.close(master)
+
+
+def _drain(proc, emit, cancelled, master=None):
     with selectors.DefaultSelector() as selector:
-        selector.register(proc.stdout, selectors.EVENT_READ, "stdout")
+        selector.register(proc.stdout if master is None else master, selectors.EVENT_READ, "stdout")
         selector.register(proc.stderr, selectors.EVENT_READ, "stderr")
         pending = {"stdout": bytearray(), "stderr": bytearray()}
         while selector.get_map():
@@ -104,7 +147,12 @@ def _drain(proc, emit, cancelled):
                 raise RuntimeError("Lease cancelled")
             for key, _ in selector.select(.08):
                 buf = pending[key.data]
-                chunk = os.read(key.fd, 16384)
+                try:
+                    chunk = os.read(key.fd, 16384)
+                except OSError as exc:
+                    if key.fd != master or exc.errno != errno.EIO:
+                        raise
+                    chunk = b""  # Linux PTY hangup after the last slave closes.
                 if not chunk:
                     selector.unregister(key.fileobj)
                     if buf:
@@ -117,7 +165,7 @@ def _drain(proc, emit, cancelled):
                     emit(key.data, line.decode("utf-8", "replace") + "\n")
 
 
-def run(argv, files, timeout_s, emit, cancelled=None):
+def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None):
     """Emit stdout/stderr lines, then return Linux process metrics. Timeout exits 124."""
     if sys.platform != "linux" or os.geteuid() == 0:
         raise RuntimeError("An unprivileged Linux account is required")
@@ -126,6 +174,11 @@ def run(argv, files, timeout_s, emit, cancelled=None):
     try:
         with tempfile.TemporaryDirectory(dir="/tmp", prefix="vander-") as directory:
             args = _prepare(argv, files, directory)
+            terminal = argv[0] == "pty-demo"
+            if reply is not None and (argv != ["pty-demo"] or not callable(reply)):
+                raise ValueError("Interactive replies require pty-demo")
+            choices = iter(argv[1:] + ["quit"])
+            sent = 0
             # GNU timeout runs independently of the service and the event consumer.
             cmd = ["/usr/bin/timeout", "--kill-after=0.1s", f"{timeout_s + .25:.6f}s",
                    "/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session",
@@ -137,19 +190,37 @@ def run(argv, files, timeout_s, emit, cancelled=None):
             result = {}
 
             def forward(channel, line):
+                nonlocal sent
                 if channel == "stderr" and line.startswith("VANDER_USAGE "):
                     result.update(json.loads(line.removeprefix("VANDER_USAGE ")))
                 elif channel == "stdout" or line == "second\n" or line.startswith("Expected a JSON array"):
                     emit(channel, line)
+                    if terminal and channel=="stdout" and line=="choose sum, count or quit\n":
+                        if cancelled and cancelled():
+                            raise RuntimeError("Lease cancelled")
+                        if argv == ["pty-demo", "wait"]:
+                            return
+                        choice = reply() if reply is not None else next(choices)
+                        if type(choice) is not str or choice not in ("sum", "count", "quit"):
+                            raise ValueError("Invalid terminal reply")
+                        if sent >= 7 and choice != "quit":
+                            raise ValueError("Terminal reply limit")
+                        sent += 1
+                        packet = (choice+"\n").encode()
+                        if os.write(master, packet) != len(packet):
+                            raise RuntimeError("Incomplete terminal reply")
 
             started = time.monotonic_ns()
             if cancelled and cancelled():
                 raise RuntimeError('Lease cancelled before launch')
-            with subprocess.Popen(cmd, env={"PATH": "/usr/bin"}, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            with _streams(terminal) as (stdin, stdout, master), subprocess.Popen(
+                                  cmd, env={"PATH": "/usr/bin"}, stdin=stdin,
+                                  stdout=stdout, stderr=subprocess.PIPE,
                                   start_new_session=True) as proc:
                 try:
-                    _drain(proc, forward, cancelled)
+                    if terminal:
+                        stdin.close()
+                    _drain(proc, forward, cancelled, master)
                 except BaseException:
                     try:
                         os.killpg(proc.pid, signal.SIGTERM)
