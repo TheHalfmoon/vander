@@ -1,0 +1,13 @@
+# R027 independent implementation readiness review
+
+**Decision C, partial engineering.** Reviewed the working diff during implementation. Findings refer to the version with _exchange in the witness and synthetic rotation proof in the PG drill.
+
+- **Major · Recovery** — control/witness.py lines 112–115 and 145–151, control/jobs.py lines 158–164. Rotation after the final worker check and before settlement leaves a launched row when bound fails. The witness discards its empty-process evidence because the row has yet to reach quarantine. Later sweeping retains the reservation indefinitely. Preserve evidence, quarantine the exact unresolved launch under lock, then sign after deadline and verify restart plus idempotent release. Cover cancellation before spawn separately and keep the duplicate loser from certifying the winner.
+- **Major · Integration** — control/__main__.py lines 134–140 and 243–252. The scoped HTTP server starts ordinary Worker threads, so a standalone witness competes for the same work. Provide an explicit enqueue-only scoped mode or supervise every scoped launch. Exercise an HTTP request through controller death with the supervisor surviving and proof accepted after restart.
+- **Major · Rollback evidence** — engineering/v7/pg.py lines 12–22 and 105–132. The old fixture creates roles, but preflight alone never runs the pinned reader on the new claim and recovery records. Verify the pinned archive and replay the outbox after rollback, including a leased delivery. Compare credential scope, revocation, expiry, holds and grants before and after.
+- **Major · Role fencing** — control/migrations/003_dispatch.sql lines 29–34 and 92–101. The authorization predicate for issued tickets omits the elevated role and service membership disqualifiers used at claim. Apply the same criteria and test revocation after claim, before settlement.
+- **Major · Retention** — control/jobs.py lines 40–48 and control/migrations/003_dispatch.sql lines 19–26. Frame expiry leaves dispatch tickets indefinitely. Expire terminal tickets under a narrowly granted routine and preserve active or quarantined tickets plus audit and financial history. Assert the retention boundary in PG18.
+
+The scoped claim joins actor, task, project and lease under transaction locks. The duplicate and single-journal assertions are useful. A synthetic signature in the rotation drill does not demonstrate witness recovery at that boundary.
+
+Windows python -B -m unittest control.test_recovery ran seven tests. Six passed and one Linux-only case skipped. This review did not run PostgreSQL concurrently with the implementation team. Recheck against the final diff and PG18 drill before promotion.

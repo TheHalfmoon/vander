@@ -62,6 +62,8 @@ def migrate(dsn, *, rollback=False):
         db.execute("SELECT pg_advisory_xact_lock(80731429)")
         if db.info.server_version // 10000 != 18:
             raise Incompatible("PG18 required")
+        if rollback and db.execute("SELECT to_regnamespace('dispatch')").fetchone()[0]:
+            raise Incompatible("reverse scoped dispatch before schema rollback")
         current = signature(db)
         if current == target:
             return False

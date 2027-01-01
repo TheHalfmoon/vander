@@ -121,7 +121,7 @@ class Server(ThreadingHTTPServer):
     def serve_forever(self,poll_interval=.1):
         from .jobs import Worker
         workers=[]
-        if self.service.mode=='linux-dev':
+        if self.service.mode=='linux-dev' and not getattr(self.service,'external_workers',False):
             workers=[Worker(self.service) for _ in range(self.service.limits.workers)]
         for worker in workers:
             worker.start()
@@ -227,6 +227,11 @@ if __name__=='__main__':
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
                     **({'pool_size':args.pool_size} if args.pool_size is not None else {}))
+    if args.backend=='linux-dev' and args.db.startswith(('postgresql:','postgres:')):
+        with service.tx() as db:
+            service.external_workers=db.execute("SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped']
+        if service.external_workers and args.tenant_schema!='expanded':
+            p.error('External scoped workers require expanded provisioned PG18')
     service.auto_wake=args.wake_on_command or args.vm_idle is not None
     if args.vm_idle is not None:
         service.idle=args.vm_idle

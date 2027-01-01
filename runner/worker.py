@@ -165,14 +165,14 @@ def _drain(proc, emit, cancelled, master=None):
                     emit(key.data, line.decode("utf-8", "replace") + "\n")
 
 
-def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None):
+def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None, scratch="/tmp"):
     """Emit stdout/stderr lines, then return Linux process metrics. Timeout exits 124."""
     if sys.platform != "linux" or os.geteuid() == 0:
         raise RuntimeError("An unprivileged Linux account is required")
     if type(timeout_s) not in (int, float) or not 0.001 <= timeout_s <= 60 or not callable(emit):
         raise ValueError("Invalid timeout or callback")
     try:
-        with tempfile.TemporaryDirectory(dir="/tmp", prefix="vander-") as directory:
+        with tempfile.TemporaryDirectory(dir=scratch, prefix="vander-") as directory:
             args = _prepare(argv, files, directory)
             terminal = argv[0] == "pty-demo"
             if reply is not None and (argv != ["pty-demo"] or not callable(reply)):
