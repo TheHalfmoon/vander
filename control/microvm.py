@@ -344,7 +344,9 @@ class MicroVM(Service):
             return
         j=jobs.active(db,bid)
         if j:
-            jobs.fail(self,db,j,'VM_INTERRUPTED')
+            forking=b['parent'] and db.execute("SELECT 1 FROM operations WHERE id=? AND action='create'",
+                                              (j['id'],)).fetchone()
+            jobs.fail(self,db,j,(j['reason'] if forking else None) or 'VM_INTERRUPTED')
         self.release(db,b)
         self.seal(db,bid)
         self.audit(db,'controller','fenced-waiver',bid)
@@ -376,8 +378,9 @@ class MicroVM(Service):
             need('stop' in scopes and method=='POST',403,'SCOPE')
             op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()
             need(op,404,'NOT_FOUND')
-            self.getbox(db,op['box'],task)
-            need(op['action'] in ('commands','terminal'),409,'STATE')
+            target=self.getbox(db,op['box'],task)
+            restoring=(op['action']=='create' and target['parent'] and target['state']=='STARTING')
+            need(restoring or op['action'] in ('commands','terminal'),409,'STATE')
             job=jobs.active(db,op['box'])
             need(job and job['id']==op['id'],409,'ALREADY_COMPLETE')
             if op['action']=='terminal' and job['state']=='queued':
@@ -516,6 +519,9 @@ class MicroVM(Service):
                 if (not allowed or incidents.blocked(db,b['task']) or self.shutdown.is_set() or b['expires']<=now or
                         b['hold_day']!=day(now) or time.monotonic()>=deadline or
                         (j and (j['state']=='stopping' or not jobs.valid(db,j,now)))):
+                    if j and b['parent'] and b['state']=='STARTING':
+                        # Unbooted guest. Close the channel and await the guardian before resolving.
+                        return
                     if j:
                         jobs.fail(self,db,j,j['reason'] or 'STOPPED')
                     action='stop'
