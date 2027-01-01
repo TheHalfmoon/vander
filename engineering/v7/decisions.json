@@ -127,5 +127,18 @@
     "remaining": "Extend SQLite grants to PostgreSQL and continuous runtime windows with authoritative prepaid funding.",
     "external_dependency": "Approved funding source and authority",
     "review_sha": "6510aed36b318c41674188fb6322a7bd0fcb6f1c"
+  },
+  "R033": {
+    "sha": "7a88cddaf2df5fc4b45b0a465208bcc979e719e1",
+    "evidence": "engineering/v7/reconciliation.md",
+    "review_evidence": "engineering/v7/reconciliation-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Qualify independent processor records and custody against the supported offline model.",
+    "external_dependency": "Independent processor and commercial validation",
+    "review_sha": "12e291b8d7240cecad763119666af0978a931358"
   }
 }
