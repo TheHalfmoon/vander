@@ -23,7 +23,7 @@ else:
     import manage
 
 
-def exercise(root, assets, package, setup_only):
+def exercise(root, assets, package, setup_only, desktop=False):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
     for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
@@ -84,6 +84,13 @@ def exercise(root, assets, package, setup_only):
                     # Use only the verified local package for the client and controller.
                     client = root / ("client-" + home)
                     manage.install(root / package_name, client, digest)
+                    if desktop and home == "node":
+                        # Start only the installed, digest-checked guest lab in its own bounded scope.
+                        subprocess.run(["systemd-run", "--quiet", "--user", "--scope",
+                            "-p", "Delegate=yes", "-p", "RuntimeMaxSec=60s", "-p", "TimeoutStopSec=2s",
+                            sys.executable, "-IB", "-c",
+                            "import sys; sys.path.insert(0,sys.argv[1]); from interactive.guest_check import check; check(sys.argv[2])",
+                            str(client), str(assets)], cwd=client, check=True, timeout=70, stdout=subprocess.PIPE)
                     code = """
 import sys, os
 sys.path.insert(0, os.environ['CLIENT_DIR'])
@@ -212,7 +219,7 @@ finally:
     for home in ("node", "restored"):
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
-    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only,
+    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only, desktop=desktop,
                           samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, terminal=final["sandboxes"])))
 
 
@@ -220,7 +227,9 @@ if __name__ == "__main__":
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--assets", required=True, type=Path)
-    cli.add_argument("--setup-only", action="store_true")
+    profiles = cli.add_mutually_exclusive_group()
+    profiles.add_argument("--setup-only", action="store_true")
+    profiles.add_argument("--desktop", action="store_true", help="Also exercise the installed private X11 microVM")
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--package", type=Path, help="Independently verified trusted build only")
     source.add_argument("--working-tree", action="store_true", help="Development drill before staging only")
@@ -237,4 +246,4 @@ if __name__ == "__main__":
             manage.check(manage.checksum(archive) == manage.checksum(build / "repeat.zip"), "package mismatch")
         vault = build / "private"
         vault.mkdir(mode=0o700)
-        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only)
+        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop)

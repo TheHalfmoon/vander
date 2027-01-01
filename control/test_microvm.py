@@ -100,7 +100,7 @@ class Journey(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path=Path(tmp.name)/'cell'
-        self.cfg=dict(mode='firecracker-dev',assets=os.environ['VANDER_CELL_ASSETS'],limits=Limits(2,3 if self._testMethodName=='test_siblings' else 2))
+        self.cfg=dict(mode='firecracker-dev',assets=os.environ['VANDER_CELL_ASSETS'],limits=Limits(2,3 if self._testMethodName in ('test_siblings','test_restore_loss') else 2))
         self.s=MicroVM(self.path,uid(),**self.cfg)
         self.addCleanup(self.s.close)
         server=Server(self.s)
@@ -211,6 +211,50 @@ class Journey(unittest.TestCase):
         sync=threading.Barrier(2)
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(run,[1,2]))
+
+    def test_restore_loss(self):
+        from .microvm import Channel
+        from unittest.mock import patch
+        self.provision('lost')
+        token=self.owner.issue('lost','lost',scopes=['run','read','files','stop','fork'])
+        c=Client(token['token'],self.endpoint)
+        spec=dict(task='lost',budget_u=900,ttl_s=45,template='summary-v1')
+        actual=Channel.call
+        restored=[]
+        def interrupt(channel,action,data=None,timeout=15):
+            result=actual(channel,action,data,timeout)
+            if action=='boot' and data is not None:
+                restored.append(result['pids'])
+                raise OSError('lost restore acknowledgement')
+            return result
+        with c.sandbox(**spec) as parent:
+            c.write(parent,'data.json','[31]')
+            first=list(c.run(parent,['json-summary','data.json']))[0]['data']
+            c.pause(parent)
+            survivor=c.fork(parent,**spec)['resource']
+            try:
+                with patch.object(Channel,'call',interrupt):
+                    op=c.mutate(parent,'fork',spec)
+                    with self.assertRaisesRegex(RuntimeError,'VM_INTERRUPTED'):
+                        c.wait(op)
+                self.assertEqual(len(restored),1)
+                self.assertGreater(restored[0],0)
+                self.assertEqual(c.usage(op['resource'])['held_u'],0)
+                self.assertEqual(c.request('GET','/balance')['held_u'],1200)
+                self.assertEqual(list(c.run(survivor,['last-result']))[0]['data'],first)
+                with self.s.tx() as db:
+                    v=db.execute('SELECT * FROM vm_sessions WHERE box=?',(op['resource'],)).fetchone()
+                    self.assertTrue(self.s.fenced(db,v))
+                replacement=c.fork(parent,**spec)['resource']
+                try:
+                    self.assertEqual(list(c.run(replacement,['last-result']))[0]['data'],first)
+                finally:
+                    c.stop(replacement)
+            finally:
+                c.stop(survivor)
+        self.assertEqual(c.request('GET','/balance')['held_u'],0)
+        self.assertFalse(self.s.checkpoints)
+        archive(self.s,'lost',os.urandom(32))
 
     def test_siblings(self):
         self.provision('pair')
