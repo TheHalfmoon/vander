@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 
 class Session:
-    def __init__(self, tenant, owner, *, clock=time.monotonic):
+    def __init__(self, tenant, owner, *, clock=time.monotonic, archive=None):
         if not tenant or not owner:
             raise ValueError("identity required")
         self.tenant, self.owner = tenant, owner
@@ -25,9 +25,13 @@ class Session:
         self.dropped = 0
         self.revoke_ns = None
         self.closed = False
-        self._clear()
+        self.archive = archive
+        if archive and archive.identity[:2] != (tenant, owner):
+            raise PermissionError("recording identity mismatch")
+        self.clip = None
+        self._clear(initial=True)
 
-    def _clear(self):
+    def _clear(self, *, initial=False):
         self.epoch += 1
         self.grants = {}
         self.consent = frozenset()
@@ -36,6 +40,9 @@ class Session:
         self.until = 0
         self.frames = []
         self.recording = False
+        self.clip = None
+        if self.archive and not initial:
+            self.archive.delete(self.tenant, self.owner, "revoke")
 
     def _now(self):
         now = self.clock()
@@ -48,6 +55,9 @@ class Session:
         self.last = now
         if self.viewer and now >= self.until:
             self.audit.append((now, self.epoch, "expired"))
+            self._clear()
+        elif self.archive and not self.archive.sweep() and self.clip:
+            self.audit.append((now, self.epoch, "retention-expired"))
             self._clear()
         return now
 
@@ -102,11 +112,15 @@ class Session:
             rights = frozenset(scopes)
             if "record" in rights and self.record_disabled:
                 raise PermissionError("recording disabled")
-            if not viewer or not rights <= {"input", "capture", "record"}:
+            if "persist" in rights and (not self.archive or "record" not in rights):
+                raise PermissionError("persistent recording unavailable")
+            if not viewer or not rights <= {"input", "capture", "record", "persist"}:
                 raise ValueError("invalid viewer or scope")
             if type(seconds) is not int or not 1 <= seconds <= 300:
                 raise ValueError("invalid lifetime")
             self._clear()
+            if "persist" in rights:
+                self.clip = self.archive._consent(seconds)
             self.viewer = viewer
             self.until = self.last + seconds
             self.consent = rights | {"view"}
@@ -158,6 +172,8 @@ class Session:
                     self.record_disabled = True
                     self._clear()
                 raise PermissionError("recording not authorized")
+            if self.clip:
+                self.archive._change(self.clip, enabled)
             self.record_version += 1
             self.recording = enabled
             self.audit.append((self.last, self.epoch, "record" if enabled else "pause"))
@@ -183,7 +199,12 @@ class Session:
             elif self.recording and recording:
                 if len(self.frames) == 16:
                     self.dropped += 1
-                self.frames.append(data)
+                if self.clip:
+                    seq = self.archive._append(self.clip, data)
+                    self._check(tenant, viewer, handle, scope)
+                    self.frames.append(seq)
+                else:
+                    self.frames.append(data)
                 self.frames = self.frames[-16:]
             if screenshot:
                 self.audit.append((self.last, self.epoch, "capture"))
@@ -192,4 +213,8 @@ class Session:
     def playback(self, tenant, viewer, handle):
         with self.lock:
             self._check(tenant, viewer, handle, "record")
+            if self.clip:
+                frames = self.archive._read(self.clip)
+                self._check(tenant, viewer, handle, "record")
+                return frames
             return tuple(self.frames)

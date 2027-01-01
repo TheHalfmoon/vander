@@ -23,7 +23,7 @@ GROUPS = {
     "enterprise": "__init__.py pg_identity.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py catalog.py catalog_release.py catalog_pins.py test_catalog.py",
-    "interactive": "desktop.py desktop.c test_desktop.py session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
+    "interactive": "recording.py test_recording.py desktop.py desktop.c test_desktop.py session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json sdk_capture.py sdk_check.py sdk-lock.json sdk-wire.json test_sdk.py",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "reconcile.py test_reconcile.py webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
