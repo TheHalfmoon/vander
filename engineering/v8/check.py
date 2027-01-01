@@ -49,9 +49,23 @@ def generate():
     focus = [queue[k] for k in SEQUENCE]
     all30 = [next(r for r in rows if r["id"]==old["id"]) for old in tables["closure"]]
     prior.require(len(rows)==81 and len(orders)==20 and len(all30)==30, "baseline size")
+    decisions = json.loads((HERE/"orders.json").read_bytes(),object_pairs_hook=prior.unique)
+    ids = {item["id"]:item for item in rows}
+    by_order = {order["id"]:order for order in orders}
+    prior.require(list(decisions)==list(by_order),"work-order decisions missing")
+    for order in orders:
+        key = order["id"]
+        linked = [ids[r] for r in order["requirements"].split()]
+        parents = [by_order[w] for w in order["depends"].split()]
+        order["v8_disposition"] = decisions[key]
+        order["v8_evidence"] = " ".join(r["id"] for r in linked if r["origin"]=="V8")
+        order["v8_open"] = " ".join(r["id"] for r in linked+parents if r["classification"] not in ("A","B"))
+        if order["classification"] in ("A","B"):
+            prior.require(not order["v8_open"],key+" dependency drift")
     page = prior.dashboard(rows,all30,orders).replace("VANDER / V7","VANDER / V8").replace(
         "Queue</a>",'V8 queue</a> · <a href="original-30.csv">All thirty</a>').replace(
         "Queue ·", "Original queue ·").replace("Engineering sequence","Original engineering sequence")
+    page = page.replace("<main>",'<p><a href="resume.md">Current checkpoint</a> · <a href="acceptance.md">Test evidence</a> · <a href="self-hosted.md">Installation</a></p><main>')
     return {"requirements.csv":prior.table(rows), "work-orders.csv":prior.table(orders),
             "closure.csv":prior.table(focus), "original-30.csv":prior.table(all30), "dashboard.html":page}
 

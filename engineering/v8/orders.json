@@ -1,0 +1,22 @@
+{
+  "W00": "Keep the reproduced plan baseline. Release authority is separate.",
+  "W01": "Publication and lineage checks improved. Linked runtime rights and distribution remain open.",
+  "W02": "Ordinary KVM works. No physical SKU with independently attested eligibility.",
+  "W03": "Preserve scoped PostgreSQL engineering. Independent witness custody and security remain open.",
+  "W04": "Local receipt fencing works. Production Jailer, delegated IO and preboot network are missing.",
+  "W05": "Renewable PG grants settle measured work. Unconfirmed worker loss still needs recovery.",
+  "W06": "Signed interval comparison works for one epoch. Multi-epoch settlement and billing error are open.",
+  "W07": "Controller replacement and cancellation were exercised. Broader shutdown tails and deletion anchoring remain.",
+  "W08": "Private mirror and terminal proof work. General guest network and usable secret lifecycle remain.",
+  "W09": "Installed Python and Node templates run separately. Unify the SDKs and console on the same sandbox.",
+  "W10": "Provider GET and event reconciliation tested locally. Hosted sandbox validation and pilot dependencies outstanding.",
+  "W11": "Local enrolled recording and charged takeover operate on bounded displays. Unify identity and restored desktop state.",
+  "W12": "Concurrent restore and cancellation retain accounting isolation. Storage disposal and tail reliability remain.",
+  "W13": "Structured file trees survive remounts. Test arbitrary controller loss during an active mount and verify storage lineage.",
+  "W14": "Process placement and signed installation drills are separate. Coordinate actual dispatch during rolling update.",
+  "W15": "Drained restoration and offline trusts have independent tests. Integrate split custody and persistent BYOC rollouts.",
+  "W16": "Shadow cost evidence only. No matched paid trials, support costs or positive unit economics.",
+  "W17": "Installed patch and rollback observed. No qualified performance, isolation or independent readiness evidence.",
+  "W18": "Public benchmark and commercial outreach remain unauthorized. Regional support evidence is absent.",
+  "W19": "Two pinned SDK bridges cover a bounded subset. Full envd, multipart and session semantics remain."
+}
