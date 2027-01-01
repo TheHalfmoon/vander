@@ -119,8 +119,12 @@ def check_scope(admin, records):
     with psycopg.connect(admin.path) as db:
         migration.check(db, migration.EXPANDED)
         assert db.execute("SELECT count(*) FROM tenant_cutover_v1").fetchone() == (2,)
-        db.execute((migration.SQL/"002_scope.sql").read_text())
-        assert db.execute("SELECT to_regclass('tenant_cutover_v1')").fetchone() == (None,)
+        history = db.execute("SELECT * FROM tenant_cutover_v1 ORDER BY 1").fetchall()
+        up = (migration.SQL/"002_scope.sql").read_text()
+        with CASE.assertRaises(psycopg.errors.ObjectNotInPrerequisiteState), db.transaction():
+            db.execute("ALTER TABLE tasks ENABLE ROW LEVEL SECURITY")
+            db.execute(up)
+        db.execute(up)
         left, right = records.values()
         for query, params in [
             ("UPDATE boxes SET parent=%s WHERE id=%s", (left["bid"], right["bid"])),
@@ -166,6 +170,21 @@ def check_scope(admin, records):
                 db.execute("SET row_security=off")
                 with CASE.assertRaises(psycopg.errors.InsufficientPrivilege):
                     db.execute("SELECT id FROM boxes")
+
+
+    with psycopg.connect(admin.path) as db:
+        down = (migration.SQL/"002_down.sql").read_text()
+        with CASE.assertRaises(psycopg.errors.ObjectInUse), db.transaction():
+            db.execute(down)
+        assert db.execute("SELECT count(*) FROM project_login").fetchone() == (4,)
+        for user in logins:
+            db.execute("DELETE FROM project_login WHERE principal=%s", (user,))
+            db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(user)))
+        db.execute(down)
+    with psycopg.connect(admin.path) as db:
+        migration.check(db, migration.EXPANDED)
+        assert db.execute("SELECT * FROM tenant_cutover_v1 ORDER BY 1").fetchall() == history
+        assert db.execute("SELECT to_regclass('project_login')").fetchone() == (None,)
 
 
 def retire(admin, records):
@@ -221,9 +240,12 @@ def main():
                             dict(argv=["pwd"], timeout_s=2), uid(), '"1"')[1]
         record.update(bid=bid, op=ticket["id"], job=job["id"])
     check_scope(admin, records)
+    migration.preflight(client)
+    for record in records.values():
+        assert post(client, admin.owner, None, record["request"])["id"] == record["op"]
     retire(admin, records)
     print(json.dumps(dict(sigkill=["before", "after"], boxes=2, create_events=2,
-                          project_readers=2, project_workers=2, snapshot_retired=True, retired=4)))
+                          project_readers=2, project_workers=2, scope_reversed=True, retired=4)))
 
 
 if __name__ == "__main__":

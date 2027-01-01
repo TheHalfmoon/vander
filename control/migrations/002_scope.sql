@@ -1,8 +1,17 @@
--- Optional terminal fixture profile after 001. Execute offline in one transaction
--- as the cluster administrator, only after explicitly closing rollback eligibility.
+-- Optional reversible fixture profile after 001. Execute offline in one transaction
+-- as the cluster administrator, with application admission and workers offline.
 SET LOCAL search_path = pg_catalog, public, pg_temp;
 SELECT pg_advisory_xact_lock(80731429);
-DROP TABLE public.tenant_cutover_v1;
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
+        AND relname IN ('tasks','boxes','jobs','credentials','operations')
+        AND (relrowsecurity OR relforcerowsecurity)) THEN
+        RAISE EXCEPTION 'existing policy boundary' USING ERRCODE = '55000';
+    END IF;
+END
+$$;
+-- Retain the credential projection until rollback eligibility closes.
 
 CREATE ROLE vander_project_reader NOLOGIN;
 CREATE ROLE vander_project_worker NOLOGIN;
@@ -15,10 +24,10 @@ CREATE POLICY self_only ON public.project_login FOR SELECT
     TO vander_project_reader, vander_project_worker USING (principal = session_user);
 
 -- Reject inconsistent lineage even when populated by the fixture administrator.
-ALTER TABLE public.boxes ADD UNIQUE (id, task),
-    ADD FOREIGN KEY (parent, task) REFERENCES public.boxes(id, task);
-ALTER TABLE public.operations ADD UNIQUE (id, box);
-ALTER TABLE public.jobs ADD FOREIGN KEY (id, box) REFERENCES public.operations(id, box);
+ALTER TABLE public.boxes ADD CONSTRAINT scope_box_task UNIQUE (id, task),
+    ADD CONSTRAINT scope_lineage FOREIGN KEY (parent, task) REFERENCES public.boxes(id, task);
+ALTER TABLE public.operations ADD CONSTRAINT scope_operation UNIQUE (id, box);
+ALTER TABLE public.jobs ADD CONSTRAINT scope_job FOREIGN KEY (id, box) REFERENCES public.operations(id, box);
 
 ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.boxes ENABLE ROW LEVEL SECURITY;
