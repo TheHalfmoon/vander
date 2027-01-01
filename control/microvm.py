@@ -10,7 +10,7 @@ import threading
 import time
 from .service import Service,operation
 from .store import DEFAULT,DEN,Problem,day,need,uid,validate
-from . import jobs
+from . import jobs, incidents
 from lab import guardian
 from runtime.upstream_memory import fork_fits
 
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS vm_sessions(box text PRIMARY KEY REFERENCES boxes,own
 CREATE TABLE IF NOT EXISTS vm_guardians(box text PRIMARY KEY REFERENCES vm_sessions,secret blob NOT NULL);
 CREATE TABLE IF NOT EXISTS vm_samples(box text REFERENCES boxes,n integer,action text,cpu bigint,elapsed bigint,
  ram bigint,storage bigint,size bigint,peak bigint,pids integer,PRIMARY KEY(box,n));
-"""
+""" + incidents.SCHEMA
 
 def local_group(pid):
     value=Path(f'/proc/{pid}/cgroup').read_text().strip()
@@ -183,6 +183,11 @@ class MicroVM(Service):
             thread.join()
         self.template.close()
         os.close(self.owner_fd)
+
+    def lock_task(self,db,task,attempt=False):
+        result=super().lock_task(db,task,attempt)
+        need(not incidents.blocked(db,task),403,'SUSPENDED')
+        return result
 
     def initialize_profile(self,db):
         pass
@@ -467,7 +472,7 @@ class MicroVM(Service):
                 j=jobs.active(db,bid)
                 allowed=db.execute("""SELECT 1 FROM vm_sessions v JOIN credentials c ON c.id=v.owner
                             WHERE v.box=? AND c.revoked=0 AND c.expires>?""",(bid,now)).fetchone()
-                if (not allowed or self.shutdown.is_set() or b['expires']<=now or
+                if (not allowed or incidents.blocked(db,b['task']) or self.shutdown.is_set() or b['expires']<=now or
                         b['hold_day']!=day(now) or time.monotonic()>=deadline or
                         (j and (j['state']=='stopping' or not jobs.valid(db,j,now)))):
                     if j:
