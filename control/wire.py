@@ -99,6 +99,10 @@ def document(service):
     schemas['Samples'] = obj(items=array(sample))
     meter = {}
     if vm:
+        meter['vm_bindings'] = dict(type='object',
+            propertyNames=dict(type='string',pattern='^[0-9a-f]{32}$'),
+            additionalProperties=obj(epoch=dict(type='string',pattern='^[0-9a-f]{32}$'),
+                boot=dict(type='string',pattern='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')))
         meter['meter'] = array(obj(box=TEXT, n=UINT, action=TEXT, cpu=UINT, elapsed=UINT,
                                    ram=UINT, storage=UINT, size=UINT, peak=UINT, pids=UINT))
     schemas['Statement'] = obj(mac=dict(type='string', pattern='^[0-9a-f]{64}$'), data=obj(
@@ -284,6 +288,8 @@ def matches(schemas, rule, value):
             return False
         fields = rule.get('properties', {})
         for key, item in value.items():
+            if 'propertyNames' in rule and not matches(schemas,rule['propertyNames'],key):
+                return False
             child = fields.get(key, rule.get('additionalProperties', True))
             if child is False or (child is not True and not matches(schemas, child, item)):
                 return False
