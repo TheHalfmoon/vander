@@ -112,7 +112,8 @@ class Meter:
         self.binding = dict(binding)
         self.lock = threading.Lock()
         with transaction(self.source) as db:
-            self.n, self.tip, self.last, self.closed, _ = history(db, self.binding, self.public)
+            self.n, self.tip, self.last, self.closed, totals = history(db, self.binding, self.public)
+            self.start = self.last["mono_ns"] - totals["elapsed_ns"] if self.n else None
         self.recover()
 
     def recover(self):
@@ -134,6 +135,8 @@ class Meter:
             need(not self.closed and type(closed) is bool and self.n < LIMIT
                  and (not closed or self.n), 409, "CLOSED")
             validate(point, self.last)
+            if self.n:
+                need(point["mono_ns"] - self.start <= 60*SECOND, 409, "WINDOW")
             n = self.n + 1
             raw = body(dict(n=n, previous=self.tip, point=point, closed=closed))
             sig = self.key.sign(EVENT + raw)
@@ -142,6 +145,8 @@ class Meter:
                 self._extend(db, row)
             with transaction(self.witness) as db:
                 self._extend(db, row)
+            if not self.n:
+                self.start = point["mono_ns"]
             self.n, self.last, self.closed = n, dict(point), closed
             self.tip = sha256(EVENT + raw + sig).hexdigest()
 
@@ -189,6 +194,9 @@ def reconcile(service, version, statement_key, source, witness, binding, public,
     need(data["backend"] == "firecracker-dev" and not any(
          sample["box"] == box and sample["action"] == "restart" for sample in data["meter"]),
          409, "SINGLE_EPOCH")
+    archived_bindings = data.get("vm_bindings")
+    need(type(archived_bindings) is dict and archived_bindings.get(box) ==
+         dict(epoch=binding["epoch"], boot=binding["boot"]), 409, "ARCHIVED_BINDING")
     entries = [e for e in data["entries"] if e["id"] == "vm/" + box and e["box"] == box]
     need(len(entries)==1 and entries[0]["reason"] == "firecracker-dev", 409, "NO_POST")
     with service.tx() as db:

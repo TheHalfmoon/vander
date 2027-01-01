@@ -1,4 +1,4 @@
-# R036 · Trusted single-epoch resource sampling
+# R036 Â· Trusted single-epoch resource sampling
 
 **Development only.** This is shadow reconciliation. Existing posted charges remain unchanged. Use a clean Linux checkout on private native storage and the reviewed assets. Run as an ordinary user.
 
@@ -20,10 +20,18 @@ Use fresh private databases per epoch. Meter.append signs each point with Ed2551
 
 Ten fault and accounting cases passed on Windows and WSL, including abrupt process exit between commits, concurrent posting, stale writers, missing intervals, changed payloads, reading the wrong epoch and exceeding a grant. The statement comparison unit test uses a synthetic archive. The HTTP drill used actual archived evidence.
 
-|WSL drill|Samples|Elapsed ns|CPU µs|Snapshot byte-ns|Posted / shadow µUSD|
+|WSL drill|Samples|Elapsed ns|CPU Âµs|Snapshot byte-ns|Posted / shadow ÂµUSD|
 |---|---:|---:|---:|---:|---:|
 |Direct cell|33|3188752414|2047008|328921077799355529|n/a / 15|
 |HTTP|22|2149384939|685176|302447599655603638|5 / 5|
 |HTTP repeat|27|2741168824|854812|418246446249397446|6 / 7|
 
 Both HTTP runs reported zero CPU difference. The shadow estimate for the repeat was one micro-USD higher. The existing formula reserves 256 MiB while running and rounds stored MiB at lifecycle boundaries. The new observation model measures actual cgroup memory and samples retention and file size. Do not use these runs to claim a one-percent error bound. The test stores are disposable, under one administrative domain. Restoring both together without an external receipt can roll back history. Independent witness infrastructure and durability, default service-wide use across epochs, coordinated customer journal recovery and independent hardware reference measurement remain open.
+
+## Independent review corrections
+
+New Firecracker statements commit each box's epoch and boot in the authenticated vm_bindings map. The historical statement verifier still accepts an authentic earlier format. Resource comparison requires a matching entry in the archive, signed posting and live session. Missing bindings, changed sessions and multi-epoch restart histories are rejected. Never fill a missing historical binding from a current database row. The regression keeps the authenticated revision fixed while replacing both the session and its signed meter chain.
+
+The writer derives the first monotonic timestamp from authenticated history on reopen. It checks elapsed time before either database insert. Closure exactly at 60 seconds is allowed. A one-nanosecond overrun leaves both tips unchanged. On expiry stop and fence the guest through the supervisor, preserve the open chain and hold for reconciliation. Do not adjust timestamps or replay the workload.
+
+After the corrections, 12 resource tests passed on Windows and WSL, including both review reproductions. The WSL resource, legacy interval and commercial reconciliation suites passed 25 tests combined. The live guest terminal regression also passed. Direct replay recorded 18 points and 684046 µs of CPU, identical to the stop observation. HTTP replay recorded 24 points, 739426 µs of CPU and zero CPU difference. The archived charge was 5 micro-USD and the shadow estimate was 6.

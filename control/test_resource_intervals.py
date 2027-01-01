@@ -1,6 +1,6 @@
 """Faults against per-epoch shadow metering. No external accounts."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 from pathlib import Path
 import os
 import sqlite3
@@ -159,7 +159,7 @@ writer.append(sample(1),closed=True)
                 @contextmanager
                 def tx(self):
                     yield db
-            data = dict(backend="firecracker-dev",meter=[],entries=[
+            data = dict(backend="firecracker-dev",vm_bindings={"vm":dict(epoch="nonce",boot="boot")},meter=[],entries=[
                 dict(id="vm/vm",box="vm",reason="firecracker-dev",debit=2,cpu=300000)])
             # Release the write transaction before the verifier acquires its own pair.
             db.commit()
@@ -170,3 +170,75 @@ writer.append(sample(1),closed=True)
                 data["meter"].append(dict(action="restart",box="vm"))
                 with self.assertRaisesRegex(Problem,"SINGLE_EPOCH"):
                     compare()
+
+    def test_precommit_window_after_restart(self):
+        for n in range(1,60):
+            self.writer.append(sample(n))
+        self.writer.append(sample(60,mono_ns=60*m.SECOND-1))
+        last = self.writer.recover()
+        for writer in (self.writer,self.open()):
+            with self.assertRaisesRegex(Problem,"WINDOW"):
+                writer.append(sample(60,mono_ns=60*m.SECOND+1),closed=True)
+            self.assertFalse(writer.closed)
+            for path in (self.a,self.b):
+                with m.transaction(path) as db:
+                    self.assertEqual(m.history(db,self.binding,writer.public)[:2],last)
+        self.open().append(sample(60),closed=True)
+        self.assertEqual(self.post()["data"]["usage"]["elapsed_ns"],60*m.SECOND)
+
+    def test_signed_archive_session_replacement(self):
+        from . import evidence
+        import json
+        self.writer.append(sample(1),closed=True)
+        original = self.post()
+        key = os.urandom(32)
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("CREATE TABLE vm_sessions(box,epoch,boot)")
+            db.execute("INSERT INTO vm_sessions VALUES('vm','nonce','boot')")
+            db.execute("CREATE TABLE statements(task,version,document)")
+            class Service:
+                hold = 600
+                @contextmanager
+                def tx(self):
+                    yield db
+            cpu,ram = 300000,256*1000000
+            amount,residual = divmod(cpu*1024*m.DEFAULT["cpu_u_per_hour"] +
+                                     ram*m.DEFAULT["ram_u_per_gib_hour"],m.DEN)
+            period = dict(utc_day=1,gross_u=amount,refund_u=0,residual=residual,
+                          cpu_us=cpu,ram_mib_us=ram,stored_mib_us=0,absorbed_u=0)
+            receipt = dict(m.DEFAULT,task="test",receipt_version=1,cap_u=600,net_u=amount,
+                           attempts=[dict(sandbox="vm",periods=[period])])
+            meter = [dict(box="vm",n=n,action=action,elapsed=elapsed,ram=elapsed*256,
+                          storage=0,cpu=cpu if n==2 else 0,size=0,peak=1,pids=2-n)
+                     for n,action,elapsed in [(1,"boot",1),(2,"stop",1000000)]]
+            data = dict(backend="firecracker-dev",receipt=receipt,samples=[],caps={"vm":600},
+                        credits=[],meter=meter,entries=[dict(id="vm/vm",box="vm",day=1,
+                            cpu=cpu,ram=ram,debit=amount,reason="firecracker-dev")])
+            def sign():
+                statement=dict(data=data,mac=evidence.signature(key,data))
+                db.execute("DELETE FROM statements")
+                db.execute("INSERT INTO statements VALUES('test',1,?)",(json.dumps(statement),))
+            def compare(args,posting):
+                return m.reconcile(Service(),1,key,*args,m._public(self.account),posting)
+            sign()
+            self.assertEqual(evidence.history(Service(),"test",1,key)["data"],data)
+            with self.assertRaisesRegex(Problem,"ARCHIVED_BINDING"):
+                compare(self.args,original)
+            data["vm_bindings"]={"vm":dict(epoch="nonce",boot="boot")}
+            sign()
+            self.assertEqual(compare(self.args,original)["cpu_delta_us"],0)
+            db.execute("UPDATE vm_sessions SET epoch='B',boot='newboot'")
+            with self.assertRaisesRegex(Problem,"BINDING"):
+                compare(self.args,original)
+            replacement = dict(self.binding,epoch="B",boot="newboot")
+            a,b = self.a.parent/"new",self.a.parent/"new-anchor"
+            m.provision(a)
+            m.provision(b)
+            writer = m.Meter(a,b,replacement,self.key)
+            writer.append(sample(0))
+            writer.append(sample(1),closed=True)
+            args=(a,b,replacement,writer.public)
+            posting=m.settle(*args,self.account)
+            with self.assertRaisesRegex(Problem,"ARCHIVED_BINDING"):
+                compare(args,posting)
