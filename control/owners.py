@@ -4,7 +4,43 @@ import json
 import re
 import secrets
 
-from .store import digest, need, uid, validate
+from .store import Pg, digest, need, uid, validate
+
+
+def hosted(db):
+    """Check under the control transaction's advisory lock, including on old replicas."""
+    if not isinstance(db, Pg):
+        return False
+    state = db.execute("""SELECT to_regnamespace('vander_identity') IS NOT NULL AS installed,
+        EXISTS (SELECT FROM audit WHERE actor='operator' AND action='hosted-enroll') AS enrolled,
+        current_setting('transaction_isolation') AS isolation""").fetchone()
+    need(state['installed'] == state['enrolled'] and state['isolation']=='read committed',
+         503, 'IDENTITY_UNAVAILABLE')
+    if state['installed']:
+        db.execute("SET LOCAL search_path=pg_catalog,public,pg_temp")
+        need(db.execute("SELECT 1 FROM vander_identity.policy WHERE id=1").fetchone(),
+             503, 'IDENTITY_UNAVAILABLE')
+    return state['installed']
+
+
+def require_hosted(service):
+    with service.tx(shared=True) as db:
+        need(hosted(db),403,'ENROLLMENT_REQUIRED')
+    service.require_identity = True
+
+
+def check_member(db, credential, project, scopes):
+    from .team import ROLES
+    row = db.execute("""SELECT m.role,d.subject FROM public.bindings b
+        JOIN public.members m USING(project,member)
+        JOIN vander_identity.directory d USING(project,member)
+        WHERE b.credential=? AND b.project=? AND NOT EXISTS
+        (SELECT FROM vander_identity.disabled x WHERE x.subject=d.subject)""",
+        (credential,project)).fetchone()
+    need(row and (row['role']=='owner' or
+         (row['role'] in ROLES and set(scopes)<=ROLES[row['role']])),403,'MEMBERSHIP')
+
+    return row['subject']
 
 
 def enrolled(db, project):
@@ -16,6 +52,7 @@ def enroll(service, project, member):
     """Explicit, permanent cutover on a drained project. Invalidates old credentials."""
     need(re.fullmatch('[a-z0-9-]{1,48}', member))
     with service.tx() as db:
+        need(not hosted(db),403,'HOSTED_IDENTITY')
         need(db.execute("SELECT 1 FROM tasks WHERE project=?", (project,)).fetchone(),404,"PROJECT")
         need(not db.execute("""SELECT 1 FROM tasks t JOIN boxes b ON b.task=t.id
               WHERE t.project=? AND b.state!='TERMINATED'""",(project,)).fetchone(),409,"DRAIN")
@@ -33,6 +70,7 @@ def enroll(service, project, member):
 def session(service, project, member, task, nonce, expires):
     """Called only after OIDC verifies a single-use code, MFA and enrolled issuer."""
     with service.tx() as db:
+        need(not hosted(db),403,'HOSTED_IDENTITY')
         need(enrolled(db,project) and db.execute("""SELECT 1 FROM members m JOIN tasks t
              ON m.project=t.project WHERE t.id=? AND t.project=? AND m.member=? AND m.role='owner'""",
              (task,project,member)).fetchone(),403,"MEMBERSHIP")

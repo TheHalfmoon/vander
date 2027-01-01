@@ -41,6 +41,7 @@ class Session:
 
 class OIDC(Bridge):
     """Single HTTPS issuer, single audience, Ed25519 and mandatory recent MFA."""
+    _hosted = False
     profile = "oidc-code-s256-v1"
     redirect = "https://controller.internal/oidc/callback"
 
@@ -79,7 +80,9 @@ class OIDC(Bridge):
         with self.transaction() as db:
             old = db.execute("SELECT generation,kid,public FROM oidc_keys").fetchone()
             require(not old or (version > old[0] and old[1] != jwk["kid"] and old[2] != raw))
-            db.execute("INSERT OR REPLACE INTO oidc_keys VALUES(1,?,?,?,?,?)",
+            db.execute("""INSERT INTO oidc_keys VALUES(1,?,?,?,?,?)
+                       ON CONFLICT(id) DO UPDATE SET generation=excluded.generation,kid=excluded.kid,
+                       public=excluded.public,issued=excluded.issued,expires=excluded.expires""",
                        (version, jwk["kid"], raw, data["iat"], data["exp"]))
             db.execute("DELETE FROM challenges")
 
@@ -128,6 +131,8 @@ class OIDC(Bridge):
             require(issued <= data["auth_time"] <= data["iat"] <= now < data["exp"] <= min(issued+120, key[3]))
             require(not db.execute("SELECT 1 FROM disabled WHERE subject=?", (subject,)).fetchone())
             db.execute("DELETE FROM challenges WHERE nonce=?", (session.nonce,))
+            if self._hosted:
+                return self._mint(db,subject,project,task,session.nonce,data["exp"],owner)
         if owner:
             from control.owners import session as issue_owner_session
             return issue_owner_session(self.service,project,self.bindings[subject,project],task,

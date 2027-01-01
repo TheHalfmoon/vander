@@ -43,7 +43,6 @@ class Handler(BaseHTTPRequestHandler):
             from .evidence import export
             service=self.server.service
             need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
-            need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
             result=export(service,statement[1],self.server.statement_key)
             wire.check_response(self,200,result)
             return 200,json.dumps(result).encode(),'application/json'
@@ -199,6 +198,7 @@ if __name__=='__main__':
     p.add_argument('--backend',choices=['simulation','linux-dev','firecracker-dev'],default='simulation')
     p.add_argument('--assets',help='Verified guest assets directory for firecracker-dev')
     p.add_argument('--provisioned',action='store_true')
+    p.add_argument('--hosted',action='store_true',help='Require enrolled hosted identity on provisioned PG18')
     p.add_argument('--wake-on-command',action='store_true')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
@@ -214,6 +214,8 @@ if __name__=='__main__':
     limits=Limits(args.workers,args.slots,args.seconds,args.retention)
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
+    if args.hosted and args.tenant_schema!='expanded':
+        p.error('--hosted requires --tenant-schema expanded and --provisioned')
     if args.tenant_schema:
         if not args.provisioned or not args.db.startswith(('postgresql:','postgres:')):
             p.error('--tenant-schema requires --provisioned and a dedicated PostgreSQL database')
@@ -245,6 +247,9 @@ if __name__=='__main__':
             service.external_workers=db.execute("SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped']
         if service.external_workers and args.tenant_schema!='expanded':
             p.error('External scoped workers require expanded provisioned PG18')
+    if args.hosted:
+        from .owners import require_hosted
+        require_hosted(service)
     service.auto_wake=args.wake_on_command or args.vm_idle is not None
     if args.vm_idle is not None:
         service.idle=args.vm_idle

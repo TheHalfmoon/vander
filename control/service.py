@@ -105,9 +105,12 @@ class Service(Store):
         key_path=path=='/v1/keys' or path.startswith('/v1/keys/')
         with self.tx(shared=not owner and not key_path) as db:
             from . import owners
+            hosted=owners.hosted(db)
+            need(hosted or not getattr(self,'require_identity',False),503,'IDENTITY_UNAVAILABLE')
             binding=None
             now=int(self.clock())
             if owner:
+                need(not hosted,403,'OWNER_MFA')
                 actor,task,scopes='owner',None,[]
                 if key_path:
                     owners.restrict_bootstrap(db,path,data)
@@ -117,6 +120,9 @@ class Service(Store):
                 need(row,401,'AUTH')
                 if row['scopes']=='owner-mfa':
                     actor,binding=owners.authorize(db,row,method,path,data)
+                    if hosted:
+                        subject=owners.check_member(db,row['id'],binding['project'],['owner-mfa'])
+                        actor='project-owner/'+digest(json.dumps([actor,subject]))
                     task,scopes=None,[]
                 else:
                     need(not row['revoked'],401,'AUTH')
@@ -126,7 +132,9 @@ class Service(Store):
                     now=int(self.clock())
                     need(row['expires']>now,401,'AUTH')
                     project=db.execute("SELECT project FROM tasks WHERE id=?",(task,)).fetchone()['project']
-                    if owners.enrolled(db,project):
+                    if hosted:
+                        owners.check_member(db,actor,project,scopes)
+                    elif owners.enrolled(db,project):
                         need(db.execute("""SELECT 1 FROM bindings b JOIN members m ON b.member=m.member
                             AND b.project=m.project WHERE b.credential=? AND b.project=? AND m.role='owner'""",
                             (actor,project)).fetchone(),403,'MEMBERSHIP')
@@ -144,6 +152,11 @@ class Service(Store):
                 if old['status']==201:
                     raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])
                 return old['status'],result
+            if hosted and binding and method=='DELETE':
+                need(db.execute('''SELECT 1 FROM bindings b JOIN credentials c ON b.credential=c.id
+                    WHERE b.project=? AND b.member=? AND c.id=? AND c.revoked=0''',
+                    (binding['project'],binding['member'],path.split('/')[-1])).fetchone(),
+                    404,'NOT_FOUND')
             status,result=self.write(db,method,path,data,match,task,scopes,now,actor)
             if binding and status==201:
                 db.execute('INSERT INTO bindings VALUES(?,?,?,?)',

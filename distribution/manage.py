@@ -20,7 +20,7 @@ GROUPS = {
     "control": "dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "edge": "__init__.py gateway.py test_gateway.py test_vm_gateway.py policy.py preboot.md test_policy.py",
-    "enterprise": "__init__.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
+    "enterprise": "__init__.py pg_identity.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
     "interactive": "desktop.py desktop.c test_desktop.py session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
@@ -36,7 +36,7 @@ GROUPS = {
     "lab": "__init__.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
-GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql"
+GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"
 GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"

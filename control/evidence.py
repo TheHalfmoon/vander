@@ -12,7 +12,10 @@ def signature(key,data):
     return hmac.digest(key,b'vander-task-v1\0'+body(data),hashlib.sha256).hex()
 
 def export(service,task,key):
+    from .owners import hosted
     with service.tx() as db:
+        need(not hosted(db) and not getattr(service,'require_identity',False),403,'OWNER_MFA')
+        need(key is not None,503,'SIGNING_DISABLED')
         need(db.execute('SELECT id FROM tasks WHERE id=?',(task,)).fetchone(),404,'TASK')
         receipt=service.read(db,'/v1/tasks/'+task+'/receipt',task,['read'],{})
         entries=[dict(r) for r in db.execute("""SELECT j.* FROM journal j JOIN boxes b
