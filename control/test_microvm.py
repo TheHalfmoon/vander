@@ -100,7 +100,7 @@ class Journey(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path=Path(tmp.name)/'cell'
-        self.cfg=dict(mode='firecracker-dev',assets=os.environ['VANDER_CELL_ASSETS'],limits=Limits(2,2))
+        self.cfg=dict(mode='firecracker-dev',assets=os.environ['VANDER_CELL_ASSETS'],limits=Limits(2,3 if self._testMethodName=='test_siblings' else 2))
         self.s=MicroVM(self.path,uid(),**self.cfg)
         self.addCleanup(self.s.close)
         server=Server(self.s)
@@ -211,6 +211,59 @@ class Journey(unittest.TestCase):
         sync=threading.Barrier(2)
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(run,[1,2]))
+
+    def test_siblings(self):
+        self.provision('pair')
+        token=self.owner.issue('pair','pair',scopes=['run','read','files','stop','fork'])
+        c=Client(token['token'],self.endpoint)
+        opts=dict(task='pair',budget_u=900,ttl_s=45,template='summary-v1')
+        def value(box,last=False):
+            argv=['last-result'] if last else ['json-summary','data.json']
+            return json.loads(list(c.run(box,argv))[0]['data'])
+        with c.sandbox(**opts) as parent:
+            c.write(parent,'data.json','[7]')
+            base=value(parent)
+            c.pause(parent)
+            root=Path(self.s.checkpoints[parent]['root'])
+            children=[]
+            try:
+                children.append(c.fork(parent,**opts)['resource'])
+                with self.assertRaises(APIError):
+                    c.fork(parent,**dict(opts,budget_u=599))
+                children.append(c.fork(parent,**dict(opts,budget_u=1100))['resource'])
+                with self.assertRaises(APIError):
+                    c.fork(parent,**opts)
+                with self.assertRaises(APIError):
+                    c.resume(parent)
+                c.pause(children[1])
+                c.resume(children[1])
+                self.assertEqual([value(b,True) for b in children],[base,base])
+                def edit(item):
+                    i,b=item
+                    c.write(b,'data.json',json.dumps([i+20]))
+                    return value(b)['sum']
+                with ThreadPoolExecutor(2) as pool:
+                    self.assertEqual(list(pool.map(edit,enumerate(children))),[20,21])
+                self.assertEqual([value(b,True)['sum'] for b in children],[20,21])
+                with self.s.tx() as db:
+                    self.assertEqual([self.s.budget(db,'box/'+b)['cap'] for b in children],[900,1100])
+                self.assertEqual(c.request('GET','/balance')['held_u'],1800)
+                c.stop(children[0])
+                children.pop(0)
+                self.assertTrue(root.exists())
+                c.resume(parent)
+                self.assertEqual(value(parent,True),base)
+                self.assertEqual(value(parent)['sum'],7)
+                self.assertEqual(value(children[0])['sum'],21)
+                self.assertFalse(any((root/name).exists() for name in ('state','memory')))
+            finally:
+                for b in children:
+                    c.stop(b)
+        self.assertFalse(self.s.checkpoints)
+        self.assertEqual(c.request('GET','/balance')['held_u'],0)
+        self.assertFalse(root.exists())
+        self.assertEqual(len(c.receipt('pair')['attempts']),3)
+        archive(self.s,'pair',os.urandom(32))
 
     def test_fork(self):
         c,_=self.provision('same')

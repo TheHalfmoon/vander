@@ -4,6 +4,7 @@ Only this process sees the binding secret on stdin. It never goes into argv,
 the cell, a guest snapshot, or the receipt. Same-UID host code remains trusted.
 """
 import ctypes
+import errno
 import hashlib
 import hmac
 import json
@@ -149,7 +150,11 @@ def _drain(child, group):
             if "populated 0" in (scope / "cgroup.events").read_text().splitlines():
                 break
             (scope / "firecracker" / "cgroup.kill").write_text("1\n")
-        except FileNotFoundError:
+        except OSError as exc:
+            # The controller files can disappear between lookup and read or
+            # kill. Only absence of the scope itself proves removal here.
+            if exc.errno not in (errno.ENOENT, errno.ENODEV, errno.ENXIO, errno.ESRCH):
+                raise
             try:
                 scope.stat()
             except FileNotFoundError:

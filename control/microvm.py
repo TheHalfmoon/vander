@@ -365,7 +365,16 @@ class MicroVM(Service):
             db.execute("UPDATE jobs SET state='stopping',reason='CANCELLED' WHERE id=?",(job['id'],))
             return 202,dict(operation(op),status='pending')
         if path=='/v1/sandboxes' or fork:
-            need(db.execute("SELECT count(*) n FROM boxes WHERE state!='TERMINATED'").fetchone()['n']<self.limits.workers,429,'HOST_FULL')
+            occupied=db.execute("SELECT count(*) n FROM boxes WHERE state!='TERMINATED'").fetchone()['n']
+            # An extra parked parent may sponsor its second sibling. Keep the
+            # two-running-guest ceiling. Never lend the slot to another task.
+            if occupied >= self.limits.workers:
+                need(fork and type(self) is MicroVM and occupied==self.limits.workers==2
+                     and self.limits.slots>=3 and db.execute(
+                         "SELECT 1 FROM boxes WHERE parent=? AND state IN ('READY','STARTING')",
+                         (fork[1],)).fetchone(),429,'HOST_FULL')
+                from runtime.upstream_memory import can_place
+                need(can_place(2048),429,'HOST_FULL')
             need(day(now)==day(now+65),409,'ROLLOVER')
             if data.get('template')=='summary-v1':
                 data=dict(data,template='python-v1')
@@ -396,8 +405,13 @@ class MicroVM(Service):
             need(b['state'] in ('READY','PAUSED'),409,'STATE')
             waking=(action=='commands' and b['state']=='PAUSED' and self.auto_wake and
                     db.execute("SELECT 1 FROM sleepers WHERE box=? AND revision=?",(bid,b['revision'])).fetchone())
+            need(not db.execute("SELECT 1 FROM boxes WHERE parent=? AND state='STARTING'",(bid,)).fetchone(),409,'FORK_BUSY')
             if action!='terminate':
-                need(not db.execute("SELECT 1 FROM boxes WHERE parent=? AND state='STARTING'",(bid,)).fetchone(),409,'FORK_BUSY')
+                if (action=='resume' or waking) and type(self) is MicroVM:
+                    # Count queued wake requests too, under the same write lock.
+                    busy=sum(r['state']!='PAUSED' or bool(jobs.active(db,r['id']))
+                             for r in db.execute("SELECT id,state FROM boxes WHERE state!='TERMINATED'"))
+                    need(busy<self.limits.workers,429,'HOST_FULL')
                 need(match=='"'+str(b['revision'])+'"',412,'REVISION')
                 need(b['state']==('PAUSED' if action=='resume' or waking else 'READY'),409,'STATE')
             if action=='commands':

@@ -46,6 +46,23 @@ class Guardian(unittest.TestCase):
                 self.g._claim(frame, 123)
             self.assertFalse(self.g.verify(*self.identity))
 
+    def test_scope_disappearance(self):
+        import errno
+        from unittest.mock import Mock
+        child = Mock()
+        with patch.object(self.g, "CG", self.directory), patch.object(os, "waitpid", side_effect=ChildProcessError):
+            for code in (errno.ENODEV, errno.ENXIO, errno.ESRCH):
+                with patch.object(Path, "read_text", side_effect=OSError(code, "draining")):
+                    self.g._drain(child, self.group)
+            scope = self.directory / self.group.lstrip("/")
+            scope.mkdir(parents=True)
+            with patch.object(Path, "read_text", side_effect=[OSError(errno.ENODEV, "busy"),
+                                                              "populated 0"]) as read:
+                self.g._drain(child, self.group)
+                self.assertEqual(read.call_count, 2)
+            with patch.object(Path, "read_text", side_effect=PermissionError), self.assertRaises(PermissionError):
+                self.g._drain(child, self.group)
+
     def test_authenticated_receipt(self):
         self.g._publish(*self.identity)
         self.assertTrue(self.g.verify(*self.identity))
