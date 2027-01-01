@@ -1,4 +1,43 @@
-# Offline lab distribution
+# Vander Self-Hosted · offline control plane
+
+Use one unprivileged operator on one host with a private parent directory on encrypted local storage supporting file locks, atomic rename and hard links. Set restrictive Windows ACLs or Linux mode 0700 before setup. Use the Linux filesystem inside WSL. Keep the directory outside the checkout and inaccessible to other users. Python 3.11+ with SQLite and cryptography 40+ in the isolated interpreter are prerequisites. Prestage these dependencies through the customer's approved offline software channel. This procedure starts a loopback development control plane. It does not qualify a VM host or permit hostile workloads.
+
+## Signed installation
+
+From a clean reviewed checkout run `python -B distribution/test_cell.py` and `python -B distribution/test_release.py`. Build as below with `python -B distribution/manage.py bundle ../vault/vander.zip`. Authenticate the two bootstrap files `cell.py` and `manage.py` independently before placing them in the vault. Run these examples from the vault. On the offline signing station only, use a protected raw 32-byte Ed25519 private key. Set a new increasing sequence for each release.
+
+```sh
+python -I -B cell.py sign vander.zip release.json signing.key 1
+```
+
+Distribute the ZIP and manifest together. Obtain the raw 32-byte public key through a separate authenticated channel. Keep signing.key off the target. Verify the release number against a current approved inventory and check the host clock. Setup and upgrade accept signatures issued within the last day. Running a previously installed release and explicitly rolling back do not require renewal. The local sequence counter survives rollback. A fresh installation or lost directory requires external replay and revocation checks. Withdrawn keys, a lost trust root, new package paths or changes to the bootstrap require independent reauthorization.
+
+```sh
+python -I -B cell.py setup node vander.zip release.json trusted.pub --guided
+python -I -B cell.py serve node
+```
+
+Accept defaults for simulation on 127.0.0.1 port 8787. For unattended setup omit `--guided`. Set `--mode linux-dev` only on a development Linux host that passes the named workload probe. There is no automatic fallback. Configure concurrency with `--workers 1 --slots 2 --seconds 3 --retention 3600`. The installer validates these limits, exercises python-v1 in a disposable database, then creates demo-task in project demo with the default shadow tariff and the chosen cap. It generates a private administrator token in node/owner. This credential can issue scoped keys via POST /v1/keys. Use the [client guide](../clients/README.md) with scoped credentials. Never print the owner token in logs or give it to workloads. Protect node/cell.json against changes as it pins the public key and release history.
+
+In another terminal run `python -I -B cell.py health node` to probe the UI, unauthorized API response and database. Schedule this command locally and alert on nonzero exit, low free space or growing pending audit deliveries. `python -I -B cell.py diagnose node` returns only local aggregates and works while stopped. Neither command proves worker isolation or successful delivery. Stop with Ctrl+C before maintenance. Avoid external writers. Abrupt termination may leave temporary extracted sources in the private parent.
+
+## Maintenance with the signed bootstrap
+
+Drain terminates remaining workspaces and revokes task keys. Export produces sensitive JSON Lines of organization, membership, usage, cost and audit data, excluding workspace contents and credentials. Protect exports as backups. Retain the backup digest separately. Sign the next package as above using sequence 2 and transfer it to the vault.
+
+```sh
+python -I -B cell.py drain node
+python -I -B cell.py export node report.jsonl
+python -I -B cell.py backup node backup.db
+python -I -B cell.py upgrade node next.zip next.json
+python -I -B cell.py diagnose node
+```
+
+Upgrade checks the new runtime and sweeps a validated database copy before atomically changing the active package. Use `python -I -B cell.py rollback node` to return once to the previous compatible code after draining. Both releases use the same database to preserve writes and revocations. Cross-schema migrations are unsupported. Restart with serve and check health. For recovery use `python -I -B cell.py setup recovered next.zip next.json trusted.pub --restore backup.db BACKUP_DIGEST` with a fresh signature, matching mode and limits. Follow the quarantine guidance below before starting the restored instance. A new owner is generated. Never run both copies against the same clients.
+
+After drain and archival, `python -I -B cell.py uninstall node --delete-data` removes managed packages, owner, configuration and database. It refuses unknown files. This is logical deletion. Retire detached backups, exports and encryption keys separately under your retention policy.
+
+## Legacy checksum-only simulator workflow
 
 Scope is the local SQLite simulator for synthetic data only. No entitlement to host customer workloads, no VM installation and no remote deployment. The source package needs Python 3.11+ with SQLite. Node and browser tooling are separate test prerequisites. PostgreSQL deployment and recovery, signed release infrastructure, enterprise identity, production HA, offline revocation feeds and BYOC provisioning remain unqualified.
 

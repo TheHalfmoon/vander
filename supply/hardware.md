@@ -2,13 +2,19 @@
 
 **HOLD.** No launch, workload, hardware timing or proof of isolation. Nothing here grants permission to execute. The measured development worker uses Linux namespaces and does not boot a VM.
 
+## Updated Windows and Ubuntu evidence
+
+The Windows processor query returned 8 physical cores and 12 logical processors. WSL listed Ubuntu running and docker-desktop stopped, both version 2. The Ubuntu qualification command again exited 2. It reported kernel 6.18.33.1-microsoft-standard-WSL2, 12 CPUs, 7802 MiB total, 7123 MiB available, 905 GiB root free, KVM errno 13, no writable delegation, and missing Firecracker and jailer. No privilege escalation, firmware changes, paid resources or guest starts. No authorized remote qualification target was supplied to this workstream.
+
+Use an existing approved dedicated Linux machine matching the cohort below. Its operator must provision ordinary KVM access, delegated cgroup v2 limits, pinned Firecracker and jailer, a signed guest image, and independent watchdog and fencing services. KVM group membership alone cannot make this WSL machine eligible.
+
 ## Reproduce
 
 From the checkout run these commands as the ordinary operator. Exit 2 on qualification is an intentional rejection. The test command is independent.
 
 ```sh
 python3 -B -m runtime.qualification
-python3 -B -m unittest -v runtime.test_firecracker runtime.test_runtime supply.origin_test
+python3 -B -m unittest -v runtime.test_coordinator runtime.test_firecracker runtime.test_runtime supply.origin_test
 ```
 
 |Observed surface|Result|Consequence|
@@ -20,6 +26,8 @@ python3 -B -m unittest -v runtime.test_firecracker runtime.test_runtime supply.o
 |Test process|24 passed Ubuntu, 23 passed Windows Python 3.14.7 with Linux SO_PEERCRED test skipped|Includes synthetic inventory and grant failures, restart after lost ACK, stale boot, ambiguous owner, pause/resume, graceful stop, guest nonce and command refusal|
 
 The hardware suite reads capabilities and compares an independently verified operator profile against boot, kernel and SKU. No verifier is installed. A positive checklist cannot open the transport. The 120 GiB visible-memory and 32 GiB free-root thresholds are coarse rejection filters. Verify actual dedicated 128 GiB inventory, physical core topology, microcode, storage mirror, controlled network, effective delegated limits and provider contract independently under the [cohort protocol](../docs/vander/bench.md).
+
+The expanded suite passed 30 tests on Ubuntu and 29 on Windows with one Linux-only skip. Earlier sampling is retained above. The [release API import](firecracker/README.md) supersedes the earlier inspection-only status for Firecracker schema data.
 
 ## Source review and engineering decisions
 

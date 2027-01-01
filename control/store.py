@@ -1,5 +1,6 @@
 """Serial transaction boundary for single-cell synthetic runs."""
 import hashlib
+from .policy import Limits
 import json
 import secrets
 import sqlite3
@@ -58,11 +59,14 @@ def day(now):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
 
 class Store:
-    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True):
+    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True,limits=None):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
         need(mode in ('simulation','linux-dev','linux-fixture'),400,'BACKEND')
         self.mode=mode
+        self.limits=limits or Limits()
+        need(isinstance(self.limits,Limits))
+        self.parallel=threading.local()
         self.fifo=fifo
         self.waiters=deque()
         self.turn=threading.Condition()
@@ -88,7 +92,39 @@ class Store:
             self.seed(db,'demo-task','demo','demo-agent','demo-org',cap)
 
     @contextmanager
-    def tx(self,init=False):
+    def tx(self,init=False,shared=False):
+        self.parallel.enabled=shared
+        try:
+            with self._tx(init) as db:
+                yield db
+        finally:
+            self.parallel.enabled=False
+
+    def pg_gate(self,db):
+        db.execute("SET LOCAL lock_timeout='5s'")
+        if getattr(self.parallel,'enabled',False):
+            db.execute('SELECT pg_advisory_xact_lock_shared(80731429)')
+        else:
+            db.execute('SELECT pg_advisory_xact_lock(80731429)')
+
+    @staticmethod
+    def lock_task(db,task,attempt=False):
+        if isinstance(db,Pg):
+            if attempt:
+                return db.execute('SELECT pg_try_advisory_xact_lock(301,hashtext(?)) ok',(task,)).fetchone()['ok']
+            db.execute('SELECT pg_advisory_xact_lock(301,hashtext(?))',(task,))
+        return True
+
+    @contextmanager
+    def job_tx(self,oid):
+        with self.tx(shared=True) as db:
+            row=db.execute('SELECT b.task FROM boxes b JOIN jobs j ON b.id=j.box WHERE j.id=?',(oid,)).fetchone()
+            need(row,409,'LOST')
+            self.lock_task(db,row['task'])
+            yield db
+
+    @contextmanager
+    def _tx(self,init=False):
         if not self.fifo or self.path.startswith(('postgresql://','postgres://')):
             with self.transaction(init) as db:
                 yield db
@@ -122,7 +158,7 @@ class Store:
             db.execute('BEGIN IMMEDIATE')
         with closing(db),db:
             if pg:
-                db.execute('SELECT pg_advisory_xact_lock(80731429)')
+                self.pg_gate(db)
             if init:
                 for sql in (BASE/'schema.sql').read_text().split(';'):
                     if sql.strip():
@@ -152,13 +188,15 @@ class Store:
     def adjust(self,db,box,held,spent,period):
         t=db.execute('SELECT * FROM tasks WHERE id=?',(box['task'],)).fetchone()
         org=t['org']
+        if isinstance(db,Pg):
+            db.execute('SELECT pg_advisory_xact_lock(302,hashtext(?))',(org,))
         keys=['box/'+box['id'],'task/'+t['id'],'project/'+t['project'],'agent/'+t['agent'],'org/'+org,'wallet/'+org]
         for p in (period,period[:7]):
             k='period/'+org+'/'+p
             db.execute('INSERT INTO budgets(id,cap) VALUES(?,?) ON CONFLICT DO NOTHING',(k,self.budget(db,'org/'+org)['cap']))
             keys.append(k)
         for k in sorted(keys):
-            row=self.budget(db,k)
+            row=db.execute('SELECT * FROM budgets WHERE id=?'+(' FOR UPDATE' if isinstance(db,Pg) else ''),(k,)).fetchone()
             need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')
             if k.startswith('task/') and spent>0:
                 for mark in (80,95,100):

@@ -10,7 +10,9 @@ import stat
 import struct
 from typing import Callable, Protocol
 
-from .adapter import cold_config, Launch, launch
+from .adapter import cold_config, Launch
+from .contract import validate
+from .guardian import authorize as launch
 from .guest import check
 
 
@@ -46,19 +48,23 @@ class Transport(Protocol):
 
 
 class UnixAPI:
-    def __init__(self, peer: Peer):
+    def __init__(self, peer: Peer, key: Launch | None = None):
         self.peer = peer
+        self.key = key
 
     def request(self, method: str, path: str, body: dict | None) -> dict:
+        # Freeze mutable input before validation and external approval.
+        data = None if body is None else json.dumps(body, allow_nan=False).encode()
+        body = json.loads(data) if data is not None else None
         if (method, path, body) != ("GET", "/", None):
-            launch()  # always raises until independent release gates are implemented
+            launch(self.key, self.peer, method, path, body)
+        accepted = validate(method, path, body)
         conn = HTTPConnection("localhost", timeout=1)
         conn.sock = self.peer.connect("api.socket")
         try:
-            data = None if body is None else json.dumps(body).encode()
             conn.request(method, path, data, {"Content-Type": "application/json"})
             with conn.getresponse() as response:
-                if response.status != (200 if method == "GET" else 204):
+                if response.status not in accepted:
                     raise ConnectionError(f"unexpected Firecracker status {response.status}")
                 if method != "GET":
                     return {}
@@ -105,6 +111,25 @@ class Machine:
             self.authorize()
             self.api.request("PUT", path, body)
 
+    def checkpoint(self) -> None:
+        if self.inspect() != "Paused":
+            raise RuntimeError("pause before checkpoint")
+        self.authorize()
+        self.api.request("PUT", "/snapshot/create", {
+            "snapshot_type": "Full", "snapshot_path": "/checkpoint/state",
+            "mem_file_path": "/checkpoint/memory", "sync_snapshot_files": True})
+        if self.inspect() != "Paused":
+            raise RuntimeError("checkpoint raced resume")
+
+    def restore(self) -> None:
+        if self.inspect() != "Not started":
+            raise RuntimeError("restore requires fresh jail")
+        self.authorize()
+        self.api.request("PUT", "/snapshot/load", {
+            "snapshot_path": "/checkpoint/state", "resume_vm": False,
+            "mem_backend": {"backend_type": "File", "backend_path": "/checkpoint/memory"}})
+        self.resume()
+
     def pause(self) -> None:
         if self.inspect() != "Running":
             raise RuntimeError("cannot pause")
@@ -142,12 +167,17 @@ class Journal:
           id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, boot TEXT NOT NULL,
           state TEXT NOT NULL)""")
 
-    def claim(self, vm: Machine) -> None:
-        k = vm.key
+    def reserve(self, *keys: Launch) -> None:
         with self.db:
-            self.db.execute("INSERT INTO claims VALUES(?,?,?,'STARTING')",
-                            (k.identity, k.epoch, k.boot))
-        vm.create()  # even a lost ACK consumes the only start attempt
+            self.db.executemany("INSERT INTO claims VALUES(?,?,?,'STARTING')",
+                                [(k.identity, k.epoch, k.boot) for k in keys])
+
+    def claim(self, vm: Machine, *, restore=False) -> None:
+        self.reserve(vm.key)
+        if restore:
+            vm.restore()
+        else:
+            vm.create()  # even a lost ACK consumes the only start attempt
 
     def state(self, key: Launch) -> str:
         row = self.db.execute("SELECT state FROM claims WHERE id=? AND epoch=? AND boot=?",

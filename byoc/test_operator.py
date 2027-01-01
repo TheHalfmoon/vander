@@ -9,7 +9,7 @@ from unittest.mock import patch
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from .operator import Operator, Policy, Release, digest
+from .operator import Operator, Policy, Release, digest, Inventory, plan
 
 
 class Disconnected(unittest.TestCase):
@@ -69,6 +69,19 @@ class Disconnected(unittest.TestCase):
         for changes in (dict(outbound=True), dict(route="0.0.0.0/0"), dict(auditors="operators")):
             with self.assertRaises(PermissionError):
                 replace(self.policy, **changes).validate()
+
+    def test_inventory(self):
+        from unittest.mock import Mock
+        provider = Mock()
+        host = Inventory("tenant", "cell-a", "10.0.1.5", False, False, 2, 1024, 512, 400)
+        provider.inspect.return_value = host
+        self.assertEqual(plan(self.policy, provider, 2, lambda: 500)["setup_args"][-1], "4")
+        provider.inspect.assert_called_once_with("tenant", "cell-a")
+        for change in (dict(public_ingress=True), dict(outbound=True), dict(address="10.0.2.1"),
+                       dict(available_mib=1023), dict(observed_at=199), dict(account="other")):
+            provider.inspect.return_value = replace(host, **change)
+            with self.assertRaises(PermissionError):
+                plan(self.policy, provider, 2, lambda: 500)
 
     def test_stale_trust(self):
         self.op.trusted_until = 500

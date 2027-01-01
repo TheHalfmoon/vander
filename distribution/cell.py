@@ -1,0 +1,270 @@
+"""Single-user offline installer. Run from a separately trusted bootstrap directory."""
+import argparse
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import sqlite3
+import sys
+import tempfile
+import time
+from contextlib import closing, contextmanager
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manage
+from manage import check
+
+MODES = ("simulation", "linux-dev")
+
+
+def message(sequence, issued, sha):
+    check(type(sequence) is int and sequence > 0 and type(issued) is int, "Invalid sequence or date")
+    check(re.fullmatch("[a-f0-9]{64}", sha), "Invalid digest")
+    return f"vander-cell-v1\n{sequence}\n{issued}\n{sha}\n".encode()
+
+
+def sign(args):
+    key = Ed25519PrivateKey.from_private_bytes(args.private.read_bytes())
+    issued = int(time.time())
+    sha = manage.checksum(args.package)
+    signature = key.sign(message(args.sequence, issued, sha))
+    with args.manifest.open("x") as out:
+        json.dump(dict(sequence=args.sequence, issued=issued, sha=sha, signature=signature.hex()), out)
+
+
+def verify(key, release, fresh=False):
+    check(set(release) == {"sequence", "issued", "sha", "signature"}, "Invalid manifest")
+    data = message(release["sequence"], release["issued"], release["sha"])
+    Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(bytes.fromhex(release["signature"]), data)
+    if fresh:
+        check(0 <= time.time() - release["issued"] < 86400, "Check clock or refresh signed release")
+
+
+def stage(home, cfg, args):
+    release = json.loads(args.manifest.read_bytes())
+    verify(cfg["key"], release, fresh=True)
+    check(release["sequence"] > cfg["highest"], "Release replay")
+    dest = home / (release["sha"] + ".zip")
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=home) as tmp:
+            candidate = Path(tmp) / "package"
+            with args.package.open("rb") as src:
+                data = src.read(20 << 20)
+            check(len(data) < 20 << 20, "Oversized package")
+            candidate.write_bytes(data)
+            check(manage.checksum(candidate) == release["sha"], "Digest mismatch")
+            os.link(candidate, dest)
+    cfg.update(active=release, previous=cfg.get("active"), highest=release["sequence"])
+
+
+@contextmanager
+def exclusive(home):
+    with (home / "lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def publish(home, cfg):
+    with tempfile.TemporaryDirectory(dir=home) as tmp:
+        candidate = Path(tmp) / "config"
+        candidate.write_text(json.dumps(cfg, indent=2))
+        candidate.replace(home / "cell.json")
+
+
+def preflight(mode, tmp, limits):
+    check(sys.version_info >= (3, 11) and sqlite3.sqlite_version_info >= (3, 24), "Python/SQLite too old")
+    check(shutil.disk_usage(tmp).free >= 64 << 20, "Need 64 MiB free")
+    check(mode in MODES, "Unsupported backend")
+    if mode == "linux-dev":
+        check(sys.platform == "linux", "Linux required")
+        from runner.worker import run
+        check(run(["pwd"], {}, 2, lambda *_: None)["exit_code"] == 0, "Linux probe failed")
+    from control.service import Service
+    from control.__main__ import Server
+    owner = secrets.token_hex(32)
+    probe = Service(tmp / "probe.db", owner, mode=mode, limits=limits)
+    token = probe.request("POST", "/v1/keys", owner, dict(
+        project="demo", task="demo-task", scopes=["run", "stop"], ttl_s=600), "probe")[1]["token"]
+    box = probe.request("POST", "/v1/sandboxes", token, dict(
+        task="demo-task", template="python-v1", ttl_s=600, budget_u=500), "create")[1]["resource"]
+    probe.request("DELETE", "/v1/sandboxes/" + box, token, key="stop")
+    return Service, Server
+
+
+def diagnostics(home, cfg, live):
+    with closing(sqlite3.connect((home / "data.db").as_uri() + "?mode=ro", uri=True)) as db:
+        check(db.execute("PRAGMA quick_check").fetchall() == [("ok",)], "Database damaged")
+        check(db.execute("SELECT backend FROM profile").fetchall() == [(cfg["mode"],)], "Backend mismatch")
+        report = dict(mode=cfg["mode"], sequence=cfg["active"]["sequence"],
+                      free_bytes=shutil.disk_usage(home).free,
+                      sandboxes=dict(db.execute("SELECT state,count(*) FROM boxes GROUP BY state")),
+                      pending_events=db.execute("SELECT count(*) FROM outbox WHERE delivered=0").fetchone()[0],
+                      net_u=db.execute("SELECT coalesce(sum(debit),0) FROM journal").fetchone()[0])
+    if live:
+        for path, expected in (("/", 200), ("/v1/system", 401)):
+            with closing(http.client.HTTPConnection("127.0.0.1", cfg["port"], timeout=3)) as client:
+                client.request("GET", path)
+                response = client.getresponse()
+                check(response.status == expected, "Unexpected HTTP response")
+                if expected == 401:
+                    check(json.loads(response.read())["code"] == "AUTH", "Auth probe failed")
+        report["http"] = "ok"
+    print(json.dumps(report))
+
+
+def export(service, dest):
+    with service.tx() as db, dest.open("x", encoding="utf8") as out:
+        for table in ("tasks", "members", "budgets", "journal", "audit", "samples", "settings", "boxes"):
+            for row in db.execute(f"SELECT * FROM {table}"):
+                print(json.dumps(dict(table=table, row=dict(row))), file=out)
+
+
+def operate(home, cfg, args, tmp):
+    action = args.action
+    if action in ("setup", "upgrade"):
+        stage(home, cfg, args)
+    elif action == "rollback":
+        check(cfg["previous"], "No previous version")
+        cfg.update(active=cfg["previous"], previous=None)
+    release = cfg["active"]
+    verify(cfg["key"], release)
+    root = tmp / "release"
+    manage.install(home / (release["sha"] + ".zip"), root, release["sha"])
+    manage.ROOT = root
+    sys.path.insert(0, str(root))
+    db = home / "data.db"
+    mode = cfg["mode"]
+    from control.policy import Limits
+    limits = Limits(**cfg["limits"])
+    if action == "setup":
+        Service, _ = preflight(mode, tmp, limits)
+        (home / "owner").write_text(secrets.token_urlsafe(48))
+        if args.restore:
+            source, sha = args.restore
+            manage.snapshot(Path(source), db, sha)
+        Service(db, (home / "owner").read_text(), cap=args.cap, mode=mode,
+                bootstrap=not args.restore, limits=limits)
+        publish(home, cfg)
+        return
+    check(db.is_file(), "Database missing")
+    if action == "backup":
+        manage.snapshot(db, args.destination)
+        print(manage.checksum(args.destination))
+        return
+    if action in ("upgrade", "rollback"):
+        Service, _ = preflight(mode, tmp, limits)
+        copy = tmp / "test.db"
+        manage.snapshot(db, copy)
+        Service(copy, secrets.token_hex(32), mode=mode, bootstrap=False, limits=limits).sweep()
+        publish(home, cfg)
+        print("Activated", release["sequence"])
+        return
+    if action == "serve":
+        preflight(mode, tmp, limits)
+    from control.service import Service
+    from control.__main__ import Server
+    service = Service(db, (home / "owner").read_text(), mode=mode, bootstrap=False, limits=limits)
+    if action == "drain":
+        from control.operator import drain
+        drain(service)
+    elif action == "export":
+        export(service, args.destination)
+    elif action == "serve":
+        with Server(service, cfg["port"]) as server:
+            print(f"Vander {mode} http://127.0.0.1:{server.server_port}", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+    elif action == "uninstall":
+        manage.snapshot(db, tmp / "check.db")
+        managed = {"data.db", "lock", "owner", "cell.json"}
+        files = list(home.iterdir())
+        check(all(p.is_file() and not p.is_symlink() and
+                  (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
+              "Unexpected files. Inspect before removal")
+        for path in files:
+            if path.name != "lock":
+                path.unlink()
+
+
+def main():
+    os.umask(0o077)
+    cli = argparse.ArgumentParser(description=__doc__)
+    sub = cli.add_subparsers(dest="action", required=True)
+    for name in ("setup", "sign", "upgrade", "rollback", "serve", "diagnose", "health",
+                 "backup", "export", "drain", "uninstall"):
+        p = sub.add_parser(name)
+        if name != "sign":
+            p.add_argument("home", type=Path)
+        if name in ("sign", "setup", "upgrade"):
+            p.add_argument("package", type=Path)
+            p.add_argument("manifest", type=Path)
+        if name == "sign":
+            p.add_argument("private", type=Path)
+            p.add_argument("sequence", type=int)
+        if name == "setup":
+            p.add_argument("public", type=Path)
+            p.add_argument("--mode", choices=MODES, default="simulation")
+            p.add_argument("--port", type=int, default=8787)
+            p.add_argument("--cap", type=int, default=1000000)
+            p.add_argument("--workers", type=int, default=1)
+            p.add_argument("--slots", type=int, default=2)
+            p.add_argument("--seconds", type=int, default=3)
+            p.add_argument("--retention", type=int, default=3600)
+            p.add_argument("--restore", nargs=2, metavar=("BACKUP", "DIGEST"))
+            p.add_argument("--guided", action="store_true")
+        if name in ("backup", "export"):
+            p.add_argument("destination", type=Path)
+        if name == "uninstall":
+            p.add_argument("--delete-data", action="store_true", required=True)
+    args = cli.parse_args()
+    if args.action == "sign":
+        return sign(args)
+    home = args.home.absolute()
+    check(not home.is_symlink(), "Use a private directory")
+    if args.action == "setup":
+        if args.guided:
+            args.port = int(input(f"Loopback port [{args.port}] ") or args.port)
+            args.mode = input(f"simulation or linux-dev [{args.mode}] ") or args.mode
+            if not args.restore:
+                args.cap = int(input(f"Demo task cap in micro-units [{args.cap}] ") or args.cap)
+        check(1024 <= args.port <= 65535 and 500 <= args.cap <= 10**12, "Port or cap out of range")
+        check(not home.exists(), "Choose a new installation directory")
+        cfg = dict(key=args.public.read_bytes().hex(), highest=0, port=args.port, mode=args.mode,
+                   limits=dict(workers=args.workers, slots=args.slots, seconds=args.seconds, retention=args.retention),
+                   template="python-v1")
+        with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
+            candidate = Path(tmp) / "cell"
+            candidate.mkdir(mode=0o700)
+            operate(candidate, cfg, args, Path(tmp))
+            candidate.rename(home)
+        print("Ready. Protect owner and cell.json. Start with serve.")
+        return
+    if os.name == "posix":
+        check(home.stat().st_uid == os.getuid() and home.stat().st_mode & 0o077 == 0, "Private home required")
+    check((home / "cell.json").is_file(), "Installation missing")
+    if args.action in ("health", "diagnose"):
+        return diagnostics(home, json.loads((home / "cell.json").read_bytes()), args.action == "health")
+    with exclusive(home):
+        cfg = json.loads((home / "cell.json").read_bytes())
+        with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
+            operate(home, cfg, args, Path(tmp))
+    if args.action == "uninstall":
+        (home / "lock").unlink()
+        home.rmdir()
+
+
+if __name__ == "__main__":
+    main()

@@ -78,13 +78,17 @@ class Service(Store):
         with self.tx() as db:
             self.reconcile(db,int(self.clock()))
 
-    def reconcile(self,db,now):
-        jobs.reconcile(self,db,now)
-        for b in db.execute("""SELECT * FROM boxes WHERE state NOT IN ('TERMINATED','STOPPING') AND expires<=?
+    def reconcile(self,db,now,task=None):
+        jobs.reconcile(self,db,now,task)
+        query="""SELECT * FROM boxes WHERE state NOT IN ('TERMINATED','STOPPING') AND expires<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND touched<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND hold_day<?
-            UNION SELECT * FROM boxes WHERE state='READY' AND hold_day>?""",
-            (now,now-self.idle,day(now),day(now))).fetchall():
+            UNION SELECT * FROM boxes WHERE state='READY' AND hold_day>?"""
+        params=(now,now-self.idle,day(now),day(now))
+        if task:
+            query='SELECT * FROM ('+query+') AS due WHERE task=?'
+            params+=(task,)
+        for b in db.execute(query,params).fetchall():
             expired=b['expires']<=now
             if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
                 if not expired and jobs.active(db,b['id']) and b['hold_day']==day(now):
@@ -97,9 +101,9 @@ class Service(Store):
         data={} if body is None else body
         need(type(data) is dict)
         need(token and token.isascii(),401,'AUTH')
-        with self.tx() as db:
+        owner=secrets.compare_digest(token,self.owner)
+        with self.tx(shared=not owner) as db:
             now=int(self.clock())
-            owner=secrets.compare_digest(token,self.owner)
             if owner:
                 actor,task,scopes='owner',None,[]
                 need(path=='/v1/keys' or path.startswith('/v1/keys/') or path.endswith('/preview'),403,'SCOPE')
@@ -108,7 +112,11 @@ class Service(Store):
                 need(row,401,'AUTH')
                 actor,task,scopes=row['id'],row['task'],row['scopes'].split()
                 need(not path.startswith('/v1/keys'),403,'SCOPE')
-            self.reconcile(db,now)
+                self.lock_task(db,task)
+                now=int(self.clock())
+                need(row['expires']>now,401,'AUTH')
+            if task:
+                self.reconcile(db,now,task)
             if method=='GET':
                 return 200,self.read(db,path,task,scopes,query or {})
             need(0<len(key)<=128,400,'IDEMPOTENCY_REQUIRED')
@@ -135,7 +143,8 @@ class Service(Store):
         budget=self.budget(db,'task/'+task)
         if path=='/v1/system':
             row=db.execute('SELECT project,agent,org FROM tasks WHERE id=?',(task,)).fetchone()
-            return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task)
+            return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task,
+                        scopes=sorted(scopes),**vars(self.limits))
         if path=='/v1/alerts':
             return dict(items=[dict(r) for r in db.execute(
                 "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE ? ORDER BY happened,id",(task,'budget-%'))])

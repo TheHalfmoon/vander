@@ -7,6 +7,7 @@ import re
 import sqlite3
 import time
 from pathlib import Path
+from typing import Protocol
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -39,6 +40,41 @@ class Policy:
         network = ipaddress.IPv4Network(self.route)
         require(any(network.subnet_of(ipaddress.IPv4Network(block)) for block in
                     ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")), "public route")
+
+
+@dataclass(frozen=True)
+class Inventory:
+    account: str
+    cell: str
+    address: str
+    public_ingress: bool
+    outbound: bool
+    available_cpu: int
+    available_mib: int
+    free_disk_mib: int
+    observed_at: int
+
+
+class Provider(Protocol):
+    def inspect(self, account: str, cell: str) -> Inventory: ...
+
+
+def plan(policy: Policy, provider: Provider, workers: int, clock=time.time):
+    """Read-only sizing gate for a loopback development cell on a customer host."""
+    policy.validate()
+    require(type(workers) is int and 1 <= workers <= 8, "worker count")
+    host = provider.inspect(policy.account, policy.cell)
+    require((host.account, host.cell) == (policy.account, policy.cell), "wrong host")
+    require(type(host.observed_at) is int and 0 <= clock() - host.observed_at <= 300, "stale inventory")
+    network = ipaddress.IPv4Network(policy.route)
+    address = ipaddress.IPv4Address(host.address)
+    require(address in network and address not in (network.network_address, network.broadcast_address)
+            and host.public_ingress is False and host.outbound is False, "network boundary")
+    for available, floor in ((host.available_cpu, workers), (host.available_mib, 512 + 256 * workers),
+                             (host.free_disk_mib, 512)):
+        require(type(available) is int and available >= floor, "insufficient capacity")
+    return dict(account=policy.account, cell=policy.cell, address=str(address),
+                setup_args=["--mode", "linux-dev", "--workers", str(workers), "--slots", str(2 * workers)])
 
 
 @dataclass(frozen=True)
