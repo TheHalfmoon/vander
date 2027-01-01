@@ -5,6 +5,21 @@ export interface Operation {
   status: 'pending'|'succeeded'|'failed'
   error: string|null
 }
+export interface SystemInfo {
+  mode:'simulation'|'linux-fixture'|'linux-dev'
+  task:string
+  project:string
+  agent:string
+  org:string
+}
+export interface Sample {
+  id:string
+  cpu_us:number
+  wall_us:number
+  peak_kib:number
+  stored_bytes:number
+  exit_code:number
+}
 export interface Create {task:string; budget_u:number; template:string; ttl_s:number}
 export interface Frame {seq:number; channel:'stdout'|'stderr'|'exit'|'timeout'|'cancelled'; data:string; exit_code:number|null}
 export interface Usage {cpu_us:number; ram_mib_us:number; stored_mib_us:number; held_u:number; spent_u:number; final:boolean}
@@ -13,7 +28,7 @@ export class HTTPError extends Error {
   detail: Record<string,unknown>
   key?: string
   constructor(status:number,detail:Record<string,unknown>,key?:string){
-    super('Vander HTTP '+status)
+    super('Vander HTTP '+status+' '+(detail.code??'HTTP_ERROR')+' request='+(detail.request_id??'unknown'))
     this.status=status
     this.detail=detail
     this.key=key
@@ -57,8 +72,15 @@ export class Client {
   }
   revoke(k:string){return this.#json('DELETE','/keys/'+id(k))}
   create(opts:Create,key:string):Promise<Operation>{return this.#json('POST','/sandboxes',opts,key)}
+  system():Promise<SystemInfo>{return this.#json('GET','/system')}
+  tree(box:string):Promise<{files:{path:string;bytes:number}[]}>{
+    return this.#json('GET','/sandboxes/'+id(box)+'/tree')
+  }
+  samples(box:string):Promise<{items:Sample[]}>{
+    return this.#json('GET','/sandboxes/'+id(box)+'/samples')
+  }
   poll(op:string):Promise<Operation>{return this.#json('GET','/operations/'+id(op))}
-  cancel(op:string){return this.#json('POST','/operations/'+id(op)+'/cancel')}
+  cancel(op:string,key?:string):Promise<Operation>{return this.#json('POST','/operations/'+id(op)+'/cancel',undefined,key)}
   async wait(op:Operation){
     const deadline=Date.now()+30000
     const {resource,id:expected}=op
@@ -68,7 +90,7 @@ export class Client {
       op=await this.poll(expected)
       if(op.id!==expected||op.resource!==resource)throw new Error('Operation mismatch')
     }
-    if(op.status!=='succeeded')throw new Error('Operation failed '+expected)
+    if(op.status!=='succeeded')throw new Error('Operation failed '+expected+' '+(op.error??op.status))
     return op
   }
   async inspect(box:string){
@@ -76,9 +98,10 @@ export class Client {
     if(state.id!==box)throw new Error('Resource mismatch')
     return state
   }
-  async mutate(box:string,action:'files'|'commands'|'pause'|'resume'|'fork'|'preview',body?:unknown,key?:string){
+  async mutate(box:string,action:'files'|'commands'|'pause'|'resume'|'fork'|'preview',body?:unknown,key?:string,originalRevision?:number){
     if(!['files','commands','pause','resume','fork','preview'].includes(action))throw new Error('Unsupported action')
-    const {revision}=await this.inspect(box)
+    const revision=originalRevision??(await this.inspect(box)).revision
+    if(!Number.isSafeInteger(revision)||revision<1)throw new Error('Invalid sandbox revision')
     const op=await this.#json(action==='files'?'PUT':'POST','/sandboxes/'+id(box)+'/'+action,body,key,revision)
     if(!['preview','fork'].includes(action)&&op.resource!==box)throw new Error('Resource mismatch')
     return op
@@ -88,6 +111,7 @@ export class Client {
     return (await this.#json('GET','/sandboxes/'+id(box)+'/files?path='+encodeURIComponent(path))).text
   }
   async *events(op:string,after=0):AsyncGenerator<Frame>{
+    if(!Number.isSafeInteger(after)||after<0)throw new Error('Invalid stream cursor')
     const r=await this.#open('GET','/operations/'+id(op)+'/events?after='+after)
     if(!r.body)throw new Error('Missing stream')
     const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -110,8 +134,11 @@ export class Client {
       }
     }finally{await reader.cancel()}
   }
+  start(box:string,argv:string[],timeout_s=30,key?:string,originalRevision?:number):Promise<Operation>{
+    return this.mutate(box,'commands',{argv,timeout_s},key,originalRevision)
+  }
   async *run(box:string,argv:string[],timeout_s=30){
-    const op=await this.mutate(box,'commands',{argv,timeout_s})
+    const op=await this.start(box,argv,timeout_s)
     yield* this.events(op.id)
   }
   usage(box:string):Promise<Usage>{return this.#json('GET','/sandboxes/'+id(box)+'/usage')}

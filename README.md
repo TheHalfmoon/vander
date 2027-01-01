@@ -1,10 +1,16 @@
-# Vander · Local engineering edition
+# Vander · Measured development edition
 
 Run the bilingual sandbox console, issue a scoped key, fork a workspace and inspect the task receipt. **Use synthetic data only.** Command responses and metering are simulations by default. No hosted service, tenant code, payments or production isolation. Keep loopback private.
 
-## Try it
+## Run a real trusted workload
 
-From a fresh checkout of codex/vander-product-implementation use Python 3.11+ with SQLite and Node 24 for the two-client smoke test. Use a private directory for data outside Git.
+Follow the [Linux development guide](engineering/v2.md) to run scoped commands, stream output, checkpoint files and inspect measured receipts. Use the bilingual console to switch between sandboxes, inspect files, fork a workspace and export receipts. [Firecracker qualification](supply/hardware.md) and commercial admission remain on hold.
+
+تدعم النسخة تشغيل مهام لينكس محددة وقياس استهلاكها محليًا. لا تشغّل شيفرة عملاء أو بيانات حساسة.
+
+## Try the simulator
+
+From a fresh checkout of codex/vander-product-completion-v2 use Python 3.11+ with SQLite and Node 24 for the two-client smoke test. Use a private directory for data outside Git.
 
 ```sh
 python -B docs/vander/verify.py

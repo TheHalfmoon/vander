@@ -16,9 +16,9 @@
 <main>
 <section id="home">
 <div class="hero">
-<div><div class="tag" data-ar="مختبر محلي / محاكاة">LOCAL LAB / SIMULATOR</div>
+<div><div class="tag" data-ar="مختبر تطوير محلي">LOCAL DEVELOPER LAB</div>
 <h1 data-ar="حدّد ميزانية لكل مهمة.">Give every task a budget.</h1>
-<p class="lead" data-ar="جرّب دورة حياة بيئة الوكيل وتابع الرصيد من الحجز إلى الإيصال. يحاكي المختبر أوامر محددة دون تشغيل شيفرة حقيقية أو تحصيل أموال.">Try the agent sandbox lifecycle and follow credit from reservation to receipt. This lab simulates selected commands without running arbitrary code or collecting payments.</p>
+<p class="lead" data-ar="جرّب دورة حياة بيئة الوكيل وتابع الرصيد من الحجز إلى الإيصال. ابدأ بمحاكاة الأوامر والرصيد التجريبي. استخدم بيانات اصطناعية فقط.">Try the agent sandbox lifecycle and follow credit from reservation to receipt. Start with simulated commands and test credits. Use synthetic data only.</p>
 <div class="row"><a class="primary" href="#console" data-ar="افتح لوحة التحكم">Open console</a><a class="ghost" href="#docs" data-ar="دليل البدء">Quickstart</a></div></div>
 <figure>
 <svg viewBox="0 0 480 332" role="img" aria-labelledby="drawing">
@@ -32,7 +32,7 @@
 <path d="M80 99v130m320-130v130M240 19v293" stroke="#c5ffab" stroke-dasharray="3 5"/>
 <use href="#slice" y="114" color="#115145"/><use href="#slice" y="57" color="#20946f"/><use href="#slice" color="#c8ff98"/>
 <path d="M158 84l34-17 56 37 34-47 33 17-63 65z" fill="#06392e"/>
-</svg><figcaption dir="ltr"><span>01 / python-v1</span><span>SIM</span></figcaption>
+</svg><figcaption dir="ltr"><span>01 / python-v1</span><span>VANDER LAB</span></figcaption>
 </figure></div>
 <div class="three">
 <article><small>01</small><h2 data-ar="مفتاح محدد النطاق">Scope a key</h2><p data-ar="أصدر مفتاحاً لمهمة واحدة. لا نحفظ بيانات الدخول في المتصفح بعد إعادة التحميل.">Issue a key for a single task. Reload to clear credentials from this page.</p></article>
@@ -46,7 +46,7 @@
 <ol>
 <li data-ar="استخدم الخادم المحلي فقط. اختر المشروع والمهمة المُعدّين مسبقاً. أدخل رمز المالك لإصدار مفتاح أو استخدم مفتاح مهمة موجوداً.">Use the local server only. Choose an existing project and task. Enter the owner token to issue a key or use an existing scoped key.</li>
 <li data-ar="أنشئ بيئة ضمن الميزانية. الدولار يساوي مليون وحدة. مثلاً ٥٠٠٠٠ وحدة تساوي ٠٫٠٥ دولار.">Create a sandbox within your task ceiling. 1 USD = 1,000,000 µUSD. A limit of 50,000 µUSD equals $0.05.</li>
-<li data-ar="احفظ ملف المثال ثم شغّل أمر بايثون أدناه. يدعم المختبر المحاكاة فقط. لا تستخدم أسراراً أو بيانات عملاء.">Save the example file and run the Python command below. Simulation only. Never enter secrets or customer data.</li>
+<li data-ar="احفظ ملف المثال ثم شغّل أمر بايثون أدناه. تحقق من وضع التشغيل بعد الاتصال. لا تستخدم أسراراً أو بيانات عملاء.">Save the example file and run the Python command below. Check the runtime shown after connecting. Never enter secrets or customer data.</li>
 <li data-ar="علّق البيئة ثم استأنفها وأنهِها. راجع الإيصال ثم ألغِ المفتاح. مسح الجلسة لا يوقف البيئات.">Pause, resume and terminate. Read the receipt and revoke the key. Clearing this page does not stop sandboxes.</li>
 </ol>
 <a class="primary" href="#console" data-ar="افتح لوحة التحكم">Open console</a></article>
@@ -68,9 +68,11 @@ Content-Type: application/json
  "ttl_s":600}</pre>
 <details><summary data-ar="مسارات لوحة التحكم">Console endpoints</summary><pre>POST   /v1/keys
 DELETE /v1/keys/{key}
+GET    /v1/system
 GET    /v1/balance
 GET    /v1/sandboxes
 GET    /v1/sandboxes/{id}
+GET    /v1/sandboxes/{id}/tree
 PUT    /v1/sandboxes/{id}/files
 GET    /v1/sandboxes/{id}/files?path=hello.py
 POST   /v1/sandboxes/{id}/commands
@@ -83,41 +85,56 @@ DELETE /v1/sandboxes/{id}
 GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 </section>
 <section hidden id="console">
-<div class="tag" data-ar="محاكاة محلية / دون تحصيل">LOCAL SIMULATION / NO PAYMENTS</div>
+<div class="tag" data-ar="تطوير محلي / دون تحصيل">LOCAL DEVELOPMENT / NO PAYMENTS</div>
 <h1 data-ar="لوحة التحكم">Console</h1>
-<div class="row"><p id="status" role="status" aria-live="polite"></p><button id="clear" data-ar="مسح الجلسة">Clear session</button></div>
+<div class="row notice"><p id="status" role="status" aria-live="polite"></p><button id="clear" data-ar="مسح الجلسة">Clear session</button></div>
 <fieldset id="controls">
 <details id="access" open><summary data-ar="الإعدادات ومفاتيح الوصول">Settings and API keys</summary>
 <div class="pair">
-<form id="connect"><label><span data-ar="المهمة">Task</span><input id="task" required value="demo-task"></label>
+<form id="connect"><h2 data-ar="لديك مفتاح؟">Have a task key?</h2>
+<p data-ar="نستخرج المهمة والمشروع من مفتاحك.">Your key identifies the task and project.</p>
 <label><span data-ar="مفتاح المهمة">Scoped key</span><input type="password" required id="key" autocomplete="off"></label>
 <button class="primary" data-ar="اتصال">Connect</button></form>
-<form id="issue"><label><span data-ar="المشروع">Project</span><input required id="project" value="demo"></label>
+<form id="issue"><h2 data-ar="تجربتك الأولى؟">First time here?</h2>
+<p data-ar="استخدم رمز المالك من الخادم المحلي لإصدار مفتاح مؤقت.">Use the local server’s owner token to issue a temporary task key.</p>
+<div class="pair"><label><span data-ar="المشروع">Project</span><input required id="project" value="demo"></label><label><span data-ar="المهمة">Task</span><input id="task" required value="demo-task"></label></div>
 <label><span data-ar="رمز المالك للإصدار أو الإلغاء">Owner token to issue or revoke</span><input required type="password" id="owner" autocomplete="off"></label>
-<button data-ar="إصدار وربط مفتاح لساعة">Issue and connect for 1 hour</button></form>
+<button class="primary" data-ar="إصدار وربط مفتاح لساعة">Issue and connect for 1 hour</button></form>
 </div><form id="revoke" class="row"><label><span data-ar="معرّف المفتاح للإلغاء">Key ID to revoke</span><input id="keyid" required></label><button class="danger" data-ar="إلغاء المفتاح">Revoke key</button></form>
 </details>
+<p data-ar="مسح الجلسة لا يوقف البيئات ولا يلغي المفاتيح.">Clearing the session leaves sandboxes and keys active.</p>
 <div hidden id="workspace">
+<div class="row runtime"><b id="mode" dir="ltr"></b><span id="context" dir="ltr"></span><span id="warning"></span></div>
 <div class="row"><h2 id="active"></h2><button id="refresh" data-ar="تحديث">Refresh</button></div>
-<div class="three" id="balance"><article><span data-ar="المتاح">Available</span><strong id="available"></strong></article><article><span data-ar="المحجوز">Held</span><strong id="held"></strong></article><article><span data-ar="المستهلك">Spent</span><strong id="spent"></strong></article></div>
+<div class="row"><label for="allocation" id="percent"></label><progress id="allocation"></progress></div><div class="three" id="balance"><article><span data-ar="المتاح">Available</span><strong id="available"></strong></article><article><span data-ar="المحجوز">Held</span><strong id="held"></strong></article><article><span data-ar="المستهلك">Spent</span><strong id="spent"></strong></article></div>
 <div class="pair">
 <article><h2 data-ar="إنشاء بيئة">New sandbox</h2>
 <form id="create">
-<label><span data-ar="القالب">Template</span><select id="template"><option>python-v1</option></select></label>
+<div class="trio"><label><span data-ar="القالب">Template</span><select id="template"><option>python-v1</option></select></label>
 <label><span data-ar="حد الإنفاق بالميكرو دولار">Ceiling (µUSD)</span><input id="cap" type="number" required min="140" max="1000000" value="50000"></label>
-<label><span data-ar="عمر البيئة بالثواني">Lifetime (seconds)</span><input id="ttl" required type="number" min="30" max="3600" value="600"></label>
+<label><span data-ar="عمر البيئة بالثواني">Lifetime (seconds)</span><input id="ttl" required type="number" min="30" max="3600" value="600"></label></div><p id="estimate" dir="ltr"></p>
 <button class="primary" data-ar="إنشاء">Create sandbox</button></form></article>
-<article><h2 data-ar="بيئات المهمة">Task sandboxes</h2><div id="list"></div></article></div>
-<article id="selected" hidden><div class="row"><h2 id="box"></h2><button id="pause" data-ar="تعليق">Pause</button><button id="resume" data-ar="استئناف">Resume</button><button id="stop" class="danger" data-ar="إنهاء">Terminate</button></div>
-<pre id="usage"></pre>
-<div class="pair" id="editor"><form id="save">
-<label><span data-ar="مسار الملف">File path</span><input id="path" required value="hello.py"></label>
-<label><span data-ar="محتوى الملف">File contents</span><textarea id="contents" maxlength="65536">print('ok')</textarea></label>
-<button data-ar="حفظ">Save</button> <button type="button" id="load" data-ar="قراءة">Read file</button></form>
-<form id="run"><label><span data-ar="أمر محاكاة">Simulated command</span><input id="command" required value="echo hello"></label><button class="primary" data-ar="تشغيل">Run</button>
-<pre role="log" id="output"></pre></form></div>
+<article><h2 data-ar="بيئات المهمة">Task sandboxes</h2><p id="inventory"></p><div id="list"></div></article></div>
+<article id="selected" hidden><div class="row"><h2 id="box"></h2><button id="fork" data-ar="نسخ البيئة">Fork</button><button id="pause" data-ar="تعليق">Pause</button><button id="resume" data-ar="استئناف">Resume</button><button id="stop" class="danger" data-ar="إنهاء">Terminate</button></div>
+<div id="metrics">
+<div><span data-ar="وقت المعالج">CPU time</span><b id="cpu"></b></div>
+<div><span data-ar="استخدام الذاكرة">Memory usage</span><b id="ram"></b></div>
+<div><span data-ar="تكلفة البيئة">Sandbox cost</span><b id="cost"></b></div>
+<div><span data-ar="الرصيد المحجوز">Reserved</span><b id="reserve"></b></div>
+</div>
+<details class="raw"><summary data-ar="بيانات الاستخدام">Usage data</summary><pre id="usage"></pre></details>
+<div id="samples" class="scroll" hidden><table>
+<caption data-ar="قياسات أوامر لينكس">Linux command measurements</caption>
+<thead><tr><th data-ar="العملية">Operation</th><th data-ar="المعالج">CPU</th><th data-ar="المدة">Elapsed</th><th data-ar="ذروة الذاكرة">Peak RAM</th><th data-ar="حجم الملفات">Files</th><th data-ar="رمز الخروج">Exit</th></tr></thead>
+<tbody id="measurements"></tbody></table></div>
+<div class="pair" id="editor"><form id="save"><h2 data-ar="الملفات">Files</h2><div id="tree"></div>
+<label><span data-ar="مسار الملف">File path</span><input id="path" maxlength="240" required value="hello.py"></label>
+<label><span data-ar="محتوى الملف">File contents</span><textarea id="contents" spellcheck="false" maxlength="65536">print('ok')</textarea></label>
+<button data-ar="حفظ">Save</button> <button type="button" id="load" data-ar="قراءة">Read file</button> <button type="button" id="new" data-ar="ملف جديد">New file</button><p id="bytes"></p></form>
+<div id="terminal"><h2 data-ar="الأوامر">Terminal</h2><div id="examples" dir="ltr"><button type="button">pwd</button><button type="button">cat hello.py</button><button type="button">python hello.py</button><button class="linux" type="button" hidden>stream-demo</button><button class="linux" type="button" hidden>wc hello.py</button></div><form id="run"><label><span data-ar="أمر واحد دون صدفة تفاعلية">Single command · no shell parsing</span><input id="command" required value="echo hello"></label><button class="primary" data-ar="تشغيل">Run</button>
+<pre role="log" id="output"></pre><p id="result"></p></form></div></div>
 </article>
-<article><div class="row"><h2 data-ar="الفوترة والسجل">Billing and activity</h2><button id="receipt" data-ar="إيصال المهمة">Task receipt</button></div><pre id="invoice" hidden></pre><ol id="log"></ol></article>
+<article><div class="row"><h2 data-ar="الفوترة والسجل">Billing and activity</h2><button id="receipt" data-ar="إيصال المهمة">Task receipt</button></div><p id="pending"></p><div id="bill" hidden><h2 id="net"></h2><div class="scroll"><table><thead><tr><th data-ar="البيئة">Sandbox</th><th data-ar="اليوم العالمي">UTC day</th><th data-ar="الإجمالي">Gross</th><th data-ar="المسترد">Refund</th><th data-ar="الصافي">Net</th></tr></thead><tbody id="periods"></tbody></table></div><button id="download" data-ar="تنزيل الإيصال">Download JSON</button><pre id="invoice"></pre></div><ol id="log"></ol></article>
 </div>
 </fieldset>
 </section>

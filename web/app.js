@@ -1,7 +1,7 @@
 'use strict'
 const el = id => document.getElementById(id)
 const segment = encodeURIComponent
-let ar=false, token='', task='', selected=null, busy=false
+let dirty=false, ar=false, token='', task='', selected=null, busy=false
 const t=(en,arabic)=>ar?arabic:en
 const usd=n=>'$'+(n/1e6).toFixed(6)
 const boxUrl=()=>'/sandboxes/'+segment(selected.id)
@@ -33,6 +33,35 @@ el('language').onclick=()=>{
   status(token?t('Connected','متصل'):t('Connect a scoped key to begin.','اربط مفتاح المهمة للبدء.'))
   if(token&&!busy) perform(refresh)
 }
+function clearEditor(){
+  el('save').reset()
+  el('run').reset()
+  set('output','')
+  set('result','')
+  dirty=false
+  updateSize()
+}
+function discard(){
+  return !dirty||confirm(t('Discard unsaved changes?','هل تريد تجاهل التغييرات غير المحفوظة؟'))
+}
+function updateSize(){
+  const size=new TextEncoder().encode(el('contents').value).length
+  set('bytes',size+' / 65,536 B'+(dirty?t(' · Unsaved',' · غير محفوظ'):''))
+  el('contents').setCustomValidity(size>65536?t('File too large','حجم الملف كبير جداً'):'')
+}
+el('save').oninput=()=>{dirty=true;updateSize()}
+el('new').onclick=()=>{
+  if(!discard()) return
+  el('contents').value=el('path').value=''
+  dirty=false
+  updateSize()
+  el('path').focus()
+}
+function estimate(){
+  set('estimate',usd(Number(el('cap').value))+' · '+Number((Number(el('ttl').value)/60).toFixed(2))+' min')
+}
+el('create').oninput=estimate
+estimate()
 function reset(){
   token=''
   task=''
@@ -42,8 +71,10 @@ function reset(){
   el('selected').hidden=true
   for(const id of ['key','owner','keyid']) el(id).value=''
   for(const id of ['log','list','active','output','invoice','usage','box','available','held','spent']) set(id,'')
-  el('save').reset()
-  el('run').reset()
+  for(const id of ['periods','net','tree','mode','context','inventory','warning','cost','cpu','ram','reserve','percent']) set(id,'')
+  set('measurements','')
+  el('allocation').value=0
+  clearEditor()
 }
 el('clear').onclick=()=>location.reload()
 addEventListener('pagehide',reset)
@@ -69,21 +100,49 @@ function fail(message){
   e.publicMessage=message
   throw e
 }
+// Keep only request digests and replay metadata in memory during uncertain delivery.
+const uncertain=new Map()
 async function api(path,method='GET',body,auth=token,revision=null){
   if(!auth) fail(t('Enter a token.','أدخل رمز الوصول.'))
   const headers={Authorization:'Bearer '+auth}
-  if(method!=='GET') headers['Idempotency-Key']=crypto.randomUUID()
+  const payload=JSON.stringify(body)
+  let fingerprint
+  if(method!=='GET'){
+    const bytes=new TextEncoder().encode(JSON.stringify([auth,method,path,payload]))
+    fingerprint=String(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
+    const original=uncertain.get(fingerprint)??{key:crypto.randomUUID(),revision}
+    uncertain.set(fingerprint,original)
+    headers['Idempotency-Key']=original.key
+    revision=original.revision
+  }
   if(revision!==null) headers['If-Match']='"'+revision+'"'
   if(body) headers['Content-Type']='application/json'
-  const response=await fetch('/v1'+path,{method,headers,body:JSON.stringify(body),
-    cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!response.ok){
-    const err=await response.json().catch(()=>({}))
-    fail([response.status,err.code,err.request_id].filter(Boolean).join(' · '))
+  for(let attempt=0;attempt<3;attempt++){
+    let response,result
+    try{
+      response=await fetch('/v1'+path,{method,headers,body:payload,
+        cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+      if(response.ok&&path.includes('/events?')) return response
+      if(response.status!==204) result=await response.json()
+      if(response.status>=500||response.status===429) throw new Error()
+    }catch(error){
+      if(attempt<2){
+        await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)))
+        continue
+      }
+      if(fingerprint) fail(t('Delivery uncertain. Retry unchanged in this tab.','تعذر التأكد من وصول الطلب. أعد المحاولة دون تغييرات في علامة التبويب نفسها.'))
+      throw error
+    }
+    if(response.status===409&&path==='/keys'&&result.code==='KEY_ALREADY_ISSUED'&&result.key_id){
+      el('keyid').value=result.key_id
+      await api('/keys/'+segment(result.key_id),'DELETE',undefined,auth)
+      uncertain.delete(fingerprint)
+      fail(t('Lost key revoked. Issue a new key.','تم إلغاء المفتاح المفقود. أصدر مفتاحاً جديداً.'))
+    }
+    uncertain.delete(fingerprint)
+    if(!response.ok) fail([response.status,result.code,result.request_id].filter(Boolean).join(' · '))
+    return result
   }
-  if(response.status===204) return
-  if(path.includes('/events?')) return response
-  return response.json()
 }
 async function settle(op){
   const deadline=Date.now()+30000
@@ -102,11 +161,24 @@ function log(message){
   if(el('log').childElementCount>50) el('log').lastChild.remove()
 }
 async function refresh(){
-  el('invoice').hidden=true
+  el('bill').hidden=true
+  updateSize()
+  const linux=el('mode').textContent==='linux-dev'
+  set('warning',linux?t('Fixed Linux commands · measured usage · trusted test data only','أوامر لينكس محددة · استخدام مقاس · بيانات اختبار موثوقة فقط')
+    :t('Preset commands · simulated usage','أوامر محددة · استخدام تجريبي'))
+  for(const button of document.querySelectorAll('.linux')) button.hidden=!linux
   const [balance,inventory]=await Promise.all([api('/balance'),api('/sandboxes')])
   set('active',task+' · '+usd(balance.cap_u))
   for(const name of ['available','spent','held']) set(name,usd(balance[name+'_u']))
+  const allocated=balance.held_u+balance.spent_u
+  const ratio=allocated/(balance.cap_u||1)
+  el('allocation').value=ratio
+  set('percent',t('Held + spent','المحجوز والمستهلك')+' · '+Number((ratio*100).toFixed(4))+'%')
   const entries=inventory.items
+  const active=entries.filter(item=>item.state!=='TERMINATED').length
+  set('inventory',entries.length?t(active+' open of '+entries.length,active+' مفتوحة من '+entries.length):'')
+  el('receipt').disabled=!!active||!entries.length
+  set('pending',el('receipt').disabled?t('Terminate all sandboxes to unlock the task receipt.','أنهِ جميع البيئات لإتاحة إيصال المهمة.'):'')
   set('list',entries.length?'':t('No sandboxes for this task yet.','لا توجد بيئات لهذه المهمة.'))
   const id=selected?.id
   selected=null
@@ -118,9 +190,8 @@ async function refresh(){
     b.setAttribute('aria-pressed',String(item.id===id))
     b.onclick=()=>perform(async()=>{
       if(item.id!==selected?.id) {
-        set('output','')
-        el('save').reset()
-        el('run').reset()
+        if(!discard()) return
+        clearEditor()
       }
       selected=item
       await refresh()
@@ -135,7 +206,26 @@ async function refresh(){
     selected=box
     set('box',box.state+' · '+box.id)
     set('usage',JSON.stringify(usage,null,2))
+    set('cpu',usage.cpu_us/1e6+' s')
+    set('ram',usage.ram_mib_us/1e6+' MiB·s')
+    set('cost',usd(usage.spent_u))
+    set('reserve',usd(usage.held_u))
+    el('samples').hidden=true
+    set('measurements','')
+    if(linux){
+      const samples=await api(path+'/samples')
+      for(const item of samples.items){
+        const row=el('measurements').insertRow()
+        for(const value of [item.id,item.cpu_us/1000+' ms',item.wall_us/1000+' ms',item.peak_kib+' KiB',item.stored_bytes+' B',item.exit_code]){
+          row.insertCell().textContent=value
+        }
+      }
+      el('samples').hidden=!samples.items.length
+    }
+    if(box.state==='READY') await fileTree()
+    if(box.state==='TERMINATED') clearEditor()
     el('editor').hidden=box.state!=='READY'
+    el('fork').hidden=box.state!=='READY'
     el('pause').hidden=box.state!=='READY'
     el('resume').hidden=box.state!=='PAUSED'
     el('stop').hidden=['TERMINATED','PURGED'].includes(box.state)
@@ -144,11 +234,13 @@ async function refresh(){
   el('workspace').hidden=false
 }
 async function connect(scoped,id=''){
-  const name=el('task').value.trim()
   reset()
-  task=name
   token=scoped
   el('keyid').value=id
+  const info=await api('/system')
+  task=info.task
+  set('mode',info.mode)
+  set('context',[info.org,info.project,info.agent].filter(Boolean).join(' / '))
   await refresh()
   el('access').open=false
   log(t('Connected','تم الاتصال'))
@@ -161,7 +253,7 @@ form('issue',async()=>{
   const owner=el('owner').value.trim()
   el('owner').value=''
   const key=await api('/keys','POST',{project:el('project').value.trim(),task:el('task').value.trim(),
-    scopes:['run','files','read','stop'],ttl_s:3600},owner)
+    scopes:['run','files','read','stop','fork'],ttl_s:3600},owner)
   await connect(key.token,key.id)
 })
 form('revoke',async()=>{
@@ -170,16 +262,19 @@ form('revoke',async()=>{
   await api('/keys/'+segment(el('keyid').value.trim()),'DELETE',undefined,owner)
   reset()
 })
-form('create',async()=>{
-  const op=await api('/sandboxes','POST',{task,template:el('template').value,
-    budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)})
+form('create',()=>provision(false))
+el('fork').onclick=()=>perform(()=>provision(true))
+async function provision(fork){
+  if(!el('create').reportValidity()||!discard()) return
+  const options={task,template:el('template').value,
+    budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)}
+  if(fork&&!confirm(t('Copy saved files to a new sandbox? ','نسخ الملفات المحفوظة إلى بيئة جديدة؟ ')+el('estimate').textContent)) return
+  const op=fork?await edit('/fork','POST',options):await api('/sandboxes','POST',options)
   selected={id:await settle(op)}
-  set('output','')
-  el('save').reset()
-  el('run').reset()
-  log(t('Created ','تم إنشاء ')+selected.id)
+  clearEditor()
+  log((fork?t('Forked ','تم نسخ '):t('Created ','تم إنشاء '))+selected.id)
   await refresh()
-})
+}
 el('refresh').onclick=()=>perform(refresh)
 async function edit(path,method='POST',data){
   return api(boxUrl()+path,method,data,token,selected.revision)
@@ -194,32 +289,69 @@ for(const action of ['pause','resume','stop']){
 }
 form('save',async()=>{
   await settle(await edit('/files','PUT',{path:el('path').value,text:el('contents').value}))
+  dirty=false
   log(t('File saved','تم حفظ الملف'))
   await refresh()
 })
-el('load').onclick=()=>perform(async()=>{
-  const file=await api(boxUrl()+'/files?path='+segment(el('path').value))
+async function loadFile(path){
+  if(!discard()) return
+  const file=await api(boxUrl()+'/files?path='+segment(path))
+  el('path').value=file.path
   el('contents').value=file.text
-})
+  dirty=false
+  updateSize()
+}
+el('load').onclick=()=>perform(()=>loadFile(el('path').value))
+async function fileTree(){
+  set('tree','')
+  try{
+    const {files}=await api(boxUrl()+'/tree')
+    if(!files.length) set('tree',t('Save hello.py to begin.','احفظ hello.py للبدء.'))
+    for(const file of files){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=file.path+' · '+file.bytes+' B'
+      button.onclick=()=>perform(()=>loadFile(file.path))
+      el('tree').append(button)
+    }
+  }catch(error){
+    set('tree',error.publicMessage||t('Cannot list files','تعذر عرض الملفات'))
+  }
+}
+for(const button of el('examples').children) button.onclick=()=>{
+  el('command').value=button.textContent
+  el('command').focus()
+}
 form('run',async()=>{
   set('output','')
+  set('result','')
   const argv=el('command').value.trim().split(/\s+/)
   const op=await edit('/commands','POST',{argv,timeout_s:10})
-  const events=await api('/operations/'+segment(op.id)+'/events?after=0')
-  let buffer='', terminal=false, seq=0
-  for await(const chunk of events.body.pipeThrough(new TextDecoderStream())){
-    buffer+=chunk
-    if(buffer.length>1048576) throw new Error()
-    const lines=buffer.split('\n')
-    buffer=lines.pop()
-    for(const line of lines){
-      if(!line.startsWith('data:')) continue
-      const frame=JSON.parse(line.slice(5))
-      if(frame.seq!==++seq||terminal) throw new Error()
-      terminal=['exit','timeout','cancelled'].includes(frame.channel)
-      el('output').append(document.createTextNode(terminal?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data))
-      if(el('output').textContent.length>1048576) throw new Error()
+  const deadline=Date.now()+25000
+  let terminal=false, seq=0
+  while(!terminal&&Date.now()<deadline){
+    const events=await api('/operations/'+segment(op.id)+'/events?after='+seq)
+    let buffer=''
+    for await(const chunk of events.body.pipeThrough(new TextDecoderStream())){
+      buffer+=chunk
+      if(buffer.length>1048576) throw new Error()
+      const lines=buffer.split('\n')
+      buffer=lines.pop()
+      for(const line of lines){
+        if(!line.startsWith('data:')) continue
+        const frame=JSON.parse(line.slice(5))
+        if(frame.seq!==++seq||terminal) throw new Error()
+        terminal=['exit','timeout','cancelled'].includes(frame.channel)
+        const lineNode=document.createElement('span')
+        if(frame.channel==='stderr') lineNode.className='stderr'
+        lineNode.textContent=terminal?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data
+        el('output').append(lineNode)
+        el('output').scrollTop=el('output').scrollHeight
+        if(terminal) set('result',frame.channel==='exit'&&frame.exit_code===0?t('Succeeded','نجح الأمر'):t('Command failed','فشل الأمر'))
+        if(el('output').textContent.length>1048576) throw new Error()
+      }
     }
+    if(!terminal) await new Promise(resolve=>setTimeout(resolve,300))
   }
   if(!terminal) fail(t('Incomplete output','مخرجات غير مكتملة'))
   await settle(op)
@@ -229,7 +361,24 @@ form('run',async()=>{
 el('receipt').onclick=()=>perform(async()=>{
   const bill=await api('/tasks/'+segment(task)+'/receipt')
   set('invoice',JSON.stringify(bill,null,2))
-  el('invoice').hidden=false
+  set('net',t('Net cost','التكلفة الصافية')+' · '+usd(bill.net_u))
+  set('periods','')
+  for(const attempt of bill.attempts){
+    for(const period of attempt.periods){
+      const row=el('periods').insertRow()
+      for(const value of [attempt.sandbox,period.utc_day,usd(period.gross_u),usd(period.refund_u),usd(period.gross_u-period.refund_u)]){
+        row.insertCell().textContent=value
+      }
+    }
+  }
+  el('bill').hidden=false
 })
+el('download').onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([el('invoice').textContent],{type:'application/json'}))
+  link.download='vander-receipt.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
 status('Connect a scoped key to begin.')
 route()

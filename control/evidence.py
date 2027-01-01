@@ -1,0 +1,69 @@
+"""Export and verify a local, operator-authenticated task statement."""
+import hashlib
+import hmac
+import json
+from .store import DEN,need
+
+def body(data):
+    return json.dumps(data,sort_keys=True,separators=(',',':')).encode()
+
+def signature(key,data):
+    need(type(key) is bytes and len(key)>=32)
+    return hmac.digest(key,b'vander-task-v1\0'+body(data),hashlib.sha256).hex()
+
+def export(service,task,key):
+    with service.tx() as db:
+        need(db.execute('SELECT id FROM tasks WHERE id=?',(task,)).fetchone(),404,'TASK')
+        receipt=service.read(db,'/v1/tasks/'+task+'/receipt',task,['read'],{})
+        entries=[dict(r) for r in db.execute("""SELECT j.* FROM journal j JOIN boxes b
+            ON b.id=j.box WHERE b.task=? ORDER BY j.id""",(task,))]
+        caps={r['id']:r['cap'] for r in db.execute("""SELECT b.id,u.cap FROM boxes b JOIN budgets u
+            ON u.id='box/'||b.id WHERE b.task=?""",(task,))}
+        samples=[dict(r) for r in db.execute("""SELECT s.* FROM samples s JOIN jobs j ON s.id=j.id
+            JOIN boxes b ON j.box=b.id WHERE b.task=? ORDER BY s.id""",(task,))]
+        data=dict(backend=service.mode,receipt=receipt,entries=entries,samples=samples,caps=caps)
+        result=dict(data=data,mac=signature(key,data))
+        verify(result,task,key)
+        return result
+
+def verify(statement,task,key):
+    data=statement['data']
+    need(hmac.compare_digest(signature(key,data),statement['mac']),400,'SIGNATURE')
+    r=data['receipt']
+    need(r['task']==task and len(data['entries'])==r['receipt_version'])
+    samples={x['id']:x for x in data['samples']}
+    need(len(samples)==len(data['samples']))
+    totals={}
+    seen=set()
+    for e in data['entries']:
+        need(e['id'] not in seen)
+        seen.add(e['id'])
+        if e['reason']=='linux-dev':
+            m=samples.pop(e['id'])
+            need(data['backend']=='linux-dev' and e['cpu']==m['cpu_us'] and
+                 e['ram']==((m['peak_kib']+1023)//1024)*m['wall_us'])
+        elif e['reason']=='simulated':
+            need(data['backend'] in ('simulation','linux-fixture'))
+        else:
+            need(e['cpu']==e['ram']==0 and ((e['reason']=='start' and e['debit']==0) or
+                 (e['reason']=='refund' and e['debit']<0)))
+        g=totals.setdefault((e['box'],e['day']),[0,0,0,0])
+        g[0]+=e['cpu']
+        g[1]+=e['ram']
+        g[2]+=max(e['debit'],0)
+        g[3]+=max(-e['debit'],0)
+    gross=net=0
+    caps=dict(data['caps'])
+    for a in r['attempts']:
+        spent=0
+        for p in a['periods']:
+            cpu,ram,charge,refund=totals.pop((a['sandbox'],p['utc_day']))
+            q,rem=divmod(cpu*1024*r['cpu_u_per_hour']+ram*r['ram_u_per_gib_hour'],DEN)
+            need(q==charge==p['gross_u'] and refund==p['refund_u']<=q and rem==p['residual'])
+            need(cpu==p['cpu_us'] and ram==p['ram_mib_us'] and p['stored_mib_us']==p['absorbed_u']==0)
+            net+=charge-refund
+            spent+=charge
+        need(0<=spent<=caps.pop(a['sandbox']))
+        gross+=spent
+    need(not totals and not caps and not samples and gross<=r['cap_u'] and r['net_u']==net)
+    return net

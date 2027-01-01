@@ -40,3 +40,34 @@ test('retry preserves identity and revision',async t=>{
   await new Client('fixture').pause('b')
   assert(keys[0] && keys[0]===keys[1])
 })
+
+test('cancellation, cursor validation and failure details',async t=>{
+  const c=new Client('fixture')
+  t.mock.method(globalThis,'fetch',async(url:string,opts:RequestInit)=>{
+    assert(url.endsWith('/operations/o/cancel'))
+    assert.equal(new Headers(opts.headers).get('Idempotency-Key'),'retry')
+    return Response.json({resource:'b',id:'o',status:'succeeded'})
+  })
+  assert.equal((await c.cancel('o','retry')).resource,'b')
+  await assert.rejects(c.events('o',-1).next(),/cursor/)
+  await assert.rejects(c.wait({resource:'b',id:'o',status:'failed',error:'LEASE_EXPIRED'}),/LEASE_EXPIRED/)
+})
+
+test('manual replay after lost acknowledgement uses original request',async t=>{
+  const sent:string[]=[]
+  t.mock.method(globalThis,'fetch',async(url:string,opts:RequestInit)=>{
+    assert.equal(opts.method,'POST')
+    const h=new Headers(opts.headers)
+    assert.equal(h.get('If-Match'),'"9"')
+    assert.equal(h.get('Idempotency-Key'),'one-operation')
+    sent.push(JSON.stringify([url,opts.body]))
+    if(sent.length===1)throw new TypeError('connection lost')
+    return Response.json({resource:'b',id:'op',status:'succeeded'})
+  })
+  const c=new Client('fixture')
+  const submit=()=>c.start('b',['pwd'],3,'one-operation',9)
+  await assert.rejects(submit(),/connection lost/)
+  assert.equal((await submit()).id,'op')
+  assert.equal(sent.length,2)
+  assert.equal(sent[0],sent[1])
+})

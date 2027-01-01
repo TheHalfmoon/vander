@@ -58,9 +58,11 @@ def day(now):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
 
 class Store:
-    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False):
+    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
+        need(mode in ('simulation','linux-dev','linux-fixture'),400,'BACKEND')
+        self.mode=mode
         self.fifo=fifo
         self.waiters=deque()
         self.turn=threading.Condition()
@@ -71,7 +73,15 @@ class Store:
             if k!='tariff':
                 need(type(v) is int and 0<v<=1000000)
         self.hold=max(140,(self.units(12400000,4096*6000000)+DEN-1)//DEN)
-        with self.tx(init=True) as db:
+        with self.tx(init=bootstrap) as db:
+            if bootstrap:
+                if mode!='simulation' and not db.execute('SELECT 1 FROM profile').fetchone():
+                    need(not db.execute('SELECT 1 FROM boxes').fetchone(),409,'FRESH_DB_REQUIRED')
+                db.execute('INSERT INTO profile VALUES(1,?) ON CONFLICT DO NOTHING',(mode,))
+            need(db.execute('SELECT backend FROM profile WHERE id=1').fetchone()['backend']==mode,409,'BACKEND_MISMATCH')
+            if not bootstrap:
+                need(json.loads(db.execute('SELECT config FROM settings WHERE id=1').fetchone()['config'])==self.prices,409,'TARIFF_MISMATCH')
+                return
             cfg=json.dumps(self.prices,sort_keys=True)
             db.execute('INSERT INTO settings VALUES(1,?) ON CONFLICT DO NOTHING',(cfg,))
             need(db.execute('SELECT config FROM settings WHERE id=1').fetchone()['config']==cfg,409,'TARIFF_MISMATCH')
@@ -117,6 +127,10 @@ class Store:
                 for sql in (BASE/'schema.sql').read_text().split(';'):
                     if sql.strip():
                         db.execute(sql)
+                if not pg:
+                    for table in ('journal','samples','audit'):
+                        for action in ('UPDATE','DELETE'):
+                            db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db
 
     def seed(self,db,task,project,agent,org,cap):
@@ -146,6 +160,10 @@ class Store:
         for k in sorted(keys):
             row=self.budget(db,k)
             need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')
+            if k.startswith('task/') and spent>0:
+                for mark in (80,95,100):
+                    if row['spent']*100<row['cap']*mark<=(row['spent']+spent)*100:
+                        self.audit(db,'controller','budget-'+str(mark),t['id'])
             db.execute('UPDATE budgets SET held=held+?,spent=spent+? WHERE id=?',(held,spent,k))
 
     def reserve(self,db,box,period):
@@ -170,16 +188,15 @@ class Store:
                                residual=residual,absorbed_u=0,cpu_us=cpu,ram_mib_us=ram,stored_mib_us=0))
         return result
 
-    def settle(self,db,box,event,period):
+    def settle(self,db,box,event,period,cpu=500000,ram=4096000000,source='simulated'):
         # Synthetic 1s quantum, 0.5 CPU-s. No host or guest samples are billed.
         bid=box['id']
         need(box['hold_day']==period,409,'RENEW_REQUIRED')
         before=sum(x['residual'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
-        cpu,ram=500000,4096000000
         amount=(before+self.units(cpu,ram))//DEN
         need(amount<=self.hold,503,'METER')
         self.adjust(db,box,-self.hold,amount,period)
-        db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(event,bid,period,cpu,ram,amount,'simulated'))
+        db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(event,bid,period,cpu,ram,amount,source))
         db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(bid,))
 
     def refund(self,db,bid,period,amount,reference):

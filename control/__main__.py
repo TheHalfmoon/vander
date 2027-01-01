@@ -34,9 +34,30 @@ class Handler(BaseHTTPRequestHandler):
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
             dict(parse_qsl(u.query,max_num_fields=10)))
+        if u.path.endswith('/events') and self.server.service.mode=='linux-dev':
+            return status,self.stream(u,auth[7:],out),'text/event-stream'
         if u.path.endswith('/events'):
             return status,''.join('data: '+json.dumps(x)+'\n\n' for x in out).encode(),'text/event-stream'
         return status,b'' if status==204 else json.dumps(out).encode(),'application/json'
+
+    def stream(self,u,token,frames):
+        cursor=int(dict(parse_qsl(u.query)).get('after',0))
+        deadline=time.monotonic()+14
+        while time.monotonic()<deadline:
+            for frame in frames:
+                yield ('data: '+json.dumps(frame)+'\n\n').encode()
+                cursor=frame['seq']
+                if frame['channel'] in ('exit','timeout','cancelled'):
+                    return
+            if not frames:
+                _,op=self.server.service.request('GET',u.path[:-7],token)
+                if op['status']!='pending':
+                    _,frames=self.server.service.request('GET',u.path,token,query={'after':cursor})
+                    if not frames:
+                        return
+                    continue
+            time.sleep(.04)
+            _,frames=self.server.service.request('GET',u.path,token,query={'after':cursor})
 
     def dispatch(self):
         try:
@@ -51,12 +72,20 @@ class Handler(BaseHTTPRequestHandler):
             status,payload,mime=err.status,json.dumps(err.body).encode(),'application/json'
         self.send_response(status)
         self.send_header('Content-Type',mime+'; charset=utf-8')
-        self.send_header('Content-Length',str(len(payload)))
+        if isinstance(payload,bytes):
+            self.send_header('Content-Length',str(len(payload)))
+        else:
+            self.send_header('Connection','close')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
         self.end_headers()
-        self.wfile.write(payload)
+        try:
+            for chunk in ([payload] if isinstance(payload,bytes) else payload):
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (OSError,Problem):
+            self.close_connection=True
 
     do_GET=do_POST=do_DELETE=do_PUT=dispatch
 
@@ -66,8 +95,21 @@ class Server(ThreadingHTTPServer):
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
         self.lock=threading.Lock()
+        self.unhealthy=False
         self.last=0
         super().__init__(('127.0.0.1',port),Handler)
+
+    def serve_forever(self,poll_interval=.1):
+        from .jobs import Worker
+        worker=Worker(self.service) if self.service.mode=='linux-dev' else None
+        if worker:
+            worker.start()
+        try:
+            super().serve_forever(poll_interval)
+        finally:
+            if worker:
+                worker.done.set()
+                worker.join()
 
     def process_request(self,request,address):
         if not self.slots.acquire(blocking=False):
@@ -91,6 +133,7 @@ class Server(ThreadingHTTPServer):
         return sock,addr
 
     def admit(self):
+        need(not self.unhealthy,503,'RECONCILIATION_UNAVAILABLE')
         with self.lock:
             now=time.monotonic()
             while self.times and self.times[0]<now-60:
@@ -100,8 +143,15 @@ class Server(ThreadingHTTPServer):
 
     def service_actions(self):
         if time.monotonic()-self.last>5:
-            self.service.sweep()
-            self.last=time.monotonic()
+            try:
+                self.service.sweep()
+            except Exception:
+                # Keep retrying reconciliation without exposing database details.
+                self.unhealthy=True
+            else:
+                self.unhealthy=False
+            finally:
+                self.last=time.monotonic()
 
 if __name__=='__main__':
     os.umask(0o077)
@@ -111,17 +161,34 @@ if __name__=='__main__':
     p.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
     p.add_argument('--cap',type=int,default=1000000)
     p.add_argument('--linux-fixture',action='store_true')
+    p.add_argument('--backend',choices=['simulation','linux-dev'],default='simulation')
+    p.add_argument('--provisioned',action='store_true')
+    p.add_argument('--wake-on-command',action='store_true')
+    p.add_argument('--reuse-postgres',action='store_true')
     args=p.parse_args()
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
-    service=Service(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None)
+    if args.linux_fixture and args.backend!='simulation':
+        p.error('Choose one backend')
+    if args.backend=='linux-dev':
+        from runner.worker import run
+        if run(['pwd'],{},2,lambda *_:None)['exit_code']!=0:
+            p.error('Linux preflight failed')
+    from .reuse import SerialPostgres
+    factory=SerialPostgres if args.reuse_postgres else Service
+    service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
+                    mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned)
+    service.auto_wake=args.wake_on_command
     if args.linux_fixture:
         from .linux import run
         run('check')
         service.linux=True
     with Server(service,args.port) as server:
-        print('Vander simulation listening on http://127.0.0.1:'+str(server.server_port),flush=True)
+        print('Vander '+service.mode+' listening on http://127.0.0.1:'+str(server.server_port),flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if args.reuse_postgres:
+                service.close()

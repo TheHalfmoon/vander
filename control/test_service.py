@@ -132,6 +132,31 @@ class Commands(unittest.TestCase):
         with self.assertRaisesRegex(Problem,'AUTH'):
             self.get('balance')
 
+    def test_rotate(self):
+        route='/v1/keys/'+self.key['id']+'/rotate'
+        secret=self.s.request('POST',route,self.owner,key='rotate-'+self.task)[1]
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')
+        with self.assertRaisesRegex(Problem,'KEY_ALREADY_ISSUED'):
+            self.s.request('POST',route,self.owner,key='rotate-'+self.task)
+        self.key=secret
+        self.assertEqual(self.get('system')['task'],self.task)
+        self.now+=1800
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')
+
+    def test_idle_wake(self):
+        self.s.auto_wake=True
+        bid=self.call(data=self.spec)['resource']
+        self.now+=151
+        self.assertEqual(self.get('sandboxes/'+bid)['state'],'PAUSED')
+        self.assertEqual(self.get('balance')['held_u'],0)
+        self.call('/'+bid+'/commands',dict(argv=['pwd'],timeout_s=1),revision=2)
+        self.assertEqual(self.get('sandboxes/'+bid)['state'],'READY')
+        self.call('/'+bid+'/pause',revision=3)
+        with self.assertRaisesRegex(Problem,'STATE'):
+            self.call('/'+bid+'/commands',dict(argv=['pwd'],timeout_s=1),revision=4)
+
     def test_price(self):
         with self.assertRaisesRegex(Problem,'TARIFF'):
             Service(self.path,self.owner,prices=dict(DEFAULT,tariff='other'))

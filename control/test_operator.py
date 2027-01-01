@@ -24,6 +24,20 @@ class Ops(unittest.TestCase):
         with self.assertRaisesRegex(Problem,'AUTH'):
             s.request('GET','/v1/balance',token)
 
+    def test_sweep_recovery(self):
+        from unittest.mock import patch
+        from .__main__ import Server
+        with Server(self.s) as server:
+            server.last=-10
+            with patch.object(self.s,'sweep',side_effect=TimeoutError()):
+                server.service_actions()
+            with self.assertRaisesRegex(Problem,'RECONCILIATION_UNAVAILABLE'):
+                server.admit()
+            server.last=-10
+            server.service_actions()
+            server.admit()
+            self.assertFalse(server.unhealthy)
+
     def test_redelivery(self):
         secret=uid()
         events=[]

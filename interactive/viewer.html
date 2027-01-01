@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Vander | Local session</title>
+<style>
+body{background:#102624;color:#edf8ed;font:16px/1.5 system-ui;max-width:580px;margin:5vh auto;padding:16px}
+input,button{border-radius:6px;padding:10px;font:inherit;border:0;max-width:90%;margin:4px 0}
+button{background:#9fe7bf;color:#102624;cursor:pointer}
+button:disabled{opacity:.45}summary{cursor:pointer}output{display:block;color:#afe8ce;overflow-wrap:anywhere}
+img{width:100%;border-radius:8px}section,details{padding:16px 0;border-top:1px solid #456760}
+</style>
+<h1>Local browser session</h1>
+<details><summary>Owner permissions</summary>
+<p>Invite one viewer for 60 seconds. A new invitation replaces the current session.</p>
+<input id="owner" type="password" aria-label="Owner secret" autocomplete="off" placeholder="Owner secret">
+<button id="invite">View only</button> <button id="control">Allow version edits</button>
+<button id="revoke">Revoke</button><output id="grant"></output></details>
+<section>
+<input id="ticket" type="password" autocomplete="off" aria-label="Invitation" placeholder="Invitation">
+<button id="join">Join</button>
+<output id="status" aria-live="polite">Disconnected</output>
+<img id="frame" hidden alt="Live release form">
+<input id="version" maxlength="20" aria-label="New version" placeholder="New version">
+<button id="send" disabled>Update version</button></section>
+<script src="/viewer.js"></script></html>

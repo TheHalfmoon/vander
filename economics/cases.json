@@ -17,6 +17,7 @@
     {"name":"Escalated support","fee":299,"support_hours":6,"control":50}
   ],
   "hourly_support":55,
+  "automation":{"monthly_usd":500,"minutes_per_account":[60,120,360],"saved_pct":[0,25,50,75],"accounts":20},
   "storage_cost_u_per_gib_hour":110,
   "target_bp":3000
 }

@@ -6,11 +6,24 @@ Run from repository root with Python 3.11 or later.
 
 ```sh
 python -B economics/optimize.py
+python -B -m economics.support
 python -B -m unittest economics.test_optimize -v
 python -X utf8 -B economics/prices.py
 ```
 
-The first two commands are offline. Four regression tests passed. The optional third command checked the public pages linked in [the rate comparison](../docs/vander/economics.md). E2B, Northflank, Daytona, Modal, Vercel, Blaxel and Sprites all returned the selected numeric rates on 2027-01-01. Inspect the text around each match for product, units, region and tier before revising the comparison. A numeric match alone cannot verify billing semantics. The half-hour reference scales the original eight-hour variable charges, excluding plan minimums. Modal remains outside the computed comparison pending a workload-specific allocation.
+The first three commands are offline. The optional final command previously checked the public pages linked in [the rate comparison](../docs/vander/economics.md). E2B, Northflank, Daytona, Modal, Vercel, Blaxel and Sprites all returned the selected numeric rates on 2027-01-01. Inspect the text around each match for product, units, region and tier before revising the comparison. A numeric match alone cannot verify billing semantics. The half-hour reference scales the original eight-hour variable charges, excluding plan minimums. Modal remains outside the computed comparison pending a workload-specific allocation.
+
+## When would automation pay for itself?
+
+The [sensitivity model](support.py) compares 20 accounts under each offer separately. Customers cover infrastructure. Edit the automation block in [cases.json](cases.json) to vary account count, monthly tooling cost, support minutes and percentage saved. Zero savings represents manual service without tooling. Other rows add $500 per month to the portfolio. The threshold rounds monthly tooling cost divided by saved labor per account up to a whole account. It assumes saved time actually reduces labor costs.
+
+| Monthly minutes before automation | Accounts to recover tooling at 50% savings | Managed BYOC margin | Self-hosted margin |
+|---:|---:|---:|---:|
+| 60 | 19 | 56.71% | 57.08% |
+| 120 | 10 | 47.52% | 43.26% |
+| 360 | 4 | 10.73% | −12.02% |
+
+At six hours, tooling pays for itself quickly while both offers miss the 30% target. At 20 accounts the modeled monthly fees needed to reach target round up to $393.45 managed and $336.07 self-hosted. These are scenario outputs. Collect actual support time, automation maintenance cost and renewals before making a pricing commitment.
 
 ## Capacity and pricing
 

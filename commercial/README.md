@@ -1,6 +1,12 @@
 # W10 offline commercial rehearsal
 
-Run `python -B -m unittest commercial.test_adapter -v` from the repository root. Python standard library only. The five synthetic projects test W10 / R048 without network, processor credentials, customer data, invitations, or charges. No link to control-plane admission or its balances. Keep the disposable database outside the checkout.
+Run `python -B -m unittest commercial.test_adapter commercial.test_handoff -v` from the repository root. Python standard library only. The five synthetic projects test W10 / R048 without network, processor credentials, customer data, invitations, or charges. Keep the disposable database outside the checkout.
+
+## Import a local task receipt
+
+After the synthetic reserve below, replace the example finish with `commercial.handoff.finish_trial(sim, service, token, job=4, event=5, at=6)`. Pass a trusted local SQLite-backed control.service.Service instance and a read-scoped task credential. The [integration tests](test_handoff.py) create a disposable service, run and terminate a task, issue a refund and import the resulting net amount. They verify a 12 micro-USD gross charge, 2 micro-USD refund and exactly one 10 micro-USD debit across eight concurrent imports.
+
+The importer only maps demo-org / demo / demo-agent / demo-task to test-1. It reads identity and the completed receipt through the in-process service API, recomputes each period and checks the total. The SQLite transaction pins the complete identity and receipt digest, task, reservation and finish event. Every retry reauthenticates. A later refund, new attempt or changed binding requires manual reconciliation. Use one disposable wallet database per exercise. Keep the task quiescent while importing. No distributed transaction, live admission control, payment or automatic synchronization of later changes is provided. Synthetic callers and both local stores must be trusted.
 
 ```python
 from pathlib import Path

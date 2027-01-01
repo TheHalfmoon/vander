@@ -4,6 +4,23 @@ from economics.optimize import CONFIG, KEEP, evaluate, floor_sales, pack, report
 
 
 class Economics(unittest.TestCase):
+    def test_support(self):
+        from economics.support import sensitivity
+        rows = list(sensitivity())
+        self.assertEqual(len(rows), 24)
+        for row in rows:
+            threshold = row["automation_break_even_accounts"]
+            saved = row["minutes"] * 55 * row["saved_pct"]
+            if saved:
+                self.assertGreaterEqual(threshold * saved, 500 * 6000)
+                self.assertLess((threshold - 1) * saved, 500 * 6000)
+            else:
+                self.assertIsNone(threshold)
+        self.assertEqual([row["margin_bp"] for row in rows if row["saved_pct"] == 50],
+                         [5671, 4752, 1073, 5708, 4326, -1202])
+        with self.assertRaises(ValueError):
+            list(sensitivity(dict(CONFIG, automation=dict(CONFIG["automation"], saved_pct=[101]))))
+
     def test_capacity(self):
         for basis, count in [('physical',5), ('threads',13)]:
             self.assertEqual(pack(basis, CONFIG['shapes'], [0,1,0])[0], count)

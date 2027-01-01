@@ -2,9 +2,18 @@
 import json
 import os
 import sys
-from vander import Client, identifier
+from vander import APIError, Client, identifier
+
+OP = {"operation": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$"}}
 
 TOOLS = {
+    "system": ("Read task identity and runtime mode", {}),
+    "tree": ("List file paths and sizes in bytes", {}),
+    "samples": ("Read measured Linux command samples", {}),
+    "start": ("Submit a fixed diagnostic", {"command": {"type": "string", "enum": ["pwd", "stream-demo"]}}),
+    "poll": ("Check a diagnostic operation", OP),
+    "events": ("Read diagnostic output after a sequence number", dict(OP, after={"type": "integer", "minimum": 0})),
+    "cancel": ("Cancel a pending operation in the assigned sandbox", OP),
     "usage": ("Inspect current cost and holds", {}),
     "read": ("Read a UTF-8 sandbox file", {"path": {"type": "string", "maxLength": 255}}),
     "run": ("Run one fixed safe lab diagnostic", {"command": {"type": "string", "enum": ["pwd"]}}),
@@ -12,9 +21,32 @@ TOOLS = {
 }
 
 
-def invoke(c, box, name, args):
+def invoke(c, box, name, args, progress=None):
     if name not in TOOLS or type(args) is not dict or set(args) != set(TOOLS[name][1]):
         raise ValueError
+    if name == "system":
+        return c.system()
+    if name in ("tree", "samples"):
+        return getattr(c, name)(box)
+    if name == "start":
+        if args["command"] not in ("pwd", "stream-demo"):
+            raise ValueError
+        return c.start(box, [args["command"]], timeout_s=5)
+    if name in ("poll", "events", "cancel"):
+        operation = identifier(args["operation"])
+        state = c.poll(operation)
+        if state["resource"] != box or state["id"] != operation:
+            raise ValueError
+        if name == "poll":
+            return state
+        if name == "cancel":
+            return c.cancel(operation)
+        output = []
+        for frame in c.events(operation, args["after"]):
+            output.append(frame)
+            if progress:
+                progress(frame)
+        return output
     if name == "read":
         path = args["path"]
         if not isinstance(path, str) or not 0 < len(path) <= 255 or any(
@@ -44,8 +76,18 @@ def dispatch(c, box, req):
     if method == "tools/call":
         params = req["params"]
         try:
-            value = invoke(c, box, params["name"], params.get("arguments", {}))
+            token = params.get("_meta", {}).get("progressToken")
+
+            def progress(frame):
+                if type(token) in (str, int):
+                    payload = dict(progressToken=token, progress=frame["seq"], message=json.dumps(frame))
+                    print(json.dumps(dict(jsonrpc="2.0", method="notifications/progress", params=payload)), flush=True)
+
+            value = invoke(c, box, params["name"], params.get("arguments", {}), progress)
             return dict(content=[dict(type="text", text=json.dumps(value))])
+        except APIError as exc:
+            return dict(isError=True, content=[dict(type="text", text=json.dumps(
+                dict(status=exc.status, code=exc.code, request_id=exc.request_id)))])
         except Exception:
             return dict(isError=True, content=[dict(type="text", text="Denied or unavailable")])
     raise LookupError
