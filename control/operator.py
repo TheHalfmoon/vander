@@ -38,6 +38,34 @@ def drain(s):
         db.execute('UPDATE credentials SET revoked=1')
         s.audit(db,'operator','revoke-all','cell')
 
+def retire(s):
+    """Retain the replay fingerprint, audit linkage and accounting records.
+
+    One page under the operator write lock. SQLite BEGIN IMMEDIATE and PG's
+    exclusive deployment gate serialize this with claims and user replays.
+    """
+    from .store import Pg
+    with s.tx() as db:
+        cutoff=int(s.clock())-s.limits.retention
+        ref="(r.result::jsonb ->> 'id')" if isinstance(db,Pg) else "json_extract(r.result,'$.id')"
+        rows=db.execute(f"""SELECT r.actor,r.request_key,o.id FROM requests r
+            JOIN credentials c ON c.id=r.actor
+            JOIN operations o ON o.id={ref}
+            JOIN boxes b ON b.id=o.box AND b.task=c.task
+            JOIN budgets u ON u.id='box/'||b.id AND u.held=0
+            WHERE r.status=202 AND b.state='TERMINATED' AND b.expires<?
+            AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.box=b.id AND
+              (j.state NOT IN ('succeeded','failed') OR j.deadline>=?))
+            ORDER BY b.expires,r.actor,r.request_key LIMIT 128""",(cutoff,cutoff)).fetchall()
+        for row in rows:
+            changed=db.execute("""UPDATE requests SET status=410,result='{}'
+                WHERE actor=? AND request_key=? AND status=202""",(row['actor'],row['request_key']))
+            need(changed.rowcount==1,409,'STALE')
+            db.execute("UPDATE operations SET frames=NULL WHERE id=?",(row['id'],))
+        if rows:
+            s.audit(db,'operator','retire-operations',str(len(rows)))
+        return dict(retired=len(rows))
+
 def compact(s):
     # Only permanently revoked identities. Wall clock rollback cannot reauthorize these.
     with s.tx() as db:
@@ -93,6 +121,7 @@ if __name__=='__main__':
         cmd.add_argument(arg)
     sub.add_parser('invoice').add_argument('task')
     sub.add_parser('compact')
+    sub.add_parser('retire')
     sub.add_parser('drain')
     sub.add_parser('notify').add_argument('port',type=int)
     cmd=sub.add_parser('grant')
@@ -108,6 +137,8 @@ if __name__=='__main__':
     if action=='invoice':
         from .evidence import archive
         print(json.dumps(archive(s,args['task'],os.environ['VANDER_STATEMENT_KEY'].encode())))
+    elif action=='retire':
+        print(json.dumps(retire(s)))
     elif action=='compact':
         print(json.dumps(compact(s)))
     elif action=='assign':

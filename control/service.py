@@ -124,6 +124,7 @@ class Service(Store):
             old=db.execute('SELECT * FROM requests WHERE actor=? AND request_key=?',(actor,key)).fetchone()
             if old:
                 need(old['fingerprint']==fp,409,'CONFLICT')
+                need(old['status']!=410,410,'GONE')
                 result=json.loads(old['result'])
                 if old['status']==201:
                     raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])

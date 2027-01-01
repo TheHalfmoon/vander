@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from . import jobs
 from .recovery import Recovery, message
 from .service import Service
+from .policy import Limits
 from .store import Problem, uid
 
 
@@ -32,16 +33,20 @@ class Witness(unittest.TestCase):
         self.owner = uid()
         self.open(True)
         self.token = self.service.request("POST", "/v1/keys", self.owner, dict(
-            task="demo-task", project="demo", ttl_s=600, scopes=["run","read","stop","files"]), uid())[1]["token"]
+            task="demo-task", project="demo", ttl_s=3600, scopes=["run","read","stop","files"]), uid())[1]["token"]
         self.box = self.service.request("POST", "/v1/sandboxes", self.token, dict(
-            task="demo-task", ttl_s=600, budget_u=500, template="python-v1"), uid())[1]["resource"]
+            task="demo-task", ttl_s=300, budget_u=500, template="python-v1"), uid())[1]["resource"]
         self.url = "/v1/sandboxes/" + self.box
-        self.op = self.service.request("POST", self.url + "/commands", self.token,
-                                       dict(argv=["pwd"], timeout_s=2), uid(), '"1"')[1]["id"]
+        self.request_key = uid()
+        self.op = self.repeat()["id"]
+
+    def repeat(self, argv="pwd"):
+        return self.service.request("POST", self.url + "/commands", self.token,
+                                    dict(argv=[argv], timeout_s=2), self.request_key, '"1"')[1]
 
     def open(self, bootstrap=False):
         self.service = Service(self.path, self.owner, mode="linux-dev", bootstrap=bootstrap,
-                               clock=lambda: self.now)
+                               clock=lambda: self.now, limits=Limits(retention=600))
         self.recovery = Recovery(self.service, self.public)
 
     def expire(self, stop=True):
@@ -132,3 +137,40 @@ class Witness(unittest.TestCase):
         self.check_state("STOPPING", self.service.hold, 0)
         self.recovery.accept(self.op, self.proof())
         self.check_state("TERMINATED", 0, 1)
+
+    def test_retire(self):
+        from .operator import retire
+        self.lost()
+        proof = self.proof()
+        ack = self.recovery.accept(self.op, proof)
+        self.assertEqual(retire(self.service)["retired"], 0)
+        self.assertEqual(self.repeat()["id"], self.op)
+        self.now += 1000
+        with patch.object(self.service, "audit", side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                retire(self.service)
+        self.open()
+        self.assertEqual(self.repeat()["id"], self.op)
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda _: retire(self.service)["retired"], range(4)))
+        self.assertGreater(sum(results), 0)
+        self.assertEqual(sum(x > 0 for x in results), 1)
+        self.open()
+        with self.assertRaisesRegex(Problem, "GONE"):
+            self.repeat()
+        with self.assertRaisesRegex(Problem, "CONFLICT"):
+            self.repeat("date")
+        with self.assertRaisesRegex(Problem, "GONE"):
+            self.service.request("GET", "/v1/operations/"+self.op+"/events", self.token)
+        self.assertEqual(self.recovery.accept(self.op, proof), ack)
+        self.check_state("TERMINATED", 0, 1)
+        with self.service.tx() as db:
+            self.assertEqual(db.execute("SELECT count(*) n FROM jobs").fetchone()["n"], 1)
+
+    def test_quarantine_retains_ticket(self):
+        from .operator import retire
+        self.lost()
+        self.now += 1000
+        self.assertEqual(retire(self.service)["retired"], 0)
+        self.assertEqual(self.repeat()["id"], self.op)
+        self.check_state("STOPPING", self.service.hold, 0)
