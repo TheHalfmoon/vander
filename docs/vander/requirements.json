@@ -1,0 +1,570 @@
+[
+  {
+    "id": "R001",
+    "order": "W00",
+    "reference": "README.md",
+    "state": "recorded",
+    "requirement": "Public repository identity, baseline, branch, conventions and preservation",
+    "verify": "Recheck remote against recorded main and inspect diff"
+  },
+  {
+    "id": "R002",
+    "order": "W00",
+    "reference": "README.md",
+    "state": "recorded",
+    "requirement": "Scoped disk ownership, zero spend and no live deployment",
+    "verify": "Validate execution boundary and run inventory"
+  },
+  {
+    "id": "R003",
+    "order": "W00",
+    "reference": "README.md",
+    "state": "recorded",
+    "requirement": "Founder decision, English handoff and Arabic summary",
+    "verify": "Locate decisions, risks and next action without chat"
+  },
+  {
+    "id": "R004",
+    "order": "W00",
+    "reference": "orders.md",
+    "state": "recorded",
+    "requirement": "Dependency graph, estimates, per-order inputs and acceptance",
+    "verify": "Resolve all dependency and requirement links"
+  },
+  {
+    "id": "R005",
+    "order": "W00",
+    "reference": "verify.py",
+    "state": "recorded",
+    "requirement": "Schema, IDs, omissions, links, cost and dashboard validators",
+    "verify": "Corrupt controlled copies and reject drift"
+  },
+  {
+    "id": "R006",
+    "order": "W00",
+    "reference": "dashboard.html",
+    "state": "recorded",
+    "requirement": "Standalone bilingual filters, evidence, risks, prices and next steps",
+    "verify": "Regenerate offline and test language switch"
+  },
+  {
+    "id": "R007",
+    "order": "W00",
+    "reference": "handoff.md",
+    "state": "recorded",
+    "requirement": "Clean checkout, bootstrap, offline route and first task",
+    "verify": "Fresh reader runs W00"
+  },
+  {
+    "id": "R008",
+    "order": "W00",
+    "reference": "review.md",
+    "state": "gate",
+    "requirement": "Frozen independent reviews, conflicts, fixes and retests",
+    "verify": "Bind decision to commit and identify post-review diff"
+  },
+  {
+    "id": "R009",
+    "order": "W00",
+    "reference": "review.md",
+    "state": "gate",
+    "requirement": "Trace counts and four readiness decisions",
+    "verify": "Compare totals and hold evidence"
+  },
+  {
+    "id": "R010",
+    "order": "W00",
+    "reference": "README.md",
+    "state": "gate",
+    "requirement": "Checkpoint publication, PR, SHA, tree, manifest and verified cleanup",
+    "verify": "Remote readback and inventory receipt before exact removal"
+  },
+  {
+    "id": "R011",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "Nightona ancestry, maturity, version and commit differences",
+    "verify": "Compare tag merge base and rename history"
+  },
+  {
+    "id": "R012",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "recorded",
+    "requirement": "Dashboard, CLI, API, auth, organization and preview path",
+    "verify": "Follow mutation to guarded API and proxy tests"
+  },
+  {
+    "id": "R013",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "Python, TypeScript, Java and Ruby user paths",
+    "verify": "Resolve wrappers, generated clients and tests"
+  },
+  {
+    "id": "R014",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "recorded",
+    "requirement": "Runner, jobs, snapshots, hosted services, deployment and docs",
+    "verify": "Verify refusal, compose images and upstream names"
+  },
+  {
+    "id": "R015",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "recorded",
+    "requirement": "E2B license, Embed topology and Linux prerequisites",
+    "verify": "Resolve runtime and nested licenses and deployment limits"
+  },
+  {
+    "id": "R016",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "E2B SDKs, API, scheduler and placement",
+    "verify": "Trace duplicate create through gRPC admission"
+  },
+  {
+    "id": "R017",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "recorded",
+    "requirement": "Orchestrator, Firecracker, envd, network and cgroups",
+    "verify": "Inspect launch, control boundary and guest start"
+  },
+  {
+    "id": "R018",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "recorded",
+    "requirement": "Templates, storage, pause, resume, checkpoint and multi-host limits",
+    "verify": "Check refusal tests, storage modes and pinned gaps"
+  },
+  {
+    "id": "R019",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "Compare Firecracker, Kata, gVisor and Cloud Hypervisor",
+    "verify": "Verify canonical paths and VMM trade-offs"
+  },
+  {
+    "id": "R020",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "Evaluate containerd, BuildKit and Cilium",
+    "verify": "Inspect OCI and policy boundaries"
+  },
+  {
+    "id": "R021",
+    "order": "W01",
+    "reference": "sources.md",
+    "state": "recorded",
+    "requirement": "Evaluate OpenMeter, Lago, Playwright and noVNC",
+    "verify": "Verify event, billing, browser and viewer boundaries"
+  },
+  {
+    "id": "R022",
+    "order": "W01",
+    "reference": "product.md",
+    "state": "recorded",
+    "requirement": "Optional integrations, identity ambiguity and independent alternatives",
+    "verify": "Ensure no critical dependency or private identifier in public materials"
+  },
+  {
+    "id": "R023",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "gate",
+    "requirement": "Exact component SBOM, rights by use, grants, marks, notices and source offers",
+    "verify": "Approve artifact digests and per-file rights before import"
+  },
+  {
+    "id": "R024",
+    "order": "W01",
+    "reference": "rea.md",
+    "state": "planned",
+    "requirement": "Package, domain, secret, telemetry and migration map",
+    "verify": "Canary version pair, no upstream leakage"
+  },
+  {
+    "id": "R025",
+    "order": "W02",
+    "reference": "bench.md",
+    "state": "gate",
+    "requirement": "KVM access, SKU, acceptable use and host selection",
+    "verify": "Require unprivileged API 12 plus eligibility record"
+  },
+  {
+    "id": "R026",
+    "order": "W03",
+    "reference": "architecture.md",
+    "state": "recorded",
+    "requirement": "Weighted choices, reversals and language parity protocol",
+    "verify": "Recompute scores and require comparable measurements"
+  },
+  {
+    "id": "R027",
+    "order": "W03",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "PostgreSQL, service roles, state machine, failure boundaries and outbox",
+    "verify": "Crash during operation and replay"
+  },
+  {
+    "id": "R028",
+    "order": "W03",
+    "reference": "api.json",
+    "state": "planned",
+    "requirement": "Versioned API, error codes, retries, timeouts and cancellation",
+    "verify": "Validate operation and error examples"
+  },
+  {
+    "id": "R029",
+    "order": "W03",
+    "reference": "product.md",
+    "state": "planned",
+    "requirement": "Cloud key scope, role model, project and task ownership",
+    "verify": "Reject cross-project resource access"
+  },
+  {
+    "id": "R030",
+    "order": "W04",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "Single-host placement, epochs, readiness and reconciliation",
+    "verify": "Fence old boot and observe no duplicate start"
+  },
+  {
+    "id": "R031",
+    "order": "W04",
+    "reference": "architecture.md",
+    "state": "deferred",
+    "requirement": "Rewrites including Rust, C, C++ and eBPF",
+    "verify": "Only after parity, bottleneck and payback tests"
+  },
+  {
+    "id": "R032",
+    "order": "W05",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "Task, sandbox, agent, project, organization, periods, prepaid and alerts",
+    "verify": "Atomic cap at every ancestor under contention"
+  },
+  {
+    "id": "R033",
+    "order": "W05",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "Immutable journal, refunds, settlement, precision and invoice",
+    "verify": "Reconcile original, correction and held balances"
+  },
+  {
+    "id": "R034",
+    "order": "W05",
+    "reference": "race.sql",
+    "state": "recorded",
+    "requirement": "Concurrent reservations and duplicate debit feasibility",
+    "verify": "Replay 64 requests against disposable PostgreSQL"
+  },
+  {
+    "id": "R035",
+    "order": "W06",
+    "reference": "tests.py",
+    "state": "recorded",
+    "requirement": "Synthetic overrun, missing event, clock regression, crash and retries",
+    "verify": "Run offline tests and inspect waiver"
+  },
+  {
+    "id": "R036",
+    "order": "W06",
+    "reference": "architecture.md",
+    "state": "gate",
+    "requirement": "Trusted CPU, RAM, stored bytes, durable events, watchdog and bounded exposure",
+    "verify": "Measure with independent clock and kill proof"
+  },
+  {
+    "id": "R037",
+    "order": "W07",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "Smart Sleep, background leases, grace, memory and wake",
+    "verify": "Freeze a protected task and validate saved nonce"
+  },
+  {
+    "id": "R038",
+    "order": "W07",
+    "reference": "architecture.md",
+    "state": "planned",
+    "requirement": "Storage fees, retention, snapshot compatibility and disposal",
+    "verify": "Check TTL charge and incompatible manifests"
+  },
+  {
+    "id": "R039",
+    "order": "W08",
+    "reference": "trust.md",
+    "state": "gate",
+    "requirement": "Host hardening, least privilege, rate limits and tenant isolation",
+    "verify": "Independent canary and identity checks"
+  },
+  {
+    "id": "R040",
+    "order": "W08",
+    "reference": "trust.md",
+    "state": "planned",
+    "requirement": "Controlled internet, deny rules, metadata and private networks",
+    "verify": "Mock policy service and verify deny cases"
+  },
+  {
+    "id": "R041",
+    "order": "W08",
+    "reference": "trust.md",
+    "state": "planned",
+    "requirement": "Authenticated preview, secrets, environment and redaction",
+    "verify": "Revoke while connected, check captured canaries"
+  },
+  {
+    "id": "R042",
+    "order": "W08",
+    "reference": "trust.md",
+    "state": "planned",
+    "requirement": "Mining, spam, abuse, reputation, fraud, appeals and emergency shutdown",
+    "verify": "Run incident and suspension tabletop"
+  },
+  {
+    "id": "R043",
+    "order": "W09",
+    "reference": "product.md",
+    "state": "recorded",
+    "requirement": "Personas, coding, app building, data, evaluation and RL segments",
+    "verify": "Tie success measures to proposed jobs"
+  },
+  {
+    "id": "R044",
+    "order": "W09",
+    "reference": "journey.json",
+    "state": "recorded",
+    "requirement": "Five-line quickstart, matching Python and TypeScript fixture and cleanup",
+    "verify": "Run both success and injected failure"
+  },
+  {
+    "id": "R045",
+    "order": "W09",
+    "reference": "product.md",
+    "state": "planned",
+    "requirement": "CLI, file, PTY, process, stream, exit, SDK and quota behavior",
+    "verify": "Check terminal and cursor failure parity"
+  },
+  {
+    "id": "R046",
+    "order": "W09",
+    "reference": "product.md",
+    "state": "planned",
+    "requirement": "Python and Node templates, allowed packages, console, logs and MCP tools",
+    "verify": "Inspect signed package and scoped tool calls"
+  },
+  {
+    "id": "R047",
+    "order": "W10",
+    "reference": "README.md",
+    "state": "planned",
+    "requirement": "30/60/90 sequencing, staffing, contingency and pilot exclusions",
+    "verify": "Check dependencies before inviting five developers"
+  },
+  {
+    "id": "R048",
+    "order": "W10",
+    "reference": "trust.md",
+    "state": "gate",
+    "requirement": "Card-verified trials, consent, prepayment and fair suspension",
+    "verify": "No payment before approval and processor tests"
+  },
+  {
+    "id": "R049",
+    "order": "W11",
+    "reference": "product.md",
+    "state": "deferred",
+    "requirement": "Chromium, Playwright, screenshots, sessions, streaming and recording",
+    "verify": "Start after browser demand and privacy approval"
+  },
+  {
+    "id": "R050",
+    "order": "W11",
+    "reference": "trust.md",
+    "state": "deferred",
+    "requirement": "Linux desktop, remote viewing, consent, takeover and audit",
+    "verify": "Require dedicated session and revocation tests"
+  },
+  {
+    "id": "R051",
+    "order": "W12",
+    "reference": "architecture.md",
+    "state": "deferred",
+    "requirement": "Fork, copy-on-write, reproducible seeds, parallel trials and GC",
+    "verify": "Require reliable parent snapshots and evaluation demand"
+  },
+  {
+    "id": "R052",
+    "order": "W13",
+    "reference": "trust.md",
+    "state": "deferred",
+    "requirement": "Custom images, secure builds, provenance and volumes",
+    "verify": "Require disposable builder and signed lineage"
+  },
+  {
+    "id": "R053",
+    "order": "W14",
+    "reference": "architecture.md",
+    "state": "deferred",
+    "requirement": "Multi-host fairness, capacity reserves, warm slots and density",
+    "verify": "Require demand and failure headroom"
+  },
+  {
+    "id": "R054",
+    "order": "W14",
+    "reference": "architecture.md",
+    "state": "deferred",
+    "requirement": "Draining, upgrades, fencing, degradation and recovery",
+    "verify": "Qualify failover before live fleet"
+  },
+  {
+    "id": "R055",
+    "order": "W15",
+    "reference": "trust.md",
+    "state": "deferred",
+    "requirement": "Self-hosted, BYOC, Private, enterprise SSO and offline updates",
+    "verify": "Require qualified operator and signed bundle"
+  },
+  {
+    "id": "R056",
+    "order": "W15",
+    "reference": "trust.md",
+    "state": "deferred",
+    "requirement": "DR, backup, export, audit, privacy, support and erasure",
+    "verify": "Rehearse disconnected restore with tombstones"
+  },
+  {
+    "id": "R057",
+    "order": "W16",
+    "reference": "economics.md",
+    "state": "recorded",
+    "requirement": "Market claims and comparable pricing for seven platforms",
+    "verify": "Check primary links and distinguish capacity units"
+  },
+  {
+    "id": "R058",
+    "order": "W16",
+    "reference": "model.py",
+    "state": "recorded",
+    "requirement": "CPU and RAM unit model, zero idle vs suspension and storage",
+    "verify": "Reproduce tariffs through exact unit tests"
+  },
+  {
+    "id": "R059",
+    "order": "W16",
+    "reference": "results.md",
+    "state": "recorded",
+    "requirement": "Eight-hour example and historical competitor arithmetic",
+    "verify": "Compare all outputs with golden vector"
+  },
+  {
+    "id": "R060",
+    "order": "W16",
+    "reference": "economics.md",
+    "state": "recorded",
+    "requirement": "Hetzner rent, physical cores, SMT, 11/33/56 and 3.69 claims",
+    "verify": "Rebuild implied denominators and region constraints"
+  },
+  {
+    "id": "R061",
+    "order": "W16",
+    "reference": "results.md",
+    "state": "recorded",
+    "requirement": "Mixes, duty, reserves, intermittent capacity, one and three hosts",
+    "verify": "Check stranded memory and failure scenarios"
+  },
+  {
+    "id": "R062",
+    "order": "W16",
+    "reference": "inputs.json",
+    "state": "recorded",
+    "requirement": "Costs, cash, fees, fraud, support, contribution and stop loss",
+    "verify": "Check adverse and break-even cases"
+  },
+  {
+    "id": "R063",
+    "order": "W16",
+    "reference": "economics.md",
+    "state": "gate",
+    "requirement": "Paid price, positive margins and cost per successful job",
+    "verify": "Require measured retries and matched quotes"
+  },
+  {
+    "id": "R064",
+    "order": "W17",
+    "reference": "bench.py",
+    "state": "recorded",
+    "requirement": "Runnable preflight and synthetic statistics feasibility",
+    "verify": "Reject missing access and failing distribution"
+  },
+  {
+    "id": "R065",
+    "order": "W17",
+    "reference": "bench.md",
+    "state": "gate",
+    "requirement": "Warm, cold and resume timing, accounting, cap and isolation targets",
+    "verify": "Require controlled VM records and independent sidecars"
+  },
+  {
+    "id": "R066",
+    "order": "W17",
+    "reference": "trust.md",
+    "state": "gate",
+    "requirement": "Supply chain, patch response, incident readiness and residual risk",
+    "verify": "Verify signed releases and recovery drills"
+  },
+  {
+    "id": "R067",
+    "order": "W18",
+    "reference": "bench.md",
+    "state": "gate",
+    "requirement": "Commercial comparator, mature availability and measurement confidence",
+    "verify": "Prove matched successes and three 30-day periods"
+  },
+  {
+    "id": "R068",
+    "order": "W18",
+    "reference": "economics.md",
+    "state": "deferred",
+    "requirement": "Saudi and Gulf providers, bilingual support and residency",
+    "verify": "Require provider evidence, transfer map and regional authorization"
+  },
+  {
+    "id": "R069",
+    "order": "W18",
+    "reference": "product.md",
+    "state": "deferred",
+    "requirement": "GPU, new OS, additional regions and expanded console",
+    "verify": "Require qualified demand and staffing"
+  },
+  {
+    "id": "R070",
+    "order": "W18",
+    "reference": "README.md",
+    "state": "gate",
+    "requirement": "Controlled launch, public benchmark and outreach",
+    "verify": "Fresh approval after commercial gates"
+  },
+  {
+    "id": "R071",
+    "order": "W19",
+    "reference": "product.md",
+    "state": "deferred",
+    "requirement": "Versioned migration adapters and limitations",
+    "verify": "Require client demand, pinned fixtures and negative parity tests"
+  }
+]

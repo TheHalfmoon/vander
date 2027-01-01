@@ -1,0 +1,204 @@
+[
+  [
+    "issue",
+    {
+      "project": "demo",
+      "scopes": [
+        "run",
+        "files",
+        "read",
+        "stop"
+      ],
+      "ttl_s": 900,
+      "task": "demo-task"
+    },
+    {
+      "id": "k",
+      "token": "fixture-only"
+    }
+  ],
+  [
+    "create",
+    {
+      "task": "demo-task",
+      "template": "python-v1",
+      "budget_u": 50000,
+      "ttl_s": 600
+    },
+    {
+      "id": "new",
+      "resource": "b",
+      "status": "pending",
+      "error": null
+    }
+  ],
+  [
+    "poll",
+    null,
+    {
+      "id": "new",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "inspect",
+    null,
+    {
+      "id": "b",
+      "revision": 1,
+      "state": "READY"
+    }
+  ],
+  [
+    "write",
+    {
+      "path": "hello.py",
+      "text": "print('ok')"
+    },
+    {
+      "id": "w",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "exec",
+    {
+      "argv": [
+        "pip",
+        "install",
+        "--no-index",
+        "--find-links=/wheels",
+        "idna==3.10"
+      ],
+      "timeout_s": 30
+    },
+    {
+      "id": "install",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "exec",
+    {
+      "argv": [
+        "python",
+        "hello.py"
+      ],
+      "timeout_s": 10
+    },
+    {
+      "id": "run",
+      "resource": "b",
+      "status": "pending",
+      "error": null
+    }
+  ],
+  [
+    "events",
+    null,
+    {
+      "seq": 1,
+      "channel": "stdout",
+      "data": "ok\n",
+      "exit_code": null
+    }
+  ],
+  [
+    "events",
+    null,
+    {
+      "seq": 2,
+      "channel": "exit",
+      "data": "",
+      "exit_code": 0
+    }
+  ],
+  [
+    "usage",
+    null,
+    {
+      "cpu_us": 3600000,
+      "ram_mib_us": 14745600000,
+      "stored_mib_us": 0,
+      "spent_u": 57,
+      "held_u": 140,
+      "final": false
+    }
+  ],
+  [
+    "pause",
+    null,
+    {
+      "id": "p",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "inspect",
+    null,
+    {
+      "id": "b",
+      "revision": 2,
+      "state": "PAUSED"
+    }
+  ],
+  [
+    "resume",
+    null,
+    {
+      "id": "r",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "inspect",
+    null,
+    {
+      "id": "b",
+      "revision": 3,
+      "state": "READY"
+    }
+  ],
+  [
+    "terminate",
+    null,
+    {
+      "id": "del",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "terminate",
+    null,
+    {
+      "id": "del",
+      "resource": "b",
+      "status": "succeeded",
+      "error": null
+    }
+  ],
+  [
+    "usage",
+    null,
+    {
+      "cpu_us": 7200000,
+      "ram_mib_us": 29491200000,
+      "stored_mib_us": 14745600000,
+      "spent_u": 114,
+      "held_u": 0,
+      "final": true
+    }
+  ]
+]

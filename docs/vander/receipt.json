@@ -1,0 +1,52 @@
+{
+  "task": "demo-task",
+  "receipt_version": 1,
+  "tariff": "shadow-v1",
+  "cpu_u_per_hour": 25000,
+  "ram_u_per_gib_hour": 8000,
+  "stored_u_per_gib_hour": 150,
+  "attempts": [
+    {
+      "sandbox": "a",
+      "periods": [
+        {
+          "utc_day": "2026-12-31",
+          "cpu_us": 1800000,
+          "ram_mib_us": 7372800000,
+          "stored_mib_us": 0,
+          "gross_u": 28,
+          "refund_u": 28,
+          "absorbed_u": 0,
+          "residual": 1843200000000
+        },
+        {
+          "utc_day": "2027-01-01",
+          "cpu_us": 1800000,
+          "ram_mib_us": 7372800000,
+          "stored_mib_us": 0,
+          "gross_u": 28,
+          "refund_u": 28,
+          "absorbed_u": 0,
+          "residual": 1843200000000
+        }
+      ]
+    },
+    {
+      "sandbox": "b",
+      "periods": [
+        {
+          "utc_day": "2027-01-01",
+          "cpu_us": 7200000,
+          "ram_mib_us": 29491200000,
+          "stored_mib_us": 14745600000,
+          "gross_u": 114,
+          "refund_u": 0,
+          "absorbed_u": 0,
+          "residual": 2211840000000
+        }
+      ]
+    }
+  ],
+  "net_u": 114,
+  "cap_u": 50000
+}

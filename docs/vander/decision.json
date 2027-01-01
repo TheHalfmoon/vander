@@ -1,0 +1,16 @@
+{
+  "date":"2027-01-01",
+  "readiness":[
+    ["Planning","التخطيط","CONDITIONAL GO","Use reviewed scope and resolve remaining evidence gates.","راجع النطاق ونتائج المراجعة قبل التنفيذ."],
+    ["Engineering","الهندسة","CONDITIONAL GO","Offline contracts now. VM work needs origin and host clearance.","ابدأ الاختبارات المحلية. تشغيل الأجهزة مرهون بتوثيق المصدر والمضيف."],
+    ["Pilot","التجربة","HOLD","No verified isolation, watchdog or recovery.","العزل والإيقاف التلقائي والاستعادة لم تُثبت بعد."],
+    ["Commercial","الإطلاق التجاري","HOLD","Weak margins. No validated demand or paid comparison.","الهامش ضعيف والطلب والمقارنة الفعلية غير مثبتين."]
+  ],
+  "next":["W00","W01","W02","W03","W16"],
+  "risk":[
+    ["Unverified custom VMM","مصدر محرك الأجهزة غير مؤكد","rea.md"],
+    ["No KVM timing evidence","لا توجد قياسات فعلية على KVM","bench.md"],
+    ["Unproven spending cutoff","إيقاف الإنفاق لم يثبت عملياً","architecture.md"],
+    ["Negative low-duty contribution","خسارة عند انخفاض استهلاك المعالج","economics.md"]
+  ]
+}
