@@ -153,5 +153,57 @@
     "remaining": "Add continuous storage and aggregate memory evidence, automated independent anchoring and paired settlement recovery.",
     "external_dependency": "Independent host and hardware durability qualification",
     "review_sha": "78324f473a2e36c9f2da54fe76eef8e025d40390"
+  },
+  "R037": {
+    "sha": "3cd908c5edbf55e7c8150aa1df758a1e1c9fd126",
+    "evidence": "engineering/v7/sleep.md",
+    "review_evidence": "engineering/v7/sleep-review.md",
+    "review_sha": "6ed5c3405260c7955e08edaf799a8a1f0407d653",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Diagnose intermittent stop after wake and test abrupt controller death during replacement boot.",
+    "external_dependency": "Independent host and durable storage qualification"
+  },
+  "R038": {
+    "sha": "3cd908c5edbf55e7c8150aa1df758a1e1c9fd126",
+    "evidence": "engineering/v7/vault.md",
+    "review_evidence": "engineering/v7/sleep-review.md",
+    "review_sha": "6ed5c3405260c7955e08edaf799a8a1f0407d653",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Exercise full recovery with independent vault rollback protection and interrupted disposal.",
+    "external_dependency": "Independent custody and managed key qualification"
+  },
+  "R039": {
+    "sha": "0cb0797236d428677f9fe10246f958007e77790d",
+    "evidence": "engineering/v7/jailer.md",
+    "review_evidence": "engineering/v7/isolation-review.md",
+    "review_sha": "6ed5c3405260c7955e08edaf799a8a1f0407d653",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Integrate the separate privileged guardian and qualify two principals and effective device limits.",
+    "external_dependency": "Authorized isolated host and delegated IO subtree"
+  },
+  "R040": {
+    "sha": "336b61703b0c344902aa05e41e1a08c212a79281",
+    "evidence": "engineering/v7/network.md",
+    "review_evidence": "engineering/v7/isolation-review.md",
+    "review_sha": "6ed5c3405260c7955e08edaf799a8a1f0407d653",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Bind namespace and policy evidence to real guest lifecycle and test concurrent traffic.",
+    "external_dependency": "Approved guest egress environment"
   }
 }
