@@ -114,5 +114,18 @@
     "remaining": "none",
     "external_dependency": "none",
     "review_sha": "a5af2af12ad2110d556d1c0270945099420995ce"
+  },
+  "R032": {
+    "sha": "bc7dc96d26c064ba56788f07830623db652123cc",
+    "evidence": "engineering/v7/grants.md",
+    "review_evidence": "engineering/v7/grant-review.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Extend SQLite grants to PostgreSQL and continuous runtime windows with authoritative prepaid funding.",
+    "external_dependency": "Approved funding source and authority",
+    "review_sha": "6510aed36b318c41674188fb6322a7bd0fcb6f1c"
   }
 }
