@@ -15,7 +15,7 @@ On 9467d7c the original restart test passed once in 12.771 s. Three real encrypt
 
 ## Replacement and cancellation
 
-[Recovery tests](../../control/test_wake_recovery.py) kill a disposable controller with SIGKILL after observing a real replacement Firecracker process while the frozen claim is consuming. They require the replacement guardian receipt, empty scope, interrupted ticket, original paused state and retained 600-unit hold. A new controller restores exactly once, verifies the saved result and guest sequence, settles once and releases all holds. The kill point precedes controller acknowledgement. It does not assert a specific internal Firecracker load instruction.
+[Recovery tests](../../control/test_wake_recovery.py) kill a disposable controller with SIGKILL after observing a real replacement Firecracker process while the frozen claim is consuming. They require the replacement guardian receipt, empty scope, interrupted ticket, original paused state and retained 600-unit hold. A new controller restores exactly once, verifies the saved result and guest sequence, settles once and releases all holds. The kill point precedes the durable wake commit. It does not assert a specific internal Firecracker load instruction.
 
 A cancellation injected while the live boot acknowledgement was held originally returned WAKE_FAILED and exposed an empty queue slot before the replacement was fenced. [DurableVM](../../control/sleep.py) now preserves the stop reason and defers completion for a consuming snapshot until fencing. The cancelled command leaves the checkpoint reusable. The next authorized read returned the saved result.
 

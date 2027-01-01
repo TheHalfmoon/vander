@@ -197,13 +197,33 @@ class Wake(unittest.TestCase):
                         raise TimeoutError("cancellation missing")
                 return reply
 
-            with patch.object(Channel, "call", delay):
+            closing, drain = threading.Event(), threading.Event()
+            close = Channel.close
+
+            def wait_for_drain(channel):
+                closing.set()
+                try:
+                    if not drain.wait(6):
+                        raise TimeoutError("drain release missing")
+                finally:
+                    close(channel)
+
+            from clients.vander import APIError
+            with patch.object(Channel, "call", delay), patch.object(Channel, "close", wait_for_drain):
                 op = c.start(box, ["last-result"], 2)
                 try:
                     self.assertTrue(boot.wait(12))
                     c.cancel(op["id"])
+                    release.set()
+                    self.assertTrue(closing.wait(4))
+                    self.assertEqual(c.poll(op["id"])["status"],"pending")
+                    with self.assertRaises(APIError) as busy:
+                        c.start(box, ["last-result"], 2)
+                    self.assertEqual((busy.exception.status,busy.exception.code),(409,"BUSY"))
+                    self.assertEqual(c.usage(box)["held_u"],600)
                 finally:
                     release.set()
+                    drain.set()
                 with self.assertRaisesRegex(RuntimeError, "CANCELLED"):
                     c.wait(op)
             self.assertEqual(c.inspect(box)["state"], "PAUSED")
