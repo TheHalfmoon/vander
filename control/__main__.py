@@ -95,6 +95,7 @@ class Server(ThreadingHTTPServer):
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
         self.lock=threading.Lock()
+        self.unhealthy=False
         self.last=0
         super().__init__(('127.0.0.1',port),Handler)
 
@@ -132,6 +133,7 @@ class Server(ThreadingHTTPServer):
         return sock,addr
 
     def admit(self):
+        need(not self.unhealthy,503,'RECONCILIATION_UNAVAILABLE')
         with self.lock:
             now=time.monotonic()
             while self.times and self.times[0]<now-60:
@@ -141,8 +143,15 @@ class Server(ThreadingHTTPServer):
 
     def service_actions(self):
         if time.monotonic()-self.last>5:
-            self.service.sweep()
-            self.last=time.monotonic()
+            try:
+                self.service.sweep()
+            except Exception:
+                # Keep retrying reconciliation without exposing database details.
+                self.unhealthy=True
+            else:
+                self.unhealthy=False
+            finally:
+                self.last=time.monotonic()
 
 if __name__=='__main__':
     os.umask(0o077)

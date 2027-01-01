@@ -29,6 +29,18 @@ def main():
             except psycopg.errors.InsufficientPrivilege:
                 continue
             raise AssertionError(stmt)
+    if os.environ.get('VANDER_REUSE_TEST')=='1':
+        from .reuse import SerialPostgres
+        cell=SerialPostgres(url,uid(),prices=PRICE,mode='linux-dev',bootstrap=False)
+        try:
+            cell.sweep()
+            prior=cell.conn
+            prior.close()
+            cell.sweep()
+            assert cell.conn is not prior and not cell.conn.closed
+        finally:
+            cell.close()
+        print('PASS reconnect under restricted login')
     result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Measured))
     if not result.wasSuccessful() or result.skipped or result.testsRun<3:
         raise SystemExit(1)
