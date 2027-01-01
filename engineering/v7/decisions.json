@@ -11,5 +11,18 @@
     "remaining": "Qualify witness independence and administrative isolation on an approved host.",
     "external_dependency": "Independent host qualification and external security review",
     "review_sha": "2abbacb52218bd811e8c87808cef2618c21b84cf"
+  },
+  "R028": {
+    "sha": "3424a909900512c8d1b0a8266569d142b4788f5d",
+    "evidence": "engineering/v7/wire.md",
+    "review_evidence": "engineering/v7/wire-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "A",
+    "remaining": "none",
+    "external_dependency": "none",
+    "review_sha": "2fe88f529d0d7fde576cecea0c09baa246f066f9"
   }
 }
