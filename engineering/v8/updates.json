@@ -1,15 +1,15 @@
 {
   "R023": {
-    "sha": "09ba951e10785575208165f170874aa72a1fcf57",
+    "sha": "03851c1523c74e143cbc907abfae1bbc3a61c448",
     "evidence": "engineering/v8/source-reuse.md",
-    "review_sha": "09ba951e10785575208165f170874aa72a1fcf57",
+    "review_sha": "03851c1523c74e143cbc907abfae1bbc3a61c448",
     "review_evidence": "engineering/v8/review23.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "30 Ubuntu checks, repeat inventory, signed upgrade rejection for ten omissions, KVM return",
+    "tests": "30 supply/release cases, ten package omissions, five source-cache controls, signed Ubuntu verification and selective source refill.",
     "remaining": "Verify publisher object selection, linked musl and device_tree 1.1.0 attribution. Check per-file terms and source offers."
   },
   "R032": {
