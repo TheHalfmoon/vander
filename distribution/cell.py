@@ -172,7 +172,11 @@ def vm_action(home, cfg, args, tmp, db, limits):
         (home / "owner").write_text(secrets.token_urlsafe(48))
         if args.restore:
             source, sha = args.restore
-            manage.snapshot(Path(source), db, sha, vm=True)
+            manage.snapshot(Path(source), db, sha, vm=True, ledger=args.ledger, head=args.head)
+    elif action == "erase-credential":
+        from distribution.deletion import erase
+        print(erase(db, args.ledger, args.head, args.credential))
+        return
     elif action == "backup":
         manage.snapshot(db, args.destination, vm=True)
         print(manage.checksum(args.destination))
@@ -219,6 +223,8 @@ def operate(home, cfg, args, tmp):
     action = args.action
     db = database(home, cfg)
     mode = cfg["mode"]
+    if action == "erase-credential":
+        check(mode == VM, "Credential erasure requires VM backend")
     check(mode in MODES, "Unsupported backend")
     if mode != VM and (action == "rollback" or (action == "upgrade" and not args.from_v2)):
         return upgrade.transition(home, cfg, args, tmp, db, stage, verify, preflight, publish)
@@ -329,7 +335,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="action", required=True)
     for name in ("setup", "sign", "upgrade", "rollback", "serve", "diagnose", "health",
-                 "backup", "export", "drain", "uninstall"):
+                 "backup", "export", "drain", "uninstall", "erase-credential"):
         p = sub.add_parser(name)
         if name != "sign":
             p.add_argument("home", type=Path)
@@ -354,6 +360,11 @@ def main():
             p.add_argument("--retention", type=int, default=3600)
             p.add_argument("--restore", nargs=2, metavar=("BACKUP", "DIGEST"))
             p.add_argument("--guided", action="store_true")
+        if name in ("setup", "erase-credential"):
+            p.add_argument("--ledger", type=Path, required=name == "erase-credential")
+            p.add_argument("--head", required=name == "erase-credential")
+        if name == "erase-credential":
+            p.add_argument("credential")
         if name in ("backup", "export"):
             p.add_argument("destination", type=Path)
         if name == "uninstall":
@@ -376,6 +387,9 @@ def main():
                    template="python-v1")
         check((args.mode == VM) == bool(args.assets), "Only firecracker-dev requires --assets")
         check(args.mode == VM or args.vm_idle is None, "Idle policy requires VM backend")
+        restore_vm = args.mode == VM and args.restore is not None
+        check((args.ledger is not None) == (args.head is not None) == restore_vm,
+              "Supply --ledger and --head only for VM restore")
         if args.mode == VM:
             cfg.update(vm_idle=args.vm_idle, assets=str(args.assets.resolve(strict=True)), cap=args.cap, template="summary-v1")
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:

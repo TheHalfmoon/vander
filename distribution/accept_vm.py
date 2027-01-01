@@ -7,6 +7,8 @@ import select
 import shutil
 import signal
 import socket
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -15,8 +17,9 @@ import zipfile
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 if __package__:
-    from . import manage
+    from . import deletion, manage
 else:
+    import deletion
     import manage
 
 
@@ -60,7 +63,7 @@ def exercise(root, assets, package, setup_only):
             target.writestr(entry, raw)
     cli("sign", "drift.zip", "drift.json", "private", "2")
     (root / "private").unlink()
-    setup = ["public", "--workers", "2", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
+    setup = ["public", "--workers", "2", "--slots", "3", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
     cli("setup", "node", "previous.zip", "1.json", *setup, reject=True)
     installed = json.loads((root / "node/cell.json").read_text())
@@ -98,7 +101,12 @@ if not restoring:
                           ('projects',dict(org='team',project='measure')),
                           ('tasks',dict(org='team',project='measure',task='trial',agent='reviewer'))]:
         admin.request('POST','/'+route,body=dict(fields,cap_u=6000),key=uuid.uuid4().hex)
+if not restoring:
+    extra = admin.issue('measure','trial',scopes=['read'],ttl_s=180)
+    admin.revoke(extra['id'])
 key = admin.issue('measure','trial',scopes=['read','run','stop','files','fork'],ttl_s=180)
+if not restoring:
+    Path("erase-id").write_text(key["id"])
 try:
     os.environ['VANDER_KEY'] = key['token']
     user = Client(key['token'],url)
@@ -120,6 +128,14 @@ try:
             try:
                 if summary(user,child) != first or summary(user,child,SECOND) != expected(SECOND,2):
                     raise RuntimeError("child checkpoint")
+                sibling = user.fork(parent,**opts)["resource"]
+                try:
+                    if summary(user,sibling) != first or summary(user,sibling,[19]) != expected([19],2):
+                        raise RuntimeError("sibling checkpoint")
+                    if summary(user,child) != expected(SECOND,2) or summary(user,sibling) != expected([19],2):
+                        raise RuntimeError("sibling isolation")
+                finally:
+                    user.stop(sibling)
                 user.resume(parent)
                 if summary(user,parent) != first or user.read(parent,"data.json") == user.read(child,"data.json"):
                     raise RuntimeError("write isolation")
@@ -128,7 +144,7 @@ try:
     receipt = user.receipt("trial")
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
-            or len(receipt['attempts']) != (3 if restoring else 2)
+            or len(receipt['attempts']) != (4 if restoring else 3)
             or user.request('GET','/balance')['held_u'] != 0):
         raise RuntimeError("settlement mismatch")
     if not restoring:
@@ -154,12 +170,28 @@ finally:
     config.write_text(json.dumps(installed))
     cli("drain", "node")
     sha = cli("backup", "node", "snapshot.db")
+    head = deletion.initialize(root / "ledger.db")
+
+    def digests(path):
+        with closing(sqlite3.connect((root / path).as_uri() + "?mode=ro", uri=True)) as conn:
+            return dict(conn.execute("SELECT id,digest FROM credentials"))
+
+    if not setup_only:
+        credential = (root / "erase-id").read_text()
+        previous = digests("snapshot.db")
+        manage.check(len(previous) >= 2 and len(previous[credential]) == 64, "credential fixture")
+        head = cli("erase-credential", "node", credential, "--ledger", "ledger.db", "--head", head)
+        previous[credential] = "erased/" + credential
+        manage.check(digests("node/data.db") == previous, "erasure failed")
     cli("upgrade", "node", "drift.zip", "drift.json", reject=True)
     manage.check(json.loads((root / "node/cell.json").read_text()) == installed, "drift changed active release")
     cli("upgrade", "node", "release.zip", "2.json")
     cli("rollback", "node", reject=True)
     cli("upgrade", "node", "previous.zip", "1.json", reject=True)
-    cli("setup", "restored", "release.zip", "2.json", *setup, "--restore", "snapshot.db", sha)
+    cli("setup", "restored", "release.zip", "2.json", *setup, "--restore", "snapshot.db", sha,
+        "--ledger", "ledger.db", "--head", head)
+    if not setup_only:
+        manage.check(digests("restored/data.db") == previous, "credential resurrection or data loss")
     manage.check(owner != (root / "restored/owner").read_text(), "owner not rotated")
     before = json.loads(cli("diagnose", "node"))
     after = json.loads(cli("diagnose", "restored"))

@@ -8,7 +8,7 @@ import sqlite3
 import subprocess
 import tempfile
 import zipfile
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,7 @@ GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
 GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"
 GROUPS["supply"] += " provenance.py inventory.py runtime.spdx.json notices.txt test_provenance.py"
+GROUPS["distribution"] += " deletion.py test_deletion.py"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
@@ -50,7 +51,7 @@ REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "co
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
 
 
-REQUIRED.update({"distribution/upgrade.py", "supply/provenance.py", "supply/runtime.spdx.json", "supply/notices.txt",
+REQUIRED.update({"distribution/deletion.py", "distribution/upgrade.py", "supply/provenance.py", "supply/runtime.spdx.json", "supply/notices.txt",
                  "supply/firecracker/THIRD-PARTY", "runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
                  "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
@@ -288,13 +289,20 @@ def validate_db(db, legacy=False, vm=False):
           'Workspace data remains')
 
 
-def snapshot(source, dest, expected=None, *, migrate_v2=False, vm=False):
+def snapshot(source, dest, expected=None, *, migrate_v2=False, vm=False, ledger=None, head=None):
     check(not (vm and migrate_v2), "Cannot convert an existing backend to a VM cell")
     check(source.is_file() and not source.is_symlink(), "Regular file required")
     check(not dest.exists() and not dest.is_symlink(), "Destination must be new")
     check(not any(Path(str(dest) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
           "Database sidecar exists at destination")
-    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+    guard = nullcontext()
+    if vm and expected is not None:
+        check(ledger is not None and head, "VM restore requires deletion ledger and trusted head")
+        from distribution.deletion import recovery
+        guard = recovery(ledger, head, expected)
+    else:
+        check(ledger is None and head is None, "Ledger only applies to VM restore")
+    with guard as replay, tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         candidate = Path(tmp) / "candidate.sqlite"
         if expected is not None:
             detached = Path(tmp) / "detached.sqlite"
@@ -313,6 +321,8 @@ def snapshot(source, dest, expected=None, *, migrate_v2=False, vm=False):
                 if expected is not None:
                     with db:
                         db.execute("UPDATE credentials SET revoked=1")
+                    if replay is not None:
+                        replay(db)
                     validate_db(db, vm=vm)
         os.chmod(candidate, 0o600)
         os.link(candidate, dest)  # Atomic, no overwrite. Requires hard link support.
