@@ -19,6 +19,9 @@ class Catalog(unittest.TestCase):
         args=dict(project='example',task='job',agent='runner',cap_u=700)
         with self.assertRaisesRegex(Problem,'PROJECT'):
             self.add('tasks',org='second',**args)
+        from .operator import provision
+        with self.assertRaisesRegex(Problem,'CONFLICT'):
+            provision(self.s,'orphan','example','other','second',700)
         self.add('tasks',org='first',**args)
         with self.assertRaisesRegex(Problem,'CONFLICT'):
             self.add('tasks',org='first',**args)
@@ -37,3 +40,33 @@ class Catalog(unittest.TestCase):
             run(300)
         with self.assertRaisesRegex(Problem,'BUDGET'):
             self.add('projects',org='one',project='new',cap_u=251)
+
+    def test_statement(self):
+        import os,threading
+        from .__main__ import Server
+        from .evidence import verify
+        from clients.vander import Client,APIError
+        secret=os.urandom(32)
+        with Server(self.s,statement_key=secret) as server:
+            thread=threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                url='http://127.0.0.1:'+str(server.server_port)
+                owner=Client(self.s.owner,url)
+                for path,body in [('organizations',dict(org='one')),('projects',dict(org='one',project='foo')),
+                                  ('tasks',dict(org='one',project='foo',task='sample',agent='sample'))]:
+                    self.add(path,**body,cap_u=1000)
+                c=Client(owner.issue('foo','sample')['token'],url)
+                path='/tasks/sample/statement'
+                with c.sandbox(task='sample',budget_u=500):
+                    with self.assertRaises(APIError):
+                        owner.request('GET',path)
+                with self.assertRaises(APIError):
+                    c.request('GET',path)
+                document=owner.request('GET',path)
+                self.assertEqual(verify(document,'sample',secret),c.receipt('sample')['net_u'])
+                with self.assertRaises(Problem):
+                    verify(document,'sample',os.urandom(32))
+            finally:
+                server.shutdown()
+                thread.join()

@@ -17,6 +17,8 @@ def provision(s,task,project,agent,org,cap):
     with s.tx() as db:
         need(not db.execute("""SELECT 1 FROM tasks WHERE id=? OR (project=? AND org<>?)
             OR (agent=? AND (project<>? OR org<>?))""",(task,project,org,agent,project,org)).fetchone(),409,'CONFLICT')
+        need(not db.execute("""SELECT 1 FROM audit WHERE actor='owner' AND action='project-parent'
+            AND resource LIKE ? AND resource<>?""",('%/'+project,org+'/'+project)).fetchone(),409,'CONFLICT')
         s.seed(db,task,project,agent,org,cap)
         s.audit(db,'operator','provision',task)
 

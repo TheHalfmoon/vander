@@ -1,5 +1,7 @@
 """Loopback engineering server. Optional fixed Linux fixture."""
 import argparse
+import re
+import secrets
 import json
 import os
 import threading
@@ -32,6 +34,14 @@ class Handler(BaseHTTPRequestHandler):
         size=int(self.headers.get('Content-Length','0'))
         need(0<=size<=400000 and 'Transfer-Encoding' not in self.headers,413,'SIZE')
         data=json.loads(self.rfile.read(size).decode('utf8')) if size else {}
+        statement=re.fullmatch(r'/v1/tasks/([a-z0-9-]{1,48})/statement',u.path)
+        if statement:
+            from .evidence import export
+            need(self.command=='GET' and not size and not u.query,405,'METHOD')
+            service=self.server.service
+            need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
+            need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
+            return 200,json.dumps(export(service,statement[1],self.server.statement_key)).encode(),'application/json'
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
             dict(parse_qsl(u.query,max_num_fields=10)))
@@ -91,7 +101,10 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=do_DELETE=do_PUT=dispatch
 
 class Server(ThreadingHTTPServer):
-    def __init__(self,service,port=0):
+    def __init__(self,service,port=0,*,statement_key=None):
+        if statement_key is not None:
+            need(type(statement_key) is bytes and len(statement_key)==32,400,'SIGNING_KEY')
+        self.statement_key=statement_key
         self.service=service
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
@@ -203,7 +216,8 @@ if __name__=='__main__':
         from .linux import run
         run('check')
         service.linux=True
-    with Server(service,args.port) as server:
+    signing=os.environ.pop('VANDER_STATEMENT_HEX',None)
+    with Server(service,args.port,statement_key=bytes.fromhex(signing) if signing is not None else None) as server:
         print('Vander '+service.mode+' listening on http://127.0.0.1:'+str(server.server_port),flush=True)
         try:
             server.serve_forever()
