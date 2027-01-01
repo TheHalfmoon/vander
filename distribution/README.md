@@ -71,3 +71,21 @@ Use the backup command's separately retained digest. The backup uses SQLite's co
 For upgrade install release-B side by side. Exercise release-B on a separate restored database while keeping release-A and its database unchanged. Validate with isolated probes, then switch manually while stopped. For rollback before admitting new writes, restart release-A on the original database. If any new activity occurred, freeze both, preserve the records and reconcile every intervening debit, deletion and revocation before choosing a database. No automatic cross-version migrations or post-cutover replay. The test proves switching between two compatible packages, not recovery from arbitrary schema changes.
 
 Restoration is a quarantine step. Keep dispatch disabled, review pending outbox rows, reconcile totals against independent records and replay deletion requests before using restored data. Database checks alone cannot establish freshness. Backup files can contain sensitive identifiers, digests, audit entries and operation history. No built-in encryption, automatic expiration or physical erasure. Inventory all copies, retain only through the approved rollback window and retire them under your storage and key-disposal policy.
+
+## Adjacent SQLite migration from ef1b262
+
+That release predates the signed launcher. Stop admissions, drain all jobs and sandboxes, revoke keys and stop every writer under the previous release. Retain the stopped V2 installation and create a detached SQLite backup with the previous backup tool. Protect its digest separately. Obtain the new trusted bootstrap scripts, public key and signed release as described above. Run under the same private operator account, choosing a fresh destination.
+
+```sh
+python3 -I -B cell.py setup new-home v3.zip v3.json public --from-v2 --restore drained.db "$TRUSTED_SHA256"
+python3 -I -B cell.py diagnose new-home
+python3 -I -B cell.py backup new-home verified.db
+```
+
+Choose the original backend via `--mode`. The signed manifest authenticates application bytes. The operator must independently authenticate the backup digest. Only the exact historical schema and immutable triggers are supported. The importer rejects sidecars, unrevoked credentials, unfinished work, leftover workspace contents, inconsistent balances and legacy refunds. Pending outbox rows remain pending. New tables and triggers are added on a private copy. Historical journal entries remain unchanged. No synthetic hold movements are created. Legacy tasks remain ineligible for statement archival when movement evidence is absent. Use new tasks for archival.
+
+For an already managed cell carrying a signed prior schema package, use `upgrade HOME v3.zip v3.json --from-v2` under the launcher lock. The old signed schema and adjacent sequence are checked. Activation switches the configuration to data-v3.db after validating its copy. The old data.db stays untouched. A failure before publication leaves the old configuration active. Preserve any unreferenced candidate for inspection.
+
+Before cutover compare ledger totals, revoked keys and backup evidence. If validation fails, leave the new installation offline and restart only the stopped V2 installation with its original files. Once new writes are accepted, repair forward. The launcher refuses cross-schema rollback. Never replay the prior installation over newer data. Explicit uninstall deletes managed copies, so retain an independent backup.
+
+Run `python3 -B -m unittest distribution.test_cell distribution.test_release`. The migration test constructs a populated historical schema fixture and a separately signed managed fixture. It checks refusal cases, unchanged source digest, ledger equality, revoked credentials, missing movement rejection and rollback refusal. It does not run the old server or exercise live PostgreSQL migration.

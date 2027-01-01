@@ -27,6 +27,11 @@ class Fixture(Service):
 
     def read(self, db, path, task, scopes, q):
         result = super().read(db, path, task, scopes, q)
+        mutation = os.getenv("VANDER_JOURNEY_MUTATION")
+        if mutation == "charge" and path.endswith("/usage") and result["final"]:
+            result["spent_u"] += 1
+        if mutation == "revision" and isinstance(result, dict) and result.get("state") == "PAUSED":
+            result["revision"] += 1
         if path.endswith("/events") and result and result[0]["data"]=="ok\n":
             if self.fault == "expired":
                 raise Problem(410, "GONE")
@@ -37,6 +42,18 @@ class Fixture(Service):
         return result
 
 
+class JourneyClient(Client):
+    def stop(self, box, key=None):
+        key = key or uid()
+        first = super().stop(box, key)
+        assert first == dict(STEPS[14][2], id=first["id"], resource=box)
+        before = self.receipt("demo-task")
+        replay = super().stop(box, key)
+        assert replay == dict(STEPS[15][2], id=first["id"], resource=box)
+        assert self.receipt("demo-task") == before, "duplicate termination changed receipt"
+        return first
+
+
 def python_case(c, mode):
     start = time.monotonic()
     elapsed = 0
@@ -44,7 +61,9 @@ def python_case(c, mode):
     file = STEPS[4][1]
     try:
         with c.sandbox(**STEPS[1][1]) as box:
-            revision = c.inspect(box)["revision"]
+            state = c.inspect(box)
+            assert state == dict(STEPS[3][2], id=box)
+            revision = state["revision"]
             key = uid()
 
             def write():
@@ -63,8 +82,11 @@ def python_case(c, mode):
                 raise TimeoutError("injected timeout")
             assert events == [s[2] for s in STEPS[7:9]], "echo parity"
             assert list(c.events(op["id"],1)) == events[1:]
-            c.pause(box)
-            c.resume(box)
+            assert c.usage(box) == CONFIG["activeUsage"]
+            for action, index in ((c.pause,10),(c.resume,12)):
+                change = action(box)
+                assert change == dict(STEPS[index][2], id=change["id"], resource=box)
+                assert c.inspect(box) == dict(STEPS[index+1][2], id=box), "revision parity"
             assert write()["id"] == original["id"]
             outcome = "exit"
     except APIError as exc:
@@ -113,7 +135,7 @@ def run():
     if not __debug__:
         raise RuntimeError("assertions required")
     with tempfile.TemporaryDirectory() as tmp:
-        service = Fixture(Path(tmp)/"test.db",uid())
+        service = Fixture(Path(tmp)/"test.db",uid(),clock=lambda:1800000000)
         with Server(service) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
@@ -129,15 +151,21 @@ def run():
                     for mode in CONFIG["cases"]:
                         service.fault = mode
                         for language in ("python","typescript"):
-                            result = (python_case(c,mode) if language=="python" else
+                            result = (python_case(JourneyClient(key["token"],url),mode) if language=="python" else
                                       json.loads(child(["node","--experimental-strip-types",
                                                         "clients/journey.ts",mode],env)))
                             box = result.pop("box")
                             assert result["outcome"]==mode
                             usage = c.usage(box)
-                            assert usage["final"] and usage["held_u"]==0
+                            assert usage == CONFIG["finalUsage"], "charge parity"
+                            assert c.inspect(box) == dict(id=box,state="TERMINATED",
+                                                         revision=CONFIG["terminalRevision"][mode])
                             receipt = c.receipt("demo-task")
-                            assert sum(a["sandbox"]==box for a in receipt["attempts"])==1
+                            periods, = [a["periods"] for a in receipt["attempts"] if a["sandbox"]==box]
+                            period, = periods
+                            assert period["gross_u"] == usage["spent_u"] and period["refund_u"]==0
+                            assert all(period[k]==usage[k] for k in ("cpu_us","ram_mib_us","stored_mib_us"))
+                            assert receipt["net_u"] == (len(rows)+1)*usage["spent_u"]
                             rows.append(dict(language=language,**result))
                     service.fault = "exit"
                     print(json.dumps(dict(rows=rows,checks=scoped_checks(c,env))))

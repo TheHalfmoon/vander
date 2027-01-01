@@ -102,18 +102,51 @@ def install(package, dest, expected):
             f.write(data)
 
 
-def validate_db(db):
+V2_SCHEMA = "6866310273bfe4f6acfe80c3b325d5296a64fbe6ced8338708a60a84077fcb8f"
+
+
+def check_v2(schema):
+    check(hashlib.sha256(schema.replace(b"\r\n", b"\n")).hexdigest() == V2_SCHEMA,
+          "Expected ef1b262 schema")
+
+
+def schema_sql(legacy=False):
+    sql = (ROOT / "control/schema.sql").read_text("utf8")
+    if legacy:
+        added = tuple("CREATE TABLE IF NOT EXISTS " + name + " " for name in
+                      ("movements", "credits", "statements", "deliveries"))
+        sql = "".join(line for line in sql.splitlines(True)
+                      if not line.startswith(added + ("CREATE VIEW IF NOT EXISTS postings ",)))
+        check_v2(sql.encode())
+    return sql
+
+
+def initialize(db, legacy=False):
+    db.executescript(schema_sql(legacy))
+    tables = ("journal", "samples", "audit")
+    if not legacy:
+        tables += ("movements", "statements", "credits")
+    for table in tables:
+        for action in ("UPDATE", "DELETE"):
+            db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
+
+
+def validate_db(db, legacy=False):
     db.execute("PRAGMA trusted_schema=OFF")
     check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "Damaged database")
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
-        fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
-        for table in ('journal','samples','audit','movements','statements','credits'):
-            for action in ('UPDATE','DELETE'):
-                fixture.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
+        initialize(fixture, legacy)
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
         check(db.execute(sql).fetchall() == fixture.execute(sql).fetchall(), "Schema mismatch")
     check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
+    if legacy:
+        check(not db.execute("SELECT 1 FROM credentials WHERE revoked!=1").fetchone(), "Drain credentials first")
+        check(not db.execute("""SELECT 1 FROM journal WHERE debit<0 OR reason='refund'
+                              OR id LIKE 'refund/%'""").fetchone(), "Legacy refunds require manual reconciliation")
+        check(not db.execute("""SELECT 1 FROM jobs WHERE state NOT IN ('succeeded','failed')
+                              OR payload IS NOT NULL UNION ALL SELECT 1 FROM sleepers""").fetchone(),
+              "Legacy work unfinished")
     check(not db.execute("SELECT 1 FROM boxes WHERE state!='TERMINATED' OR hold_day IS NOT NULL").fetchone(),
           "Drain and terminate all sandboxes first")
     check(not db.execute("SELECT 1 FROM budgets WHERE held!=0 OR spent<0 OR spent>cap").fetchone(),
@@ -141,7 +174,7 @@ def validate_db(db):
           'Workspace data remains')
 
 
-def snapshot(source, dest, expected=None):
+def snapshot(source, dest, expected=None, *, migrate_v2=False):
     check(source.is_file() and not source.is_symlink(), "Regular file required")
     check(not dest.exists() and not dest.is_symlink(), "Destination must be new")
     check(not any(Path(str(dest) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
@@ -158,6 +191,9 @@ def snapshot(source, dest, expected=None):
         with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
             with closing(sqlite3.connect(candidate)) as db:
                 src.backup(db)
+                if migrate_v2:
+                    validate_db(db, legacy=True)
+                    initialize(db)
                 validate_db(db)
                 if expected is not None:
                     with db:

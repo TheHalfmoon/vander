@@ -1,5 +1,15 @@
 {
   "source": "docs/vander/journey.json",
+  "profile": "simulation-v1",
+  "activeUsage": {
+    "cpu_us": 1000000, "ram_mib_us": 8192000000, "stored_mib_us": 0,
+    "spent_u": 24, "held_u": 140, "final": false
+  },
+  "finalUsage": {
+    "cpu_us": 1000000, "ram_mib_us": 8192000000, "stored_mib_us": 0,
+    "spent_u": 24, "held_u": 0, "final": true
+  },
+  "terminalRevision": {"exit": 4, "timeout": 2, "expired": 2},
   "cases": ["exit", "timeout", "expired"],
   "scopedChecks": ["cli-replay", "mcp-progress", "mcp-deny"]
 }

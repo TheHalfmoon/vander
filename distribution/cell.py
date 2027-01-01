@@ -102,8 +102,14 @@ def preflight(mode, tmp, limits):
     return Service, Server
 
 
+def database(home, cfg):
+    name = cfg.get("database", "data.db")
+    check(name in ("data.db", "data-v3.db"), "Invalid database generation")
+    return home / name
+
+
 def diagnostics(home, cfg, live):
-    with closing(sqlite3.connect((home / "data.db").as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(sqlite3.connect(database(home, cfg).as_uri() + "?mode=ro", uri=True)) as db:
         check(db.execute("PRAGMA quick_check").fetchall() == [("ok",)], "Database damaged")
         check(db.execute("SELECT backend FROM profile").fetchall() == [(cfg["mode"],)], "Backend mismatch")
         report = dict(mode=cfg["mode"], sequence=cfg["active"]["sequence"],
@@ -143,16 +149,17 @@ def operate(home, cfg, args, tmp):
     manage.install(home / (release["sha"] + ".zip"), root, release["sha"])
     manage.ROOT = root
     sys.path.insert(0, str(root))
-    db = home / "data.db"
+    db = database(home, cfg)
     mode = cfg["mode"]
     from control.policy import Limits
     limits = Limits(**cfg["limits"])
     if action == "setup":
+        check(not args.from_v2 or args.restore, "Supply a detached V2 backup and trusted digest")
         Service, _ = preflight(mode, tmp, limits)
         (home / "owner").write_text(secrets.token_urlsafe(48))
         if args.restore:
             source, sha = args.restore
-            manage.snapshot(Path(source), db, sha)
+            manage.snapshot(Path(source), db, sha, migrate_v2=args.from_v2)
         Service(db, (home / "owner").read_text(), cap=args.cap, mode=mode,
                 bootstrap=not args.restore, limits=limits)
         publish(home, cfg)
@@ -165,8 +172,22 @@ def operate(home, cfg, args, tmp):
     if action in ("upgrade", "rollback"):
         Service, _ = preflight(mode, tmp, limits)
         copy = tmp / "test.db"
-        manage.snapshot(db, copy)
+        migrate = action == "upgrade" and args.from_v2
+        if migrate:
+            previous = cfg["previous"]
+            verify(cfg["key"], previous)
+            check(db.name == "data.db" and release["sequence"] == previous["sequence"] + 1,
+                  "Only adjacent upgrades from the original cell")
+            old = home / (previous["sha"] + ".zip")
+            check(manage.checksum(old) == previous["sha"], "Prior package changed")
+            with manage.zipfile.ZipFile(old) as package:
+                check(package.getinfo("control/schema.sql").file_size < 65536, "Oversized schema")
+                manage.check_v2(package.read("control/schema.sql"))
+        manage.snapshot(db, copy, migrate_v2=migrate)
         Service(copy, secrets.token_hex(32), mode=mode, bootstrap=False, limits=limits).sweep()
+        if migrate:
+            cfg.update(database="data-v3.db", previous=None)
+            manage.snapshot(copy, database(home, cfg))
         publish(home, cfg)
         print("Activated", release["sequence"])
         return
@@ -189,7 +210,7 @@ def operate(home, cfg, args, tmp):
                 pass
     elif action == "uninstall":
         manage.snapshot(db, tmp / "check.db")
-        managed = {"data.db", "lock", "owner", "cell.json"}
+        managed = {"data.db", "lock", "owner", "cell.json", db.name}
         files = list(home.iterdir())
         check(all(p.is_file() and not p.is_symlink() and
                   (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
@@ -214,6 +235,8 @@ def main():
         if name == "sign":
             p.add_argument("private", type=Path)
             p.add_argument("sequence", type=int)
+        if name in ("setup", "upgrade"):
+            p.add_argument("--from-v2", action="store_true")
         if name == "setup":
             p.add_argument("public", type=Path)
             p.add_argument("--mode", choices=MODES, default="simulation")

@@ -55,3 +55,15 @@ class Economics(unittest.TestCase):
         self.assertGreater(byoc['margin_bp'], 3000)
         self.assertGreater(license['margin_bp'], 3000)
         self.assertLess(escalated['margin_bp'], 0)
+
+    def test_rate_context(self):
+        from economics.prices import SOURCES,BASIS,matches_reference
+        for vendor,(url,*rates) in SOURCES.items():
+            tier,region,*units=BASIS[vendor]
+            lines=list(zip(units,rates,strict=True))
+            args=[vendor,url,tier,region,'USD',lines]
+            self.assertTrue(matches_reference(*args))
+            for i in range(1,6):
+                bad=args.copy()
+                bad[i]='other' if i!=5 else [('other',rates[0])]+lines[1:]
+                self.assertFalse(matches_reference(*bad))

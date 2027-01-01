@@ -31,6 +31,9 @@ class Cell(unittest.TestCase):
             files["README.md"] += b"\nrevision\n"
             manage.bundle(files, self.root / f"{version}.zip")
             self.cli("sign", f"{version}.zip", f"{version}.json", "private", str(version))
+        files["control/schema.sql"] = manage.schema_sql(True).encode()
+        manage.bundle(files, self.root / "legacy.zip")
+        self.cli("sign", "legacy.zip", "legacy.json", "private", "1")
         (self.root / "private").unlink()
 
     def cmd(self, *args):
@@ -73,6 +76,69 @@ class Cell(unittest.TestCase):
         self.cli("uninstall", "home", ok=False)
         self.cli("uninstall", "home", "--delete-data")
         self.assertFalse((self.root / "home").exists())
+
+    def test_adjacent(self):
+        from contextlib import closing
+        import sqlite3
+        sys.path.insert(0, str(manage.ROOT))
+        from control.service import Service
+        from control.operator import drain
+        from control.evidence import archive
+        from control.store import Problem
+        old = self.root / "legacy.db"
+        owner = "a" * 64
+        service = Service(old, owner)
+        token = service.request("POST", "/v1/keys", owner, dict(
+            project="demo", task="demo-task", scopes=["run"], ttl_s=600), "key")[1]["token"]
+        box = service.request("POST", "/v1/sandboxes", token, dict(
+            task="demo-task", template="python-v1", ttl_s=600, budget_u=500), "start")[1]["resource"]
+        service.request("POST", "/v1/sandboxes/"+box+"/commands", token,
+                        dict(argv=["pwd"], timeout_s=1), "pwd", '"1"')
+        drain(service)
+        # Produce the exact historical schema with a non-zero synthetic debit.
+        with closing(sqlite3.connect(old)) as db:
+            db.execute("DROP VIEW postings")
+            for table in ("credits", "statements", "deliveries", "movements"):
+                db.execute("DROP TABLE " + table)
+            manage.validate_db(db, legacy=True)
+            ledger = db.execute("SELECT * FROM journal ORDER BY id").fetchall()
+        sha = manage.checksum(old)
+        args = ("setup", "home", "2.zip", "2.json", "public", "--from-v2", "--restore")
+        for i, sql in enumerate(("UPDATE credentials SET revoked=0",
+                                 "UPDATE boxes SET state='READY'",
+                                 "CREATE TABLE unexpected(id)",
+                                 "INSERT INTO journal SELECT 'refund/test',box,day,0,0,-1,'refund' FROM journal LIMIT 1")):
+            bad = self.root / f"bad{i}.db"
+            shutil.copyfile(old, bad)
+            with closing(sqlite3.connect(bad)) as db:
+                db.execute(sql)
+                db.commit()
+            self.cli(*args, bad.name, manage.checksum(bad), ok=False)
+            self.assertFalse((self.root / "home").exists())
+        self.cli(*args, old.name, sha)
+        self.assertEqual(manage.checksum(old), sha)
+        new = self.root / "home/data.db"
+        with closing(sqlite3.connect(new)) as db:
+            manage.validate_db(db)
+            self.assertEqual(db.execute("SELECT * FROM journal ORDER BY id").fetchall(), ledger)
+            self.assertEqual(db.execute("SELECT revoked FROM credentials").fetchall(), [(1,)])
+        with self.assertRaisesRegex(Problem, "HISTORY"):
+            archive(Service(new, owner, bootstrap=False), "demo-task", b"x"*32)
+        self.cli("rollback", "home", ok=False)
+        # Managed legacy fixture. The historical release itself predates this launcher.
+        home = self.root / "managed"
+        home.mkdir(mode=0o700)
+        legacy = json.loads((self.root / "legacy.json").read_bytes())
+        cfg = json.loads((self.root / "home/cell.json").read_bytes())
+        cfg.update(active=legacy, highest=1)
+        (home / "cell.json").write_text(json.dumps(cfg))
+        shutil.copyfile(old, home / "data.db")
+        shutil.copyfile(self.root / "legacy.zip", home / (legacy["sha"]+".zip"))
+        self.cli("upgrade", "managed", "2.zip", "2.json", "--from-v2")
+        self.assertEqual(manage.checksum(home / "data.db"), sha)
+        self.assertEqual(json.loads(self.cli("diagnose", "managed"))["net_u"], 12)
+        self.cli("backup", "managed", "updated.db")
+        self.cli("rollback", "managed", ok=False)
 
     def test_reject_tamper(self):
         altered = json.loads((self.root / "1.json").read_bytes())

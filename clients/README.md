@@ -70,6 +70,10 @@ For MCP, provision a dedicated task and scoped key. Set VANDER_BOX to its sandbo
 
 ## W09 journey replay
 
+The simulation-v1 fixture fixes the clock to one UTC day. Each of the two commands contributes 500,000 CPU µs and 4,096,000,000 MiB·µs of RAM. Cumulative rounding gives 24 µUSD. Pausing and terminating incur no further simulator charge. These explicit totals supersede the planning fixture's illustrative 57 and 114 µUSD for simulator checks only. Both SDKs compare READY → PAUSED → READY revisions 1 → 2 → 3 to the original journey and verify terminal revision 4 (2 on early failure). Replaying termination with the same key must preserve operation identity and the entire receipt. The harness independently checks gross, refund, resource counters and cumulative task net.
+
+With Ubuntu Node 24.15.0, setting VANDER_JOURNEY_MUTATION to `charge` added one µUSD to final usage and failed at charge parity. Setting it to `revision` advanced the paused revision by one and failed at revision parity. Removing the mutation and rerunning uncached passed all six cases in 1.63 s.
+
 Run `go test -v -count=1 ./clients -run TestJourney` from the root with Go 1.23+, Python 3.11+ and a Node 24 build supporting TypeScript. Set VANDER_TEST_PYTHON to the Python executable if python3 is unavailable. That process must find Node on PATH. For the negative control, set VANDER_JOURNEY_MUTATION=echo for one run. Expect an echo parity failure. Clear it and rerun uncached. With WSL Go invoking Windows Python, forward VANDER_JOURNEY_MUTATION through WSLENV.
 
 The harness uses [original inputs and expected output](../docs/vander/journey.json) and [case selection](testdata/journey.json). A disposable HTTP service runs the simulator. Both SDKs check normal output, a timeout frame and HTTP 410 GONE. The latter two are injected after the service authorizes the stream. Each case must release holds and appear exactly once in a final receipt. The test also runs the CLI and a separate stdio MCP process with a scoped credential, verifies progress and denies access to another sandbox on the same task.

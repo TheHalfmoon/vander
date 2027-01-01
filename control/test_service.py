@@ -200,3 +200,25 @@ class Commands(unittest.TestCase):
         self.assertGreaterEqual(compact(self.s)['requests'],1)
         with self.assertRaisesRegex(Problem,'AUTH'):
             self.get('balance')
+
+    def test_each_ancestor(self):
+        with self.s.tx() as db:
+            row=db.execute('SELECT * FROM tasks WHERE id=?',(self.task,)).fetchone()
+            org=row['org']
+            period=day(self.now)
+            for date in [period,period[:7]]:
+                db.execute('INSERT INTO budgets(id,cap) VALUES(?,250)',('period/'+org+'/'+date,))
+        for target in ('task/'+self.task,'project/'+self.project,'agent/'+row['agent'],
+                       'org/'+org,'wallet/'+org,'period/'+org+'/'+period,'period/'+org+'/'+period[:7]):
+            with self.subTest(target=target):
+                with self.s.tx() as db:
+                    db.execute('UPDATE budgets SET cap=139 WHERE id=?',(target,))
+                with self.assertRaisesRegex(Problem,'BUDGET'):
+                    self.call(data=self.spec)
+                with self.s.tx() as db:
+                    self.assertFalse(db.execute('SELECT 1 FROM boxes WHERE task=?',(self.task,)).fetchone())
+                    db.execute('UPDATE budgets SET cap=250 WHERE id=?',(target,))
+        bid=self.call(data=dict(self.spec,budget_u=140))['resource']
+        self.call('/'+bid+'/commands',dict(argv=['pwd'],timeout_s=1))
+        self.assertEqual(self.get('sandboxes/'+bid)['state'],'PAUSED')
+        self.assertEqual(self.get('balance')['held_u'],0)
