@@ -100,8 +100,8 @@ class Scope:
 
     def measure(self):
         self._validate()
-        return dict(memory_peak_bytes=int(read(self.vmm / "memory.peak")),
-                    memory_current_bytes=int(read(self.vmm / "memory.current")),
+        return dict(memory_current_bytes=int(read(self.vmm / "memory.current")),
+                    memory_peak_bytes=int(read(self.vmm / "memory.peak")),
                     memory_events=stats(self.vmm / "memory.events"),
                     pids_current=int(read(self.vmm / "pids.current")),
                     pids_events=stats(self.vmm / "pids.events"),
