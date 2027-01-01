@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Vander · Plan V1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,Arial,sans-serif;color:#132f2c;background:#f4f5ef}
+main{width:min(1160px,93%);margin:auto;padding:26px 0 60px}header,.line,.filters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #b9c7bb;padding-bottom:18px}strong{font-size:22px;letter-spacing:-.6px}b.brand{background:#154d42;color:#ccff91;padding:4px 9px;border-radius:8px}
+h1{font-size:clamp(30px,4vw,52px);line-height:1.12;max-width:820px;margin:0 0 22px}h2{font-size:22px;line-height:1.35;margin:26px 0 12px}p{margin:8px 0}
+a{color:#075e52;text-underline-offset:3px}small,.label{color:#48615b;font-size:14px}
+button,select,input{font:inherit;padding:8px 12px;background:white;border:1px solid #adc1b7;color:inherit;border-radius:7px;max-width:100%}button,select{cursor:pointer}
+button:focus,select:focus,input:focus{outline:3px solid #379781}section,.box{border-radius:14px;background:white;padding:20px;border:1px solid #dce3da}
+.hero{background:#103d36;color:white;padding:clamp(20px,4vw,42px);margin-top:24px}.hero a{color:#d2ff91}.hero p{color:#cce1d9}.hero b{font-size:28px;color:#d2ff91;display:block}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.two{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:18px}.pill{display:inline-block;padding:3px 8px;border-radius:5px;background:#fff2cf;color:#735100;font:bold 13px/1.6 system-ui}.hold{color:#9a3b23;background:#ffe6da}
+.nums{font-variant-numeric:tabular-nums}section h2{margin-top:0}.row{padding:14px 0;border-bottom:1px solid #dee7df}.row:last-child{border-bottom:none}.filters{justify-content:start}input{flex:1;min-width:160px}
+.bar{height:9px;background:#e3ebe4;border-radius:6px;margin:8px 0 18px}.bar i{display:block;height:100%;background:#14785f;border-radius:6px}.minus{color:#a2391b}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}@media(max-width:500px){.grid{grid-template-columns:1fr}.hero .grid{grid-template-columns:1fr 1fr}section,.box{padding:14px}.hero b{font-size:23px}}
+</style>
+<main>
+<header><strong><b class="brand">V</b> Vander &nbsp; / &nbsp; V1</strong><div class="line"><small id="date"></small><button id="lang"></button></div></header>
+<div id="summary"></div>
+<h2 id="title"></h2>
+<section><div class="filters"><input type="search" id="q"><select id="state"></select><select id="stage"></select><span id="count" aria-live="polite"></span></div><div id="list"></div></section>
+<footer id="foot"></footer></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=k=>document.getElementById(k),D=JSON.parse($('data').textContent),d=D.decision
+let ar=false
+const t=(a,b)=>ar?b:a, money=v=>'<bdi dir="ltr">$'+(v/1e6).toFixed(3)+'</bdi>'
+const link=(url,label)=>'<a href="'+url+'">'+label+'</a>'
+const labels={recorded:['Documented','موثّق'],gate:['Evidence gate','يتطلب إثباتاً'],planned:['Planned','مخطط'],deferred:['Deferred','مؤجل']}
+function draw(){
+ document.documentElement.lang=t('en','ar')
+ document.documentElement.dir=t('ltr','rtl')
+ $('date').textContent=d.date
+ $('lang').textContent=t('العربية','English')
+ const b=D.costs.find(x=>x.name==='pilot full')
+ $('summary').innerHTML='<section class="hero"><h1>'+t('Prove the spending limit before selling compute.','أثبت فعالية حد الإنفاق قبل بيع الخدمة.')+'</h1><p>'+t('Eight-hour model · 2 vCPU · 4 GiB · 25% CPU duty. Simulated prices in USD.','نموذج لثماني ساعات بمعالجين افتراضيين وذاكرة ٤ غيبيبايت واستخدام ٢٥٪. تقديرات بالدولار.')+'</p><div class="grid">'+
+ [[t('Vander estimate','تقدير فاندر'),money(D.example.Vander)],['E2B',money(D.example.E2B)],[t('Pilot slots¹','السعة المقدرة¹'),b.slots],[t('Monthly contribution¹','المساهمة الشهرية¹'),money(b.net_u)]].map(x=>'<div>'+x[0]+'<b>'+x[1]+'</b></div>').join('')+'</div><p>¹ '+t('Full occupancy, SMT allowed, before payroll.','إشغال كامل مع تعدد خيوط المعالجة وقبل الرواتب.')+' '+link('economics.md',t('Assumptions','الافتراضات'))+'</p></section>'+
+ '<h2>'+t('Release decisions','قرارات الجاهزية')+'</h2><div class="grid">'+d.readiness.map(x=>'<div class="box"><div>'+t(x[0],x[1])+'</div><span class="pill '+(x[2]==='HOLD'?'hold':'')+'">'+t(x[2],x[2]==='HOLD'?'متوقف':'موافقة مشروطة')+'</span><p>'+t(x[3],x[4])+'</p></div>').join('')+'</div>'+
+ '<div class="two"><section><h2>'+t('What to do next','الخطوات التالية')+'</h2>'+d.next.map(id=>{let w=D.orders.find(x=>x.id===id);return '<div class="row">'+link('orders.md#'+id.toLowerCase(),id)+' · '+t(w.outcome,w.ar)+'</div>'}).join('')+'</section><section><h2>'+t('Open risks','المخاطر القائمة')+'</h2>'+d.risk.map(x=>'<div class="row">'+link(x[2],t(x[0],x[1]))+'</div>').join('')+'</section></div>'+
+ '<h2>'+t('Cost of one attempt','تكلفة المحاولة الواحدة')+'</h2><section>'+Object.entries(D.example).map(([k,v])=>'<div class="line nums"><bdi>'+k+'</bdi>'+money(v)+'</div><div class="bar"><i style="width:'+100*v/Math.max(...Object.values(D.example))+'%"></i></div>').join('')+
+ '<small>'+t('Different CPU and memory definitions. Fees, discounts and transfer excluded.','تختلف تعريفات المعالج والذاكرة. لا تشمل الأرقام رسوم الخطط أو الخصومات أو النقل.')+' '+link('results.md',t('All scenarios','جميع السيناريوهات'))+'</small></section>'
+ $('title').textContent=t('Requirements and evidence','المتطلبات والأدلة')
+ const state=$('state').value,stage=$('stage').value
+ $('state').innerHTML='<option value="">'+t('All decisions','كل الحالات')+'</option>'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+t(...v)+'</option>').join('')
+ $('stage').innerHTML='<option value="">'+t('All stages','كل المراحل')+'</option>'+[...new Set(D.orders.map(x=>x.stage))].sort().map(x=>'<option>'+x+'</option>').join('')
+ $('state').value=state;$('stage').value=stage
+ $('q').placeholder=t('Search by topic, owner or ID','ابحث عن موضوع أو مسؤول أو رقم')
+ for(let id of ['state','stage','q'])$(id).setAttribute('aria-label',id==='q'?$('q').placeholder:$(id).options[0].text)
+ $('foot').innerHTML='<p>'+link('README.md',t('Plan','الخطة'))+' · '+link('review.md',t('Review','المراجعة'))+' · '+link('handoff.md',t('Start here','ابدأ هنا'))+'</p>'
+ filter()
+}
+function filter(){
+ let n=0
+ $('list').innerHTML=D.requirements.map(r=>{
+ const w=D.orders.find(x=>x.id===r.order)
+ if(($('stage').value&&w.stage!==$('stage').value)||($('state').value&&r.state!==$('state').value)||!JSON.stringify([w,r]).toLowerCase().includes($('q').value.toLowerCase().trim()))return ''
+ n++
+ return '<div class="row"><div class="line"><div><bdi>'+r.id+' / '+w.stage+' / '+w.owner+'</bdi> · '+link('orders.md#'+w.id.toLowerCase(),w.id)+'</div><span class="pill">'+t(...labels[r.state])+'</span></div><p>'+(ar?w.ar:r.requirement)+'</p>'+(ar?'<div dir="ltr" lang="en">'+r.requirement+'</div>':'')+'<small dir="ltr" lang="en">'+r.verify+'</small> · '+link(r.reference,t('Evidence / design','الدليل أو التصميم'))+'</div>'
+ }).join('')
+ $('count').textContent=n+' / '+D.requirements.length
+}
+$('lang').onclick=()=>{ar=!ar;draw()}
+for(let x of ['state','stage','q'])$(x).oninput=filter
+draw()
+</script></html>

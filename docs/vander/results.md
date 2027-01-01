@@ -17,6 +17,7 @@ USD, rounded down to microdollars. See [assumptions](economics.md).
 |three N+1|26|104|53760|838.916000|-508.586440|-6063|14163|184266.000000|
 |three best effort|39|156|53760|1258.374000|-126.879660|-1009|9442|184266.000000|
 |three memory|24|96|4864|1481.316000|75.997560|513|8965|184266.000000|
+|physical only|5|20|88576|162.425000|-276.193250|-17005|28687|181422.000000|
 
 ¹ Perfect staggering at 25% residence. ² Per serving host after reserves and warm VM where applicable. ³ Includes payroll and setup before receipts.
 

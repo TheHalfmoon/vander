@@ -1,0 +1,60 @@
+# What a developer buys
+
+A bounded Linux computer for one agent task. Sell predictable termination and an explainable receipt. Compute discounts alone fail for small-resident-memory jobs. No customer interviews, conversion, product-market fit or launch claim. First approve a synthetic internal slice, then invite five consenting developers only after the pilot gate and separate authorization.
+
+|Job to test|Outcome and acceptance hypothesis|Release|
+|---|---|---|
+|Coding agent applies a patch during model waits|Tests pass, same process resumes, no charge beyond cap. Four of five developers reach first safe command unaided within ten minutes, three repeat within seven days.|Cloud pilot|
+|App builder shows a temporary preview|Owner can open a served page, revoked or wrong project cannot, auto-cleanup releases balance.|Cloud pilot|
+|Startup runs a team of agents|Concurrent tasks cannot double-spend prepaid funds. Finance can reconcile each attempt.|Cloud pilot|
+|Data team processes sensitive input|Require locality, verified purge, import limits and private dependency mirrors. No real records during qualification.|V7 private|
+|Model evaluation and RL compare branches|Reproducible, isolated sibling seeds and equal scoring environment. Validate cost per completed episode before offering throughput.|V5 research, V6 density|
+
+Measure first key to verified echo, cleanup success, p95 wait, dollars per accepted diff, support minutes and exit survey reason. Stop expansion for a cap breach, cross-tenant signal or <3 repeat users. If teams prefer to operate infrastructure, prioritize the self-hosted runner with receipts.
+
+## First experience
+
+Five-line **illustrative future SDK** after issuing a project key through an authorized console, creating a task and setting VANDER_KEY from a secret store. Context exit terminates, polls receipt and reports cleanup failure with recoverable operation ID.
+
+```python
+from vander import Sandbox
+with Sandbox.open(task="demo-task", template="python-v1", budget_u=50_000) as box:
+    box.write("hello.py", "print('ok')")
+    print(box.run(["python", "hello.py"], timeout_s=10).stdout)
+    print(box.usage())
+```
+
+Today run `python -B journey.py` and `node journey.ts` here. [Python](journey.py) and [TypeScript](journey.ts) replay the same [fixture](journey.json) through issue, create, file, offline wheel install, command, output, usage, pause, resume and deletion, and inject timeout with cleanup. A 114 µUSD receipt tests shape and arithmetic. No command executes or network call occurs. Actual SDK behavior, token exchange, error cleanup and memory retention require qualification.
+
+### Wire rules for implementers
+
+[OpenAPI 3.1](api.json) is proposed. Opaque IDs, TLS, bearer scope plus organization membership. Only an existing project admin may mint keys. Show raw secret once. Resolve server-owned task by ID. A 202 returns stable operation ID and resource ID even if not ready. Poll until succeeded or failed, then GET resource. Retry with same key for timeouts/429/503, observe Retry-After, 30 s budget. Replay normalized body and precondition before checking current revision, bind principal and path for 48h, return original operation including failure or 409 on hash conflict. Persist create key locally before send, recover lost ID by replay. Client deadline does not imply cancellation. DELETE even on failure and persist cleanup token until final receipt. Server TTL is the backstop.
+
+If-Match is a quoted decimal Box revision. Revision changes for lifecycle ownership transitions, not ordinary file content. Serialize conflicting file writes, replace atomically under a fixed workspace, no absolute paths, traversal or symlink escape. Pilot UTF-8 ≤64 KiB, V4 checksum-based binary chunks. For SSE each data field contains a JSON Frame, after=0 initially, increment by seq, no duplicate output, exit_code integer only on exit. 410 on expired cursor. Structured errors carry code, request_id and retryable. 400 malformed, 401 invalid, 403 missing scope, 404 hidden, 409 conflict/incompatible restore, 412 stale revision, 422 policy or budget exhausted, 429 rate/capacity and 503 transient or meter unavailable. Denial must never create unreserved work.
+
+### Release boundary
+
+- **V1–V3 lab**. One Python template, scoped keys, task hierarchy, ledger, file read/write, bounded process and exit streams, env allowlist, brokered secrets, quotas, offline packages, deny internet, manual pause/resume. Smart Sleep and Budget Guard follow the [state and money rules](architecture.md). No hidden free-idle promise.
+- **V4 controlled Cloud pilot**. CLI and Python/TS parity, interactive PTY with resize and detach, signal by owned process ID, Node template, signed network allow/deny policies, preview, logs, prepaid simulation, organizations with owner/operator/viewer roles. Console only keys, balance, budgets, status and usage. MCP opt-in after scoped tool tests, file/read, run and stop only, no key issuance, arbitrary host paths or ambient shell privileges. No paid activation.
+- **V5**. Checkpoint forks, test seeds, Chromium and Playwright with per-session VM, redacted screenshots and remote streaming. Separate Linux GUI image. View-only by default, time-limited consented human control, explicit recording opt-in, visible indicator and immutable audit. Independent secure Dockerfile build workers and encrypted single-writer volumes. No credential-bearing parent forks.
+- **V6–V7**. Multi-host Cloud after load and margin gates. Vander Self-Hosted ships signed single-cell installer, policy, upgrade and recovery tests, BYOC adds customer account roles, Private adds dedicated boundary, SSO, audit export, private networking, offline package mirrors, backup/restore and deletion attestations. No offline service until disconnected drills.
+- **V8–V9**. Independent qualification then separately approved, region-limited release. No GPU, Windows/macOS, extra regions or expanded console without ≥3 qualified paying requests for the feature, staffing and positive margin.
+
+### Compatibility and optional integration
+
+Use pinned [SDK sources](sources.md). E2B Python 2.68.1 and JS 2.68.0 create → create with explicit task/cap, connect → inspect or paid explicit resume, pause → stateful pause, kill → terminate. Daytona v0.190.0 generated API baseline and Nightona inspected head as separate fixtures. Map create from approved snapshot, exec, files and delete only. Stop/archive is not memory pause. Reject silent credential import, unsupported image/network options, public links, background keepalive and unbounded jobs with UnsupportedFeature before spending. Capture request/response, exit codes, timeout units, error and replay golden fixtures per version. Run positive and negative tests against version-pinned clients in isolated CI, publish a version matrix only after passing. No drop-in compatibility claim.
+
+Standalone alternatives for all optional consumers. Each uses a separate service identity, task cap, idempotency key, allowlisted callback and redacted audit. No dependency on any existing private codebase.
+
+|Consumer role|Contract and constraint|Standalone|
+|---|---|---|
+|Workspace, per-agent computer|Create one scoped task, file diff export, explicit stop|CLI plus project key|
+|Desktop controller, authorized analysis|Consent grant or signed synthetic input manifest, never host shell|Read-only browser, isolated test fixture|
+|Fleet, private network|Drain lease and signed route intent only, no lateral control|Operator drain tool and static deny gateway|
+|Analytics, observability|Redacted aggregate event v1 (opaque job, status, duration, µUSD), no payloads|SQL summaries, local metrics|
+|Automation and scheduled jobs|Bounded queue delivery ID, deadline, no credential inheritance|CLI with scheduler and idempotent retry|
+|Qualified private deployment|Synthetic-only corpus, region policy, audit and erasure test|Disconnected single cell or exclude|
+
+## Arabic onboarding
+
+أنشئ مفتاحاً محدود الصلاحيات، وحدد سقف تكلفة المهمة قبل التشغيل. تُحسب الذاكرة ما دام الجهاز يعمل حتى عند الخمول. يُوقف التعليق رسوم التشغيل بعد تحرير الذاكرة وقد تُحتسب رسوم تخزين معلنة. راجع الإيصال النهائي بعد الإنهاء. لا تستخدم بيانات حساسة في التجربة.
