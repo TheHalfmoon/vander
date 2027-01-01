@@ -1,6 +1,6 @@
 # Integration after the ordered queue
 
-All 71 original requirements, the ten V2 additions and twenty work orders remain distinct in the generated registers. The planning baseline and extensions do not supply new implementation evidence. Of the originals 37 are accepted, 6 await outside qualification, 22 need engineering and 6 retain external prerequisites. No new founder deferral or production approval. All thirty engineering decisions are recorded.
+All 71 original requirements, the ten V2 additions and twenty work orders remain distinct in the generated registers. The planning baseline and extensions do not supply new implementation evidence. Of the originals 38 are accepted, 6 await outside qualification, 21 need engineering and 6 retain external prerequisites. No new founder deferral or production approval. All thirty engineering decisions are recorded.
 
 ## Work-order reconsideration
 

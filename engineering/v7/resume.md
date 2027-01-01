@@ -10,9 +10,9 @@ Use [V6 bootstrap](../v6/resume.md) and [PG18](../v6/pg.md) for local dependenci
 
 ## Active work
 
-Verified implementation checkpoint e80546bb558b7fbbfbeb86a978404b2a077eaa11 on codex/vander-v7-sequential-closure. R071 is the last of 30 recorded decisions at 997dd74. R028 and R031 are accepted. R027 R029 R024 R030 R033 R069 need external qualification. W00 accepted and W03 conditional. The following engineering rows remain partial.
+Verified implementation checkpoint e80546bb558b7fbbfbeb86a978404b2a077eaa11 on codex/vander-v7-sequential-closure. R071 is the last of 30 recorded decisions at 997dd74. R028, R031 and R045 are accepted for their stated profiles. R027 R029 R024 R030 R033 R069 need external qualification. W00 accepted and W03 conditional. The following engineering rows remain partial.
 
-R023 R032 R036 R037 R038 R039 R040 R041 R042 R045 R046 R048 R049 R050 R051 R052 R053 R054 R055 R056 R066 R071
+R023 R032 R036 R037 R038 R039 R040 R041 R042 R046 R048 R049 R050 R051 R052 R053 R054 R055 R056 R066 R071
 
 Read [installation](self-hosted.md), [results](acceptance.md), [reviews](review.md), [dependencies](blockers.md) and [next work](integration.md). The [queue](closure.csv) specifies implementation, review and external dependencies separately. Use the [pinned inputs](provenance.md) on ordinary Linux with user systemd scopes. Prefer Linux-native private storage to a mounted Windows tree. Do not change the production eligibility checks.
 

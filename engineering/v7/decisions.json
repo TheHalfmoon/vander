@@ -64,9 +64,9 @@
     "external_dependency": "Independent witness host, external security assessment and managed IdP tenant"
   },
   "R023": {
-    "sha": "89ad0ae0c756a5e87b5cca07768859c1d3cca16c",
+    "sha": "7bff042fadac9bf341ab1d21c012a46701378787",
     "evidence": "engineering/v7/provenance.md",
-    "review_evidence": "engineering/v7/supply-review.md",
+    "review_evidence": "engineering/v7/panel-a.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
@@ -74,7 +74,7 @@
     "classification": "C",
     "remaining": "Authenticate source descriptors and reconcile exact linked components, static members, musl and seven notice gaps",
     "external_dependency": "Publisher build attestations and redistribution grants",
-    "review_sha": "71ed8357e6e9131dfcd67b7a23ba14f3b6c00b60"
+    "review_sha": "964544dd3301feb630cda512d22922f9c41aa3b8"
   },
   "R024": {
     "sha": "c3bf8da3fe843587fc51bf2e6f49b7b1ede0b579",
@@ -85,7 +85,7 @@
     "test": "pass",
     "review": "pass",
     "classification": "B",
-    "remaining": "Approve local package domain inventory and qualify external distribution. VM releases stay forward-only.",
+    "remaining": "Approve local package domain inventory and qualify external distribution. Compatible return needs a later signed sequence.",
     "external_dependency": "Approved distribution domain and production authorization",
     "review_sha": "193d38226bcaf189c2fe43891bdb1d894e92ea6c"
   },
@@ -220,29 +220,29 @@
     "external_dependency": "Trusted ingress, independent isolation review"
   },
   "R042": {
-    "sha": "af6f20939b24997c9a6d0c86fb4cbf0e6dd823ee",
+    "sha": "964544dd3301feb630cda512d22922f9c41aa3b8",
     "evidence": "engineering/v7/incidents.md",
-    "review_evidence": "engineering/v7/edge-review.md",
-    "review_sha": "af6f20939b24997c9a6d0c86fb4cbf0e6dd823ee",
+    "review_evidence": "engineering/v7/appeal-panel.md",
+    "review_sha": "964544dd3301feb630cda512d22922f9c41aa3b8",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "remaining": "Separate appeal authority and integrate escalation, bounded aggregate reconciliation and durable runtime coverage",
+    "remaining": "Replace refusal above the ledger bound with verified incremental reconciliation. Integrate independent escalation and durable sleep.",
     "external_dependency": "Fraud operations and independent appeals"
   },
   "R045": {
-    "sha": "8a4cf98d4936be86aa6a9d77ecd727dd560d6300",
+    "sha": "964544dd3301feb630cda512d22922f9c41aa3b8",
     "evidence": "engineering/v7/terminal.md",
-    "review_evidence": "engineering/v7/pty-review.md",
-    "review_sha": "a4a27f31d7491b0b5dd63771603af7c624f07de3",
-    "implementation": "partial",
-    "integration": "partial",
-    "test": "partial",
-    "review": "partial",
-    "classification": "C",
-    "remaining": "Integrate interactive transport with the microVM runtime beyond fixed Linux menu commands",
+    "review_evidence": "engineering/v7/parity-panel.md",
+    "review_sha": "cd14b3ce700671bfc14c5bb923c229b845b04338",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "A",
+    "remaining": "none",
     "external_dependency": "none"
   },
   "R046": {
@@ -298,10 +298,10 @@
     "external_dependency": "X11 source qualification and independent deployment review"
   },
   "R051": {
-    "sha": "264d953e632f18b7be019e611c4e9ca5c5494e77",
+    "sha": "7bff042fadac9bf341ab1d21c012a46701378787",
     "evidence": "engineering/v7/fanout.md",
-    "review_evidence": "engineering/v7/vm-review.md",
-    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "review_evidence": "engineering/v7/panel-b.md",
+    "review_sha": "964544dd3301feb630cda512d22922f9c41aa3b8",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
@@ -402,10 +402,10 @@
     "external_dependency": "GPU hardware, OS qualification and jurisdiction review"
   },
   "R071": {
-    "sha": "e1c98af4d2d1cf693877d620b625712721561aac",
+    "sha": "7bff042fadac9bf341ab1d21c012a46701378787",
     "evidence": "engineering/v7/compatibility.md",
-    "review_evidence": "engineering/v7/client-review.md",
-    "review_sha": "c934d5eeac3914e77c51d6d3f4ad55a4260d1f54",
+    "review_evidence": "engineering/v7/panel-c.md",
+    "review_sha": "964544dd3301feb630cda512d22922f9c41aa3b8",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
