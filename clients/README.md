@@ -24,6 +24,19 @@ python -B clients/e2e.py
 node clients/e2e.ts
 ```
 
+### Retrying TypeScript mutations
+
+Save the original revision, request key and arguments before sending. If the acknowledgement is lost, repeat the same call. The explicit revision skips the automatic inspection so a later state change cannot rewrite the original precondition.
+
+```ts
+const {revision} = await client.inspect(box)
+const requestKey = crypto.randomUUID()
+const submit = () => client.start(box, ['pwd'], 3, requestKey, revision)
+const operation = await submit()
+```
+
+The same optional final argument is available on `client.mutate(box, action, body, requestKey, revision)`. The browser keeps unresolved replay metadata in the current page only. After a reload, reconcile inventory before creating another sandbox. The console requests an additional `fork` scope when issuing a key. Fork copies saved files and reserves credit for a separate sandbox.
+
 ## CLI and MCP
 
 ```sh

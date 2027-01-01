@@ -11,6 +11,17 @@ def box_view(b):
 def operation(row):
     return dict(id=row['id'],resource=row['box'],status='succeeded',error=None)
 
+def outcome(op,job,box):
+    result=operation(op)
+    if job:
+        if job['state'] in ('succeeded','failed'):
+            result.update(status=job['state'],error=job['reason'])
+        else:
+            result.update(status='pending',error=job['reason'])
+    elif op['action']=='terminate' and box['state']=='STOPPING':
+        result['status']='pending'
+    return result
+
 def simulate(db,bid,argv,linux=False,timeout=2):
     def output(kind,value,fallback):
         if linux:
@@ -51,8 +62,10 @@ class Service(Store):
     def stop(self,db,b,terminate):
         db.execute('DELETE FROM sleepers WHERE box=?',(b['id'],))
         job=jobs.active(db,b['id'])
-        if job:
-            jobs.fail(self,db,job,'STOPPED')
+        if job and not jobs.request_stop(self,db,job,'STOPPED'):
+            if terminate and b['state']!='STOPPING':
+                db.execute("UPDATE boxes SET state='STOPPING',revision=revision+1 WHERE id=?",(b['id'],))
+            return
         self.release(db,b)
         bid=b['id']
         if terminate:
@@ -67,7 +80,7 @@ class Service(Store):
 
     def reconcile(self,db,now):
         jobs.reconcile(self,db,now)
-        for b in db.execute("""SELECT * FROM boxes WHERE state!='TERMINATED' AND expires<=?
+        for b in db.execute("""SELECT * FROM boxes WHERE state NOT IN ('TERMINATED','STOPPING') AND expires<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND touched<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND hold_day<?
             UNION SELECT * FROM boxes WHERE state='READY' AND hold_day>?""",
@@ -125,7 +138,7 @@ class Service(Store):
             return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task)
         if path=='/v1/alerts':
             return dict(items=[dict(r) for r in db.execute(
-                "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE 'budget-%' ORDER BY happened,id",(task,))])
+                "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE ? ORDER BY happened,id",(task,'budget-%'))])
         if path=='/v1/balance':
             return dict(cap_u=budget['cap'],held_u=budget['held'],spent_u=budget['spent'],
                         available_u=budget['cap']-budget['spent']-budget['held'])
@@ -145,14 +158,10 @@ class Service(Store):
         if m:
             op=db.execute('SELECT * FROM operations WHERE id=?',(m[1],)).fetchone()
             need(op,404,'NOT_FOUND')
-            self.getbox(db,op['box'],task)
+            box=self.getbox(db,op['box'],task)
             if not m[2]:
-                result=operation(op)
                 job=db.execute('SELECT * FROM jobs WHERE id=?',(op['id'],)).fetchone()
-                if job:
-                    result['status']='pending' if job['state'] in ('running','queued') else job['state']
-                    result['error']=job['reason']
-                return result
+                return outcome(op,job,box)
             need('run' in scopes and 'files' in scopes,403,'SCOPE')
             need(op['frames'],410,'GONE')
             cursor=int(q.get('after','0'))
@@ -183,6 +192,7 @@ class Service(Store):
             rotation=re.fullmatch('/v1/keys/([a-f0-9]{32})/rotate',path)
             if rotation and method=='POST':
                 need(not data)
+                need(not db.execute('SELECT 1 FROM bindings WHERE credential=?',(rotation[1],)).fetchone(),409,'TEAM_KEY')
                 old=db.execute('SELECT * FROM credentials WHERE id=? AND expires>? AND revoked=0',(rotation[1],now)).fetchone()
                 need(old,404,'NOT_FOUND')
                 kid,secret=uid(),secrets.token_urlsafe(32)
@@ -208,8 +218,8 @@ class Service(Store):
             self.getbox(db,op['box'],task)
             job=jobs.active(db,op['box'])
             if job and job['id']==op['id']:
-                jobs.fail(self,db,job,'CANCELLED')
-                return 202,operation(op)
+                jobs.request_stop(self,db,job,'CANCELLED')
+                return 202,outcome(op,db.execute('SELECT * FROM jobs WHERE id=?',(op['id'],)).fetchone(),None)
             raise Problem(409,'ALREADY_COMPLETE')
         m=re.fullmatch('/v1/sandboxes(?:/([^/]+)(?:/(files|pause|resume|commands|fork))?)?',path)
         need(m,404,'NOT_FOUND')
@@ -269,7 +279,7 @@ class Service(Store):
             self.stop(db,b,action=='terminate')
         db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,bid))
         db.execute('INSERT INTO operations VALUES(?,?,?,?)',(oid,bid,action,frames))
-        return 202,operation(dict(id=oid,box=bid))
+        return 202,outcome(dict(id=oid,box=bid,action=action),None,self.getbox(db,bid,task))
 
     def renew(self,db,bid,now):
         db.execute('SAVEPOINT renewal')

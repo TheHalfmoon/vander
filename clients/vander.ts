@@ -98,9 +98,10 @@ export class Client {
     if(state.id!==box)throw new Error('Resource mismatch')
     return state
   }
-  async mutate(box:string,action:'files'|'commands'|'pause'|'resume'|'fork'|'preview',body?:unknown,key?:string){
+  async mutate(box:string,action:'files'|'commands'|'pause'|'resume'|'fork'|'preview',body?:unknown,key?:string,originalRevision?:number){
     if(!['files','commands','pause','resume','fork','preview'].includes(action))throw new Error('Unsupported action')
-    const {revision}=await this.inspect(box)
+    const revision=originalRevision??(await this.inspect(box)).revision
+    if(!Number.isSafeInteger(revision)||revision<1)throw new Error('Invalid sandbox revision')
     const op=await this.#json(action==='files'?'PUT':'POST','/sandboxes/'+id(box)+'/'+action,body,key,revision)
     if(!['preview','fork'].includes(action)&&op.resource!==box)throw new Error('Resource mismatch')
     return op
@@ -133,8 +134,8 @@ export class Client {
       }
     }finally{await reader.cancel()}
   }
-  start(box:string,argv:string[],timeout_s=30,key?:string):Promise<Operation>{
-    return this.mutate(box,'commands',{argv,timeout_s},key)
+  start(box:string,argv:string[],timeout_s=30,key?:string,originalRevision?:number):Promise<Operation>{
+    return this.mutate(box,'commands',{argv,timeout_s},key,originalRevision)
   }
   async *run(box:string,argv:string[],timeout_s=30){
     const op=await this.start(box,argv,timeout_s)

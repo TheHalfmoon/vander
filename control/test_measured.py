@@ -38,6 +38,7 @@ class Measured(unittest.TestCase):
 
     def test_journey(self):
         c=self.start()
+        self.assertEqual(c.request('GET','/alerts')['items'],[])
         self.assertEqual(c.request('GET','/system')['mode'],'linux-dev')
         with c.sandbox(task=self.task,budget_u=20000) as box:
             c.write(box,'data.json','[10,20,30]')
@@ -74,7 +75,12 @@ class Measured(unittest.TestCase):
         with c.sandbox(task=self.task,budget_u=20000) as box:
             op=c.mutate(box,'commands',dict(argv=['wait'],timeout_s=3))
             time.sleep(.25)
-            c.cancel(op['id'])
+            key=uid()
+            response=c.cancel(op['id'],key=key)
+            self.assertEqual(response,c.cancel(op['id'],key=key))
+            self.assertIn(response['status'],('pending','failed'))
+            with self.assertRaises(RuntimeError):
+                c.wait(response)
             self.assertEqual(c.poll(op['id'])['status'],'failed')
             failed=c.mutate(box,'commands',dict(argv=['unsupported'],timeout_s=1))
             with self.assertRaises(RuntimeError):
@@ -83,6 +89,81 @@ class Measured(unittest.TestCase):
         self.owner.revoke(self.key['id'])
         with self.assertRaises(APIError):
             c.request('GET','/system')
+
+    def test_alert_and_queue_bound(self):
+        s=self.s
+        tok=s.request('POST','/v1/keys',s.owner,dict(task=self.task,project=self.project,
+            ttl_s=600,scopes=['read','files','run','stop']),uid())[1]['token']
+        def create():
+            return s.request('POST','/v1/sandboxes',tok,dict(task=self.task,ttl_s=600,
+                budget_u=30000,template='python-v1'),uid())[1]['resource']
+        bids=[create() for _ in range(3)]
+        def queue(bid):
+            return s.request('POST','/v1/sandboxes/'+bid+'/commands',tok,
+                dict(argv=['pwd'],timeout_s=1),uid(),'"1"')
+        queue(bids[0])
+        queue(bids[1])
+        with self.assertRaisesRegex(Problem,'QUEUE_FULL'):
+            queue(bids[2])
+        for bid in bids[:2]:
+            s.request('DELETE','/v1/sandboxes/'+bid,tok,key=uid())
+        bid=bids[2]
+        with s.tx() as db:
+            for _ in range(9):
+                b=s.getbox(db,bid,self.task)
+                s.settle(db,b,uid(),b['hold_day'],20000000,0,'alert-fixture')
+                s.renew(db,bid,int(s.clock()))
+        self.assertEqual([x['action'] for x in s.request('GET','/v1/alerts',tok)[1]['items']],['budget-80'])
+        s.request('DELETE','/v1/sandboxes/'+bid,tok,key=uid())
+
+    def test_fence_before_release(self):
+        from unittest.mock import patch
+        entered,release=threading.Event(),threading.Event()
+        c=self.start()
+        box=c.create(self.task,20000)['resource']
+        def delayed(*args,cancelled):
+            entered.set()
+            release.wait(5)
+            if cancelled():
+                raise RuntimeError('stopped')
+            raise AssertionError('unfenced')
+        with patch('runner.worker.run',side_effect=delayed):
+            op=c.mutate(box,'commands',dict(argv=['wait'],timeout_s=3))
+            self.assertTrue(entered.wait(4))
+            try:
+                stop=c.request('DELETE','/sandboxes/'+box)
+                self.assertEqual(stop['status'],'pending')
+                self.assertEqual(c.inspect(box)['state'],'STOPPING')
+                self.assertEqual(c.usage(box)['held_u'],self.s.hold)
+                self.assertEqual(c.poll(op['id'])['status'],'pending')
+            finally:
+                release.set()
+            c.wait(stop)
+            self.assertEqual(c.inspect(box)['state'],'TERMINATED')
+            self.assertEqual(c.usage(box)['held_u'],0)
+            self.assertEqual(c.poll(op['id'])['status'],'failed')
+
+    def test_checkpoint_execution(self):
+        from snapshots.client import seal,restore
+        from snapshots.store import Store
+        c=self.start()
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp)/'checkpoints')
+            try:
+                with c.sandbox(task=self.task,budget_u=10000) as box:
+                    c.write(box,'data.json','[7,11]')
+                    with self.assertRaises(ValueError):
+                        seal(c,store,box)
+                    c.pause(box)
+                    saved=seal(c,store,box)
+                with restore(c,store,saved,10000,uid()) as first:
+                    self.assertIn('"sum":18',list(c.run(first,['json-summary','data.json']))[0]['data'])
+                    c.write(first,'data.json','[]')
+                with restore(c,store,saved,10000,uid()) as second:
+                    self.assertEqual(c.read(second,'data.json'),'[7,11]')
+                self.assertEqual(c.request('GET','/balance')['held_u'],0)
+            finally:
+                store.close()
 
     def test_restart(self):
         s=self.s

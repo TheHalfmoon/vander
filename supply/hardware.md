@@ -1,6 +1,6 @@
 # W02 and W04 qualification evidence · 1 January 2027
 
-**HOLD.** No launch, workload, hardware timing or proof of isolation. Nothing here grants permission to execute. The product still uses the local simulation.
+**HOLD.** No launch, workload, hardware timing or proof of isolation. Nothing here grants permission to execute. The measured development worker uses Linux namespaces and does not boot a VM.
 
 ## Reproduce
 

@@ -38,6 +38,31 @@ def main():
         find("#owner").fill("synthetic-invalid")
         find("#issue button").click()
         expect(find("#status")).to_have_class("error")
+        # Commit requests at the server, then lose the acknowledgements.
+        attempts = {}
+        lost = {}
+        def drop_first(route):
+            request = route.request
+            if request.method != "POST":
+                return route.continue_()
+            path = request.url.split("/")[-1]
+            seen = attempts.setdefault(path, [])
+            seen.append(request.headers["idempotency-key"])
+            if len(seen) == 1:
+                response = route.fetch()
+                assert response.ok
+                lost[path] = response.json()["id"]
+                return route.abort()
+            route.continue_()
+
+        page.route(origin + "/v1/keys", drop_first)
+        page.route(origin + "/v1/sandboxes", drop_first)
+        find("#owner").fill(owner)
+        with page.expect_response(lambda r: r.request.method == "DELETE" and "/v1/keys/" in r.url) as revoked:
+            find("#issue button").click()
+        assert revoked.value.status == 204 and revoked.value.url.endswith("/" + lost["keys"])
+        expect(find("#status")).to_have_class("error")
+        assert len(attempts["keys"]) == 2 and len(set(attempts["keys"])) == 1
         find("#owner").fill(owner)
         click("#issue button")
         assert not find("#owner").input_value()
@@ -47,6 +72,8 @@ def main():
         expect(find("#active")).to_contain_text("demo-task")
         expect(find("#estimate")).to_contain_text("$0.050000")
         click("#create button")
+        assert len(attempts["sandboxes"]) == 2 and len(set(attempts["sandboxes"])) == 1
+        expect(find("#list button")).to_have_count(1)
         expect(find("#receipt")).to_be_disabled()
         expect(find("#box")).to_contain_text("READY")
         fit()
@@ -76,12 +103,22 @@ def main():
         click("#pause")
         expect(find("#box")).to_contain_text("PAUSED")
         click("#resume")
+        original = find("#box").inner_text()
+        click("#fork")
+        assert find("#box").inner_text() != original
+        expect(find("#list button")).to_have_count(2)
+        expect(find("#tree")).to_contain_text("hello.py")
+        click("#tree button")
+        expect(find("#contents")).to_have_value("print('ok')")
+        click("#stop")
+        click("#list button:has-text('READY')")
+        expect(find("#box")).to_have_text(original)
         click("#stop")
         expect(find("#box")).to_contain_text("TERMINATED")
         click("#receipt")
         expect(find("#invoice")).to_contain_text("net_u")
         expect(find("#net")).to_contain_text(find("#spent").inner_text())
-        expect(find("#periods tr")).to_have_count(1)
+        expect(find("#periods tr")).to_have_count(2)
         with page.expect_download() as download:
             find("#download").click()
         assert download.value.suggested_filename == "vander-receipt.json"

@@ -9,7 +9,7 @@ import re
 from .store import need
 from .service import Service
 
-ROLES={'observer':{'read'},'developer':{'read','run','files','stop'},'lead':{'read','run','files','stop','fork'}}
+from .team import ROLES, assign, issue
 
 def provision(s,task,project,agent,org,cap):
     need(all(re.fullmatch('[a-z0-9-]{1,48}',x) for x in (task,project,agent,org)))
@@ -67,6 +67,13 @@ if __name__=='__main__':
     cmd=sub.add_parser('limit')
     cmd.add_argument('scope')
     cmd.add_argument('cap',type=int)
+    cmd=sub.add_parser('assign')
+    cmd.add_argument('project')
+    cmd.add_argument('member')
+    cmd.add_argument('role',choices=[*ROLES,'disabled'])
+    cmd=sub.add_parser('team-key')
+    for arg in ('project','member','task','request_id'):
+        cmd.add_argument(arg)
     sub.add_parser('drain')
     sub.add_parser('notify').add_argument('port',type=int)
     cmd=sub.add_parser('grant')
@@ -79,7 +86,11 @@ if __name__=='__main__':
     prices=args.pop('prices')
     s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
               mode=os.getenv('VANDER_BACKEND','simulation'))
-    if action=='grant':
+    if action=='assign':
+        assign(s,**args)
+    elif action=='team-key':
+        print(json.dumps(issue(s,**args)))
+    elif action=='grant':
         request_id=args.pop('request_id')
         args.update(scopes=sorted(ROLES[args.pop('role')]),ttl_s=900)
         print(json.dumps(s.request('POST','/v1/keys',s.owner,args,request_id)[1]))

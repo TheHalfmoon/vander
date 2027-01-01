@@ -143,6 +143,8 @@ def run(argv, files, timeout_s, emit, cancelled=None):
                     emit(channel, line)
 
             started = time.monotonic_ns()
+            if cancelled and cancelled():
+                raise RuntimeError('Lease cancelled before launch')
             with subprocess.Popen(cmd, env={"PATH": "/usr/bin"}, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   start_new_session=True) as proc:

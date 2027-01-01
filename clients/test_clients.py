@@ -126,4 +126,3 @@ class QueueIntegration(unittest.TestCase):
                 finally:
                     server.shutdown()
                     thread.join()
-

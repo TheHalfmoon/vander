@@ -100,21 +100,49 @@ function fail(message){
   e.publicMessage=message
   throw e
 }
+// Keep only request digests and replay metadata in memory during uncertain delivery.
+const uncertain=new Map()
 async function api(path,method='GET',body,auth=token,revision=null){
   if(!auth) fail(t('Enter a token.','أدخل رمز الوصول.'))
   const headers={Authorization:'Bearer '+auth}
-  if(method!=='GET') headers['Idempotency-Key']=crypto.randomUUID()
+  const payload=JSON.stringify(body)
+  let fingerprint
+  if(method!=='GET'){
+    const bytes=new TextEncoder().encode(JSON.stringify([auth,method,path,payload]))
+    fingerprint=String(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
+    const original=uncertain.get(fingerprint)??{key:crypto.randomUUID(),revision}
+    uncertain.set(fingerprint,original)
+    headers['Idempotency-Key']=original.key
+    revision=original.revision
+  }
   if(revision!==null) headers['If-Match']='"'+revision+'"'
   if(body) headers['Content-Type']='application/json'
-  const response=await fetch('/v1'+path,{method,headers,body:JSON.stringify(body),
-    cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!response.ok){
-    const err=await response.json().catch(()=>({}))
-    fail([response.status,err.code,err.request_id].filter(Boolean).join(' · '))
+  for(let attempt=0;attempt<3;attempt++){
+    let response,result
+    try{
+      response=await fetch('/v1'+path,{method,headers,body:payload,
+        cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+      if(response.ok&&path.includes('/events?')) return response
+      if(response.status!==204) result=await response.json()
+      if(response.status>=500||response.status===429) throw new Error()
+    }catch(error){
+      if(attempt<2){
+        await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)))
+        continue
+      }
+      if(fingerprint) fail(t('Delivery uncertain. Retry unchanged in this tab.','تعذر التأكد من وصول الطلب. أعد المحاولة دون تغييرات في علامة التبويب نفسها.'))
+      throw error
+    }
+    if(response.status===409&&path==='/keys'&&result.code==='KEY_ALREADY_ISSUED'&&result.key_id){
+      el('keyid').value=result.key_id
+      await api('/keys/'+segment(result.key_id),'DELETE',undefined,auth)
+      uncertain.delete(fingerprint)
+      fail(t('Lost key revoked. Issue a new key.','تم إلغاء المفتاح المفقود. أصدر مفتاحاً جديداً.'))
+    }
+    uncertain.delete(fingerprint)
+    if(!response.ok) fail([response.status,result.code,result.request_id].filter(Boolean).join(' · '))
+    return result
   }
-  if(response.status===204) return
-  if(path.includes('/events?')) return response
-  return response.json()
 }
 async function settle(op){
   const deadline=Date.now()+30000
@@ -197,6 +225,7 @@ async function refresh(){
     if(box.state==='READY') await fileTree()
     if(box.state==='TERMINATED') clearEditor()
     el('editor').hidden=box.state!=='READY'
+    el('fork').hidden=box.state!=='READY'
     el('pause').hidden=box.state!=='READY'
     el('resume').hidden=box.state!=='PAUSED'
     el('stop').hidden=['TERMINATED','PURGED'].includes(box.state)
@@ -224,7 +253,7 @@ form('issue',async()=>{
   const owner=el('owner').value.trim()
   el('owner').value=''
   const key=await api('/keys','POST',{project:el('project').value.trim(),task:el('task').value.trim(),
-    scopes:['run','files','read','stop'],ttl_s:3600},owner)
+    scopes:['run','files','read','stop','fork'],ttl_s:3600},owner)
   await connect(key.token,key.id)
 })
 form('revoke',async()=>{
@@ -233,15 +262,19 @@ form('revoke',async()=>{
   await api('/keys/'+segment(el('keyid').value.trim()),'DELETE',undefined,owner)
   reset()
 })
-form('create',async()=>{
-  if(!discard()) return
-  const op=await api('/sandboxes','POST',{task,template:el('template').value,
-    budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)})
+form('create',()=>provision(false))
+el('fork').onclick=()=>perform(()=>provision(true))
+async function provision(fork){
+  if(!el('create').reportValidity()||!discard()) return
+  const options={task,template:el('template').value,
+    budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)}
+  if(fork&&!confirm(t('Copy saved files to a new sandbox? ','نسخ الملفات المحفوظة إلى بيئة جديدة؟ ')+el('estimate').textContent)) return
+  const op=fork?await edit('/fork','POST',options):await api('/sandboxes','POST',options)
   selected={id:await settle(op)}
   clearEditor()
-  log(t('Created ','تم إنشاء ')+selected.id)
+  log((fork?t('Forked ','تم نسخ '):t('Created ','تم إنشاء '))+selected.id)
   await refresh()
-})
+}
 el('refresh').onclick=()=>perform(refresh)
 async function edit(path,method='POST',data){
   return api(boxUrl()+path,method,data,token,selected.revision)
