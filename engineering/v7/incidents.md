@@ -1,4 +1,4 @@
-# R042 · Local abuse response
+# R042 Â· Local abuse response
 
 Use the trusted process that owns a running `control.microvm.MicroVM` and its private SQLite cell. The operator supplies the existing cell owner credential. Task keys cannot perform case actions. The workflow covers the ordinary Firecracker development profile only. It has no public incident endpoint, distributed authority, automatic fraud detection or external appeal desk. Use synthetic reports without sending traffic or storing customer content.
 
@@ -49,3 +49,7 @@ VANDER_CELL_ASSETS=../dev-assets python3 -B -m unittest -v control.test_incident
 ```
 
 Five incident tests passed on Ubuntu WSL with KVM enabled. They cover aggregate drift at the ledger limit, oversized tables, unauthorized and stale approvals, simultaneous redemption, overlapping cases, restart invalidation, live stop, receipt damage, quarantine recovery and a fresh launch after appeal. Without provisioned assets the two live tests skip. The sleeper restart test runs separately in `control.test_sleep`. The durable subclass remains outside the ordinary incident profile.
+
+## Follow-up
+
+The [independent recheck](appeal-panel.md) at 58ba5e11d1f9b7d6b32bc5f73aeb68896df93144 covers pinned separate reviewer keys, one-use case and instance binding, 300 second freshness and fail-closed ledger limits. Nine checks passed. R042 remains partial. Replace the refusal above 8192 rows with independently verifiable incremental totals and test durable sleepers and operational escalation. The guardian-present pre-appeal backup now also has a regression test.

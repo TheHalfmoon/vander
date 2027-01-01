@@ -1,4 +1,4 @@
-# R045 · Live input for the trusted development terminal
+# R045 Â· Live input for the trusted development terminal
 
 Use the built-in SQLite worker under an unprivileged Linux account with
 Python 3.11+, bubblewrap and the existing `linux-dev` configuration. The fixed
@@ -74,3 +74,9 @@ isolation, cancellation, revocation, deadline enforcement, cursor replay,
 retention and release of the sandbox hold. Run `python3 -B -m unittest
 runner.test_worker` for scripted worker regression coverage.
 Run python3 -B engineering/v7/terminal.py with Node 24 on PATH. MCP opened the PTY, CLI read output, Python resized and TypeScript wrote and resumed. Four inputs, one retry and ten ordered frames passed. Review exposed a broken journey fixture signature and missing backup import. The fixed six journey outcomes and standalone backup passed.
+
+## Firecracker development profile
+
+On the ordinary single-writer cell, supply --assets ABSOLUTE_ASSETS to engineering/v7/terminal.py. Use VANDER_CELL_ASSETS and control.test_microvm.Journey.test_guest_tty for the actor, deadline and revocation tests. The trusted summary VM opens devpts and handles one fixed operation at a time. The controller rechecks ownership before bounded vsock delivery. Do not expose this profile to untrusted users. See [browser](console.md) for the separate Edge path.
+
+At e80546bb558b7fbbfbeb86a978404b2a077eaa11 the same four clients shared one operation per backend. Six Firecracker frames and ten namespace frames preserved order, retry and reconnect. All four agreed on cancellation and timeout, including CLI exit codes 130 and 124, HTTP 410 after stop and 401 after key revocation. A receipt named the sandbox with no hold left. Termination clears live terminal frames atomically. Startup also clears stale terminal frames on legacy terminated rows. This change does not purge offline backups. The independent migration reproduction is in [review](return-panel.md).
