@@ -124,7 +124,9 @@ class DesktopHandler(Handler):
             super().do_POST()
         except DesktopFailure:
             self.server.failed = True
-            self.server.gate.revoke("lab", "owner", close=True)
+            with self.server.gate.lock:
+                if not self.server.gate.closed:
+                    self.server.gate.revoke("lab", "owner", close=True)
             self.reply(503)
 
 

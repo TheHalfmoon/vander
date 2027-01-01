@@ -1,0 +1,3 @@
+# R050 implementation readiness
+
+The independent reviewer identified a second revoke on a failed panel edit and capture starting before checking wallet consent. The handler now avoids revoking an already closed gate. Uncertain edits append a separate event after rollback where audit storage is available. A new HTTP test requires 503, zero charge and replacement with the last committed version. Added a pre-capture wallet check and retained final validation. Corrected the failing-panel fixture to implement field lookup. All five tests passed with live supervisor replacement in 2.539 seconds. C pending external identity and general desktop state support.
