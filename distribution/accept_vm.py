@@ -23,7 +23,7 @@ else:
     import manage
 
 
-def exercise(root, assets, package, setup_only, desktop=False):
+def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
     for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
@@ -46,11 +46,15 @@ def exercise(root, assets, package, setup_only, desktop=False):
             result.check_returncode()
         return result.stdout.strip()
 
-    # Build a distinct compatible predecessor by changing only a static UI asset.
-    with zipfile.ZipFile(root / "release.zip") as archive:
-        files = {name: archive.read(name) for name in archive.namelist()}
-    files["web/style.css"] += b"\n/* previous development fixture */\n"
-    manage.bundle(files, root / "previous.zip")
+    if predecessor is not None:
+        shutil.copyfile(predecessor, root / "previous.zip")
+        manage.check(manage.checksum(root / "previous.zip") == expected_digest
+                     and expected_digest != manage.checksum(root / "release.zip"), "invalid predecessor")
+    else:
+        with zipfile.ZipFile(root / "release.zip") as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        files["web/style.css"] += b"\n/* previous development fixture */\n"
+        manage.bundle(files, root / "previous.zip")
     cli("sign", "previous.zip", "1.json", "private", "1")
     cli("sign", "release.zip", "2.json", "private", "2")
     cli("sign", "previous.zip", "3.json", "private", "3")
@@ -82,7 +86,7 @@ def exercise(root, assets, package, setup_only, desktop=False):
                 cli("drain", home, reject=True)
                 if not setup_only:
                     # Use only the verified local package for the client and controller.
-                    client = root / ("client-" + home)
+                    client = root / ("client-" + home + "-" + digest)
                     manage.install(root / package_name, client, digest)
                     if desktop and home == "node":
                         # Start only the installed, digest-checked guest lab in its own bounded scope.
@@ -103,6 +107,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(os.environ['CLIENT_DIR']).parent))
 from control.evidence import verify
 restoring = os.environ["CELL"] == "restored"
+returned = os.environ["RETURNED"] == "1"
 if not restoring:
     for route, fields in [('organizations',dict(org='team')),
                           ('projects',dict(org='team',project='measure')),
@@ -165,16 +170,16 @@ try:
     receipt = user.receipt("trial")
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
-            or len(receipt['attempts']) != (4 if restoring else 3)
+            or len(receipt['attempts']) != (5 if returned else 4 if restoring else 3)
             or user.request('GET','/balance')['held_u'] != 0):
         raise RuntimeError("settlement mismatch")
-    if not restoring:
+    if not returned:
         snapshot.write_text(json.dumps(receipt))
 finally:
     admin.revoke(key['id'])
 """
                     subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=root, timeout=80, check=True,
-                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
+                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -230,10 +235,16 @@ finally:
     rollback = json.loads(cli("diagnose", "restored"))
     manage.check(rollback["sequence"] == 3 and all(rollback[k] == final[k]
                  for k in ("sandboxes", "vm_samples", "net_u")), "rollback lost history")
+    if not setup_only:
+        serve("restored", "previous.zip")
+        cli("drain", "restored")
+        manage.check(digests("restored/data.db")[credential] == previous[credential], "rollback resurrection")
+        final = json.loads(cli("diagnose", "restored"))
+        manage.check(final["sandboxes"] == {"TERMINATED": 5}, "rollback admission")
     for home in ("node", "restored"):
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
-    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only, desktop=desktop,
+    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
                           samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
@@ -247,7 +258,11 @@ if __name__ == "__main__":
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--package", type=Path, help="Independently verified trusted build only")
     source.add_argument("--working-tree", action="store_true", help="Development drill before staging only")
+    cli.add_argument("--previous", type=Path, help="Trusted compatible earlier development package")
+    cli.add_argument("--previous-digest", help="Independently retained SHA-256 of earlier package")
     args = cli.parse_args()
+    if (args.previous is None) != (args.previous_digest is None):
+        cli.error("supply both predecessor and digest")
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         build = Path(tmp)
         archive = args.package
@@ -260,4 +275,4 @@ if __name__ == "__main__":
             manage.check(manage.checksum(archive) == manage.checksum(build / "repeat.zip"), "package mismatch")
         vault = build / "private"
         vault.mkdir(mode=0o700)
-        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop)
+        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest)
