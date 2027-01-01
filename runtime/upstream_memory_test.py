@@ -11,6 +11,14 @@ MIB = 1 << 20
 
 
 class Admission(unittest.TestCase):
+    def test_forks(self):
+        from .upstream_memory import fork_fits
+        for count, capacity in [(None, 2), (100, 101)]:
+            self.assertTrue(fork_fits(count, capacity))
+        for count, capacity in [(None, 0), (1, 1), (2, 2), (101, 500), (0, 2),
+                                (-1, 1), (True, 2), (1, 2.0)]:
+            self.assertFalse(fork_fits(count, capacity))
+
     def node(self, used, pages_used=0):
         return Metrics(4096*MIB, used*MIB, 2*MIB, 1000, pages_used, 0)
 

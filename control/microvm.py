@@ -11,6 +11,7 @@ import time
 from .service import Service,operation
 from .store import DEFAULT,DEN,Problem,day,need,uid,validate
 from . import jobs
+from runtime.upstream_memory import fork_fits
 
 ROOT=Path(__file__).resolve().parents[1]
 CG=Path('/sys/fs/cgroup')
@@ -306,6 +307,7 @@ class MicroVM(Service):
             parent=self.getbox(db,fork[1],task)
             need(parent['state']=='PAUSED' and parent['expires']>now and fork[1] in self.checkpoints,409,'CHECKPOINT')
             need(not jobs.active(db,fork[1]),409,'BUSY')
+            need(fork_fits(1,self.limits.workers),429,'HOST_FULL')
             need(match=='"'+str(parent['revision'])+'"',412,'REVISION')
             need(db.execute("""SELECT 1 FROM vm_sessions v JOIN credentials c ON c.id=v.owner
                     WHERE v.box=? AND c.expires>? AND c.revoked=0""",(fork[1],now)).fetchone(),409,'EXPIRED')

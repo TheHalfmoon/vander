@@ -7,6 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def fork_fits(requested, concurrency):
+    """Modified sandbox_fork.go admission at the same pin, packages/api/internal/handlers.
+    A paused Vander parent still holds one slot. Reject invalid policy data.
+    """
+    count = 1 if requested is None else requested
+    return (type(count) is int and type(concurrency) is int and
+            1 <= count <= 100 and count < concurrency)
+
+
 @dataclass(frozen=True)
 class Metrics:
     total: int
