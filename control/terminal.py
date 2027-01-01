@@ -1,4 +1,4 @@
-"""Bounded input for the built-in, trusted SQLite Linux worker only."""
+"""Bounded input for the built-in, trusted SQLite Linux worker and ordinary Firecracker development VM."""
 import json
 import os
 import sqlite3
@@ -9,7 +9,7 @@ from .store import need
 
 
 def supported(s, db):
-    return (s.mode == "linux-dev" and isinstance(db, sqlite3.Connection)
+    return ((s.mode == "linux-dev" or getattr(s, "guest_tty", False)) and isinstance(db, sqlite3.Connection)
             and not getattr(s, "external_workers", False) and not hasattr(s, "dispatcher")
             and not s.profile_prefix and sys.platform == "linux" and os.geteuid() != 0)
 

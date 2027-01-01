@@ -10,9 +10,9 @@ The observed x86-64 development host has about 7.6 GiB total RAM, KVM API 12 wit
 |Steps|Exercise and limits|
 |---|---|
 |01–06|Build twice, install privately and bootstrap owner, organization, project, scoped credential and budget. Keep the owner file private.|
-|07–11|Provision KVM, upload synthetic JSON, run summary, replay ordered events and check samples. Output during execution remains open.|
+|07–11|Provision KVM, upload synthetic JSON, run summary, replay ordered events and check samples. Live output during the bounded terminal operation is checked in step 17. General command output remains post-completion.|
 |12–16|Pause, restore and verify retained result. Fork from a paused checkpoint. Both siblings now write distinct values in the installation test. The concurrent and lost acknowledgement variants run in [the fanout suite](fanout.md).|
-|17|The installed [desktop](desktop.md) runs takeover, recovery and encrypted playback in a separate bounded Firecracker session. The [terminal](terminal.md) runs on linux-dev. Same-session interaction remains open.|
+|17|The installed [desktop](desktop.md) runs takeover, recovery and encrypted playback in a separate bounded Firecracker session. The [terminal](terminal.md) now runs on the task VM after both siblings finish, verifies pending output before completion, reconnects by cursor, resizes and verifies the prior summary again. The standalone desktop remains a different session.|
 |18–20|Stop and inspect signed evidence, receipt and accounting. Investigate any mismatch before restoring.|
 |21–25|Backup drained state, restore under a rotated owner and run a fresh task. The [ledger](deletion.md) suppresses one deleted digest from a populated pre-deletion backup while preserving the other. Additional data classes remain open.|
 |26–28|Check signed generation transitions, drift rejection and removal. Full VM schema reversal is outside compatible rollback.|

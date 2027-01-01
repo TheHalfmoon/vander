@@ -1,6 +1,6 @@
 # W16 · Economic decision record · 2027-01-01
 
-**Hold public hosted pricing.** Test managed BYOC with a support limit first. No purchases, customer workloads, support logs, revenue or conversion data underpin these projections.
+**Hold public hosted pricing.** Prioritize Self-Hosted. Model managed BYOC separately with a support limit. See the [current contribution limits](../engineering/v7/blockers.md). No purchases, customer workloads, support logs, revenue or conversion data underpin these projections.
 
 Run from repository root with Python 3.11 or later.
 

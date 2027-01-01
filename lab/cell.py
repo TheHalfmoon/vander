@@ -34,6 +34,13 @@ def parse(frame):
     if type(obj) is not dict or obj.keys() - {"action", "data"}:
         raise ProtocolError("fields")
     action, data = obj.get("action"), obj.get("data")
+    if action == "tty":
+        from .payload import tty_frame
+        try:
+            tty_frame(data)
+        except ValueError as exc:
+            raise ProtocolError("data") from exc
+        return action, data
     if action not in ("boot", "run", "pause", "resume", "sample", "stop"):
         raise ProtocolError("action")
     if action == "boot" and data is not None:
@@ -202,12 +209,12 @@ class Cell:
             self.mark("hash")
         elif action == "resume" and self.guest is None and self.size:
             self.launch(True)
-        elif action == "run" and self.guest:
-            from .payload import execute
+        elif action in ("run", "tty") and self.guest:
+            from .payload import execute, terminal
             self.mark("import")
-            result = execute(self.guest, data)
+            result = execute(self.guest, data) if action == "run" else terminal(self.guest, data)
             self.mark("vsock")
-            smoke.require(type(result) is dict, "unexpected guest result")
+            smoke.require(type(result) is (dict if action == "run" else str), "unexpected guest result")
         elif action == "stop":
             self.reap()
             self.discard()

@@ -5,8 +5,14 @@ Python 3.11+, bubblewrap and the existing `linux-dev` configuration. The fixed
 guest accepts only `sum`, `count` and `quit`. It operates on 3, 7 and 11.
 There is no shell, raw keystroke forwarding or user program. The interactive
 path excludes PostgreSQL, hosted dispatch, external workers, witness execution,
-simulation, VM and alternative service profiles. This exercise cannot qualify
+simulation, persistent sleep and alternative service profiles. This exercise cannot qualify
 untrusted execution.
+
+## Firecracker development
+
+On an ordinary firecracker-dev SQLite cell the same endpoint opens a kernel PTY on the selected summary guest. Use the guest source, SBOM and bootstrap pins from the same revision. The fixed guest service retains the master and slave and processes only bounded input over vsock. Controller scope, submitting credential and job lease are checked for each delivery. No active operation can cross an API pause or fork. An uncertain exchange fences the VM instead of replaying input. The single SQLite writer can wait up to the two-second channel deadline during delivery. Use the existing Linux configuration above for the namespace worker only.
+
+Run control.test_microvm.Journey.test_guest_tty with VANDER_CELL_ASSETS. The VM emits one ready frame, then one result per accepted input. A clean quit emits bye and an exit frame. The following example uses the Linux namespace worker, which additionally emits a prompt.
 
 ## Start and reconnect
 

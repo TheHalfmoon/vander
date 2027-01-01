@@ -26,6 +26,7 @@ class Recovery(unittest.TestCase):
             db.executescript(SCHEMA)
             for action in ("UPDATE", "DELETE"):
                 db.execute(f"""CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END""")
+            db.execute("DROP TABLE incident_appeals")
             db.execute("DROP TABLE vm_guardians")
             db.execute("INSERT INTO profile VALUES(1,'firecracker-dev')")
             db.execute("INSERT INTO settings VALUES(1,'{}')")

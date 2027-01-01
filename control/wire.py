@@ -79,7 +79,7 @@ def document(service):
     schemas['Box']['properties']['state']['enum'] = (['STARTING', 'QUARANTINE'] if vm else []) + [
         'READY', 'PAUSED', 'STOPPING', 'TERMINATED']
     limits = {k: UINT for k in vars(service.limits)}
-    if backend == 'linux-dev':
+    if backend == 'linux-dev' or vm:
         limits.update(live_terminal=dict(type='boolean'))
     if vm:
         limits.update(template=TEXT, minimum_u=UINT, max_lifetime_s=UINT)
@@ -133,7 +133,7 @@ def document(service):
                             **dict.fromkeys(fields, NAME))
         add(route, 'create' + route[:-1].title(), 'CatalogEntry', 'owner', name, 'post')
 
-    if (backend == 'linux-dev' and not getattr(service,'profile_prefix','')
+    if ((backend == 'linux-dev' or getattr(service,'guest_tty',False)) and not getattr(service,'profile_prefix','')
             and not str(getattr(service,'path','')).startswith(('postgres:', 'postgresql:'))):
         dimension = dict(type='integer',minimum=1,maximum=500)
         schemas['TerminalInput'] = dict(oneOf=[

@@ -63,7 +63,7 @@ def exercise(root, assets, package, setup_only, desktop=False):
             target.writestr(entry, raw)
     cli("sign", "drift.zip", "drift.json", "private", "2")
     (root / "private").unlink()
-    setup = ["public", "--workers", "2", "--slots", "3", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
+    setup = ["public", "--workers", "2", "--slots", "3", "--seconds", "8", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
     cli("setup", "node", "previous.zip", "1.json", *setup, reject=True)
     installed = json.loads((root / "node/cell.json").read_text())
@@ -148,6 +148,20 @@ try:
                     raise RuntimeError("write isolation")
             finally:
                 user.stop(child)
+            if not user.system().get("live_terminal"):
+                raise RuntimeError("guest input unavailable")
+            op = user.start(parent, ["pty-demo","live"], 8)
+            stream = user.events(op["id"])
+            if next(stream)["data"].strip() != "tty ready" or user.poll(op["id"])["status"] != "pending":
+                raise RuntimeError("no output before completion")
+            stream.close()
+            user.terminal(op["id"],rows=31,cols=110)
+            for command in ("sum","count","quit"):
+                user.terminal(op["id"],input=command)
+            frames = list(user.events(op["id"],after=1))
+            if ([f["data"].strip() for f in frames] != ["size 31x110","21","3","bye",""]
+                    or frames[-1]["exit_code"] != 0 or summary(user,parent) != first):
+                raise RuntimeError("guest terminal continuity")
     receipt = user.receipt("trial")
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
@@ -220,7 +234,7 @@ finally:
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
     print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only, desktop=desktop,
-                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, terminal=final["sandboxes"])))
+                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
 if __name__ == "__main__":

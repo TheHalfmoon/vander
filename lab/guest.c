@@ -77,6 +77,99 @@ static int64_t now_ns(void) {
 }
 
 #ifdef VANDER_WORKLOAD
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+
+/* Both ends stay in guest PID 1. No child, controlling terminal or shell.
+ * One PTY per workload, retained across vsock connections and snapshots. */
+static int master = -1, slave = -1;
+
+static void tty_close(void) {
+    if (slave >= 0) close(slave);
+    if (master >= 0) close(master);
+    slave = master = -1;
+}
+
+static int tty_open(void) {
+    static int mounted;
+    if (!mounted) {
+        if (mkdir("/dev/pts", 0700) ||
+            mount("devpts", "/dev/pts", "devpts", MS_NOEXEC | MS_NOSUID,
+                  "newinstance,ptmxmode=0600,mode=0600")) return 0;
+        mounted = 1;
+    }
+    int flags = O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC;
+    master = open("/dev/pts/ptmx", flags);
+    int locked = 0;
+    if (master < 0 || ioctl(master, TIOCSPTLCK, &locked)) return 0;
+    slave = ioctl(master, TIOCGPTPEER, flags);
+    struct termios settings;
+    if (slave < 0 || tcgetattr(slave, &settings)) return 0;
+    cfmakeraw(&settings);
+    return tcsetattr(slave, TCSANOW, &settings) == 0;
+}
+
+/* Fail closed on partial exchanges so later commands never see stale bytes. */
+static int tty_copy(int from, int to, const char *src, char *dst) {
+    size_t left = strlen(src);
+    int64_t deadline = now_ns() + 100000000;
+    if (write(from, src, left) != (ssize_t)left) return 0;
+    while (left) {
+        struct pollfd pfd = {.fd = to, .events = POLLIN};
+        int64_t wait = deadline - now_ns();
+        if (wait <= 0 || ppoll(&pfd, 1, &(struct timespec){.tv_nsec = wait}, NULL) != 1)
+            return 0;
+        ssize_t n = read(to, dst, left);
+        if (n <= 0) return 0;
+        left -= (size_t)n;
+        dst += n;
+    }
+    *dst = '\0';
+    return 1;
+}
+
+static int tty_answer(char *frame, size_t used) {
+    char op = frame[3], output[32];
+    size_t expected = op == 'R' ? 8 : 4;
+    if (used < expected) return 0;
+    if (used != expected) return -1;
+    if (op == 'O') {
+        if (master >= 0) return -1;
+        if (!tty_open()) goto failed;
+        strcpy(output, "tty ready\n");
+    } else if (master < 0) {
+        return -1;
+    } else if (op == 'R') {
+        const unsigned char *size = (const unsigned char *)frame + 4;
+        unsigned rows = size[0] + 256u * size[1], cols = size[2] + 256u * size[3];
+        if (!rows || rows > 500 || !cols || cols > 500) return -1;
+        struct winsize request = {.ws_row = rows, .ws_col = cols}, actual;
+        if (ioctl(master, TIOCSWINSZ, &request) || ioctl(slave, TIOCGWINSZ, &actual)) goto failed;
+        snprintf(output, sizeof(output), "size %ux%u\n", (unsigned)actual.ws_row, (unsigned)actual.ws_col);
+    } else {
+        const char *input = op == 'S' ? "sum\n" : op == 'C' ? "count\n" : op == 'Q' ? "quit\n" : NULL;
+        if (!input) return -1;
+        char command[8];
+        if (!tty_copy(master, slave, input, command)) goto failed;
+        const int values[] = {3, 7, 11};
+        if (!strcmp(command, "sum\n")) {
+            int total = 0;
+            for (size_t i = 0; i < sizeof(values)/sizeof(values[0]); ++i) total += values[i];
+            snprintf(output, sizeof(output), "%d\n", total);
+        } else if (!strcmp(command, "count\n")) {
+            snprintf(output, sizeof(output), "%zu\n", sizeof(values)/sizeof(values[0]));
+        } else if (!strcmp(command, "quit\n")) {
+            strcpy(output, "bye\n");
+        } else goto failed;
+    }
+    if (!tty_copy(slave, master, output, frame)) goto failed;
+    if (op == 'Q') tty_close();
+    return (int)strlen(frame);
+failed:
+    tty_close();
+    return -1;
+}
+
 /* Fixed signed little-endian i32 file in the private guest initramfs.
  * No peer-provided paths. The file is unlinked before any bytes are written. */
 struct summary {
@@ -110,6 +203,7 @@ static int summarize(const char *body, int count, struct summary *result) {
 static int answer(char *frame, size_t used) {
     static struct summary last;
     if (used < 4) return 0;
+    if (!memcmp(frame, "TTY", 3)) return tty_answer(frame, used);
     if (!memcmp(frame, "PING", 4)) {
         if (used < 70) return 0;
         if (used != 70 || frame[4] != ' ' || frame[69] != '\n') return -1;
@@ -267,6 +361,9 @@ int main(void) {
         emit(fd, line);
     }
 #ifdef VANDER_MODULE_COUNT
+#ifdef VANDER_WORKLOAD
+    tty_close();
+#endif
     close(listener);
 #endif
     idle();

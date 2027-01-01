@@ -525,7 +525,7 @@ function forgetLive(){
   set('liveState','')
 }
 function configureLive(info,can){
-  const enabled=info.mode==='linux-dev'&&info.live_terminal===true&&selected.state==='READY'
+  const enabled=['linux-dev','firecracker-dev'].includes(info.mode)&&info.live_terminal===true&&selected.state==='READY'
                 &&can('read')&&can('run')&&can('files')
   if(!enabled) forgetLive()
   el('launch').disabled=!enabled||!!(live&&!live.done)

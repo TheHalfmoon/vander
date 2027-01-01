@@ -25,7 +25,7 @@ python3 -B engineering/v7/terminal.py
 node --test clients/sdk.test.ts clients/terminal.test.ts interactive/session.test.ts
 python3 -B -m migration.sdk_live "$cache" --assets "$VANDER_CELL_ASSETS"
 python3 -B -m unittest -v lab.test_guardian control.test_microvm.Crash \
-  control.test_microvm.Journey.test_siblings control.test_microvm.Journey.test_restore_loss \
+  control.test_microvm.Journey.test_guest_tty control.test_microvm.Journey.test_siblings control.test_microvm.Journey.test_restore_loss \
   control.test_microvm.Journey.test_fork control.test_microvm.Journey.test_orphan_branch \
   control.test_incidents edge.test_stream edge.test_vm_gateway
 python3 -B distribution/accept_vm.py --desktop --assets "$VANDER_CELL_ASSETS"

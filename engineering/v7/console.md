@@ -2,7 +2,7 @@
 
 Connect with a task key that has read, run and files scopes. Select a ready
 sandbox and choose **Start session** below the file and single-command editors.
-The Linux system response includes a boolean `live_terminal` derived from the
+The ordinary Linux or Firecracker system response includes a boolean `live_terminal` derived from the
 worker eligibility check. The console leaves Start disabled if the flag is
 missing or false. Cancel job also requires stop permission.
 
@@ -31,3 +31,5 @@ calculator replies, clean exit, cancellation and timeout. It checks Arabic
 layout at 360 CSS pixels and verifies that the final sandbox hold is zero.
 Use the separate [retention test](terminal.md) to exercise wall-clock expiry.
 The browser test does not qualify hosted workers or untrusted code.
+
+Use python -B web/check_terminal.py --vm ABSOLUTE_LINUX_ASSET_DIR for the guest variant. Windows Edge uses a disposable Ubuntu WSL service and a task-scoped key. The real Firecracker test connected to the active summary guest and passed interrupted stream recovery, 37 by 103 resize, both calculations, quit, RTL cancellation, timeout, simulated expiry and budget release. The initial browser driver tried to edit the locked guest command. The corrected driver verifies the fixed command before running it.

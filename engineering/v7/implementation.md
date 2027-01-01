@@ -12,3 +12,13 @@ Use [closure.csv](closure.csv) for the exact per-requirement implementation, acc
 |[Native decision](native/README.md)|Keep the current service after ledger trials and the [concurrency matrix](native/matrix/README.md).|No new native helper or ABI in distribution.|
 |[Spending](grants.md)|Bounded SQLite grants check every ancestor, authenticate renewal and publish audit events transactionally.|Reconcile a failed grant before releasing funds. No collection.|
 |[Reconciliation](reconciliation.md)|Signed source batches match archived settlements and corrections. An [independent Linux supervisor](intervals.md) signs usage intervals.|Preserve the latest independent checkpoint and compare close-of-task records before accepting a batch.|
+|[Isolation](jailer.md) and [network](network.md)|Read back delegated limits. Test DNS and TCP policy on fixed fixtures.|Keep production held until jailer, IO, physical profile and guest NIC qualify.|
+|[Preview](stream.md) and [incident handling](incidents.md)|Authorize each frame and reconcile stop proof against all budget scopes.|Use a separate escalation path for fraud and appeals.|
+|[Terminal](terminal.md), [console](console.md) and [templates](catalog.md)|Interactive calculator, streamed output and verified synthetic offline templates.|The console advertises the interactive option only when the built-in worker permits it.|
+|[Payment](payment.md)|Versioned consent binds test orders and disputed balances.|Reconcile independent statements. Never treat shadow debits as receipts from a real processor.|
+|[Recording](recording.md) and [desktop](desktop.md)|Persist consented clips. Recover a controlled guest panel once.|Rotate viewer authority and preserve the recording lockout.|
+|[Fork](fanout.md) and [volumes](volumes.md)|Reserve independent branches and apply counter updates exactly once per operation key.|Keep manifests and storage under trusted custody.|
+|[Placement](placement.md) and [deployment](deploy.md)|Rotate queued tenants, maintain a spare and require signed boot-specific confirmations.|Actual host deployment and independently witnessed stops are outside this local drill.|
+|[Provider](provider.md) and [deletion](deletion.md)|Validate offline plans and replay revoked credential tombstones before publishing a restored cell.|Store the current deletion anchor separately.|
+|[Patch](patches.md), [capture](capture.md) and [admission](capabilities.md)|Check exact host membership, eligibility and supported CPU profiles.|An incomplete or unqualified profile stays on hold.|
+|[Compatibility](compatibility.md)|Run pinned generated clients with a restricted bridge to a live simulation or Firecracker service.|Publish the translation matrix before inviting migration.|

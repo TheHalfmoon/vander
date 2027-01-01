@@ -212,6 +212,55 @@ class Journey(unittest.TestCase):
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(run,[1,2]))
 
+    def test_guest_tty(self):
+        self.provision('screen')
+        def session():
+            key=self.owner.issue('screen','screen')
+            return Client(key['token'],self.endpoint),key['id']
+        c,_=session()
+        other,key=session()
+        self.assertTrue(c.system()['live_terminal'])
+        with c.sandbox(task='screen',budget_u=1500,ttl_s=45,template='summary-v1') as box:
+            def start(client, timeout=3):
+                op=client.start(box,['pty-demo','live'],timeout)
+                stream=client.events(op['id'])
+                self.assertEqual(next(stream)['data'],'tty ready\n')
+                stream.close()
+                self.assertEqual(client.poll(op['id'])['status'],'pending')
+                return op['id']
+            oid=start(c)
+            with self.assertRaises(APIError):
+                other.terminal(oid,input='quit')
+            with self.assertRaises(APIError):
+                c.pause(box)
+            ack=c.terminal(oid,rows=34,cols=122,key='dimensions')
+            self.assertEqual(c.terminal(oid,rows=34,cols=122,key='dimensions'),ack)
+            for text in ('sum','count','quit'):
+                c.terminal(oid,input=text)
+            frames=list(c.events(oid,after=1))
+            self.assertEqual([e['data'] for e in frames],['size 34x122\n','21\n','3\n','bye\n',''])
+            self.assertEqual(frames[-1]['exit_code'],0)
+            oid=start(c)
+            c.cancel(oid)
+            self.assertEqual(list(c.events(oid))[-1]['channel'],'cancelled')
+            oid=start(c,1)
+            self.assertEqual(list(c.events(oid))[-1]['exit_code'],124)
+            oid=start(other)
+            self.owner.revoke(key)
+            with self.assertRaises(APIError):
+                next(other.events(oid,after=1))
+            with self.assertRaises(APIError):
+                other.terminal(oid,input='sum')
+            until=time.monotonic()+3
+            while c.poll(oid)['status']=='pending' and time.monotonic()<until:
+                time.sleep(.05)
+            self.assertEqual(c.poll(oid)['status'],'failed')
+            self.assertEqual(c.inspect(box)['state'],'READY')
+            with self.s.tx() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM terminal_inputs').fetchone()[0],0)
+        self.assertEqual(c.usage(box)['held_u'],0)
+        archive(self.s,'screen',os.urandom(32))
+
     def test_restore_loss(self):
         from .microvm import Channel
         from unittest.mock import patch

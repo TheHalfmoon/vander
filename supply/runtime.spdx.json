@@ -4447,7 +4447,7 @@
     {
       "name": "lab/guest.c",
       "SPDXID": "SPDXRef-P262",
-      "versionInfo": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+      "versionInfo": "3f710f9c5338dc3041a51fa0637e151cdd8611caeae198ac0ff0945d431ef5f5",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseDeclared": "NOASSERTION",
@@ -4456,7 +4456,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8"
+          "checksumValue": "3f710f9c5338dc3041a51fa0637e151cdd8611caeae198ac0ff0945d431ef5f5"
         }
       ],
       "comment": "Content-addressed artifact"
@@ -4532,7 +4532,7 @@
     {
       "name": "initrd/workload",
       "SPDXID": "SPDXRef-P267",
-      "versionInfo": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940",
+      "versionInfo": "bc02d8c5f8f162226772ea96551f37c8131e8bf4f9a89451786526615b5a1628",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseDeclared": "NOASSERTION",
@@ -4541,7 +4541,7 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940"
+          "checksumValue": "bc02d8c5f8f162226772ea96551f37c8131e8bf4f9a89451786526615b5a1628"
         }
       ],
       "comment": "Content-addressed artifact"
@@ -7494,5 +7494,5 @@
       "relatedSpdxElement": "SPDXRef-P212"
     }
   ],
-  "documentNamespace": "https://spdx.org/spdxdocs/vander-cbe5656ed9ca4ce834308c045ff3292925eab45bfcb7f9979962798176c3b671"
+  "documentNamespace": "https://spdx.org/spdxdocs/vander-405572b458b58ef00cb994b6173b3a4fac4d0924f240fea46f6b34124fe644f6"
 }

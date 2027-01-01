@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SBOM = "d381e1c9140172a9e2fe842d919a5546c98586a1d001b6bab522c8280b7da8b7"
+SBOM = "ee002bae37b1342231c71dd98cf32f97781a6484206a2aa1f112ad002215d545"
 
 
 def _check(path, expected, *, tool=False):
