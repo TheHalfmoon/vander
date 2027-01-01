@@ -53,7 +53,7 @@ test('cancellation, cursor validation and failure details',async t=>{
   await assert.rejects(c.wait({resource:'b',id:'o',status:'failed',error:'LEASE_EXPIRED'}),/LEASE_EXPIRED/)
 })
 
-test('manual replay after lost acknowledgement uses original request',async t=>{
+test('automatic replay after lost acknowledgement uses original request',async t=>{
   const sent:string[]=[]
   t.mock.method(globalThis,'fetch',async(url:string,opts:RequestInit)=>{
     assert.equal(opts.method,'POST')
@@ -66,8 +66,19 @@ test('manual replay after lost acknowledgement uses original request',async t=>{
   })
   const c=new Client('fixture')
   const submit=()=>c.start('b',['pwd'],3,'one-operation',9)
-  await assert.rejects(submit(),/connection lost/)
   assert.equal((await submit()).id,'op')
   assert.equal(sent.length,2)
   assert.equal(sent[0],sent[1])
+})
+
+test('no extra attempt after retry delay would cross deadline',async t=>{
+  let now=0, calls=0
+  t.mock.method(performance,'now',()=>now)
+  t.mock.method(globalThis,'fetch',async()=>{
+    calls++
+    now=29500
+    return Response.json({}, {status:503,headers:{'Retry-After':'1'}})
+  })
+  await assert.rejects(new Client('fixture').system(),/Request deadline/)
+  assert.equal(calls,1)
 })
