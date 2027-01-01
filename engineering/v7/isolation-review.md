@@ -23,3 +23,15 @@ Ubuntu WSL user 1000. Used an outer Bubblewrap with all namespaces unshared, all
 48 discovered in 1.394 s. R040 passed 23/23 including all five namespace cases. R039 passed 24/25 with only test_denied skipped because VANDER_CELL_ASSETS was unset. No failures.
 
 A separate in-memory NamespaceTests fixture used the same outer confinement. Default-denied GET, enabled GET and revoked GET produced empty, 17-byte and empty payloads. Assertions passed on two package-deny counts, one 17-byte transfer total, and the ordered audit tail of issue-package, package and revoke for that workload. The test run left the repository clean.
+
+## Follow-up at 336b617
+
+Ubuntu WSL uid 1000. The edge and runtime sources matched 336b617. Unrelated concurrent edits in control, distribution and engineering were left untouched. Both development binaries matched the SHA-256 values in engineering/v7/jailer.md. The Jailer probe also verifies the release lock.
+
+```sh
+wsl -d Ubuntu --exec env VANDER_CELL_ASSETS=../dev-assets python3 -B -m unittest edge.test_netns edge.test_policy edge.test_gateway runtime.jailer_test runtime.test_coordinator runtime.test_firecracker
+```
+
+49/49 passed in 1.727 s with no skips. R039 passed 25 and R040 passed 24. A separate verbose rerun confirmed test_denied and test_dns_wire_and_failed_transfer passed individually. The pinned Jailer refusal reached ChangeFileOwner/EPERM and checked quarantine, cleanup and HOLD. Firecracker was staged only.
+
+The new test decodes the DNS response header and final A record, checks a zero TTL and loopback answer, and uses a mocked BrokenPipeError to verify failed sends retain the 17-byte charge. A separate nested Bubblewrap run confirmed default denial, success and revoked denial produced ordered mirror-authorized (0,0), mirror-authorized (1,17), mirror-sent (1,17) and mirror-authorized (0,0), with just 17 bytes charged. This supersedes the earlier finding on local package denials. A successful send remains a local socket observation. The audit writes are separate transactions, so interruption may leave the send outcome unknown. Existing host and production qualification limits still apply.
