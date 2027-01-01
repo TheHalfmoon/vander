@@ -178,7 +178,7 @@ Depends on [W03](#w03). Preserve the customer ceiling under contention.
 
 - Start with isolated PG18, race.sql.
 - Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`, `control/migrations/003_ledger.sql`, `ledger/authorizer.go`, `control/operations.go`, `control/reserve_integration_test.go`
-- Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point.
+- Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once. Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point.
 - Run `go test ./control ./ledger -run TestCap -count=1`
 - Mixed 200/240 sandbox ceilings on shared 250 task → one 140 hold. Test subminimum, changed key, closed replay, UTC rollover, refund and denial.
 - Capture held, charged, waived, gap count.

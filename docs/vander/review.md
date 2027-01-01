@@ -64,3 +64,14 @@ The principal also moved cycle detection ahead of recursive timing estimates so 
 |R-3-3 · Major|bench.md 10–11 and orders.md 417, R065. Relative output risked reading stale data.|Use one externally resolved unique absolute path in a future runner with signed digest, named tests and clean-tree checks. Validate both required test paths.|
 
 Run the extra client checks from repository root with `python -B docs/vander/corruption.py`. Each must fail on all mutated fixtures and pass before and after recovery. These are fixture-level regressions only.
+
+
+## Round four
+
+[Candidate a53ef6f](https://github.com/TheHalfmoon/vander/commit/a53ef6f0b794cac7d2982863b95e0ac11edf4458) · 35 files. Fresh Design Critic (feature standard) and Implementation Readiness (readiness standard) independently reran W00 and checked round-three closure. First clean round at Blocker/Major level. Both retained stock with jailer as fallback. Three Nits accepted.
+
+- H-4-1 · orders.json 140, R032. Separate W05 instructions with punctuation and rebuild.
+- PT-4-1 · journey.py 33 and journey.ts 39, R032/044. Check nonnegative spent plus held against cap and require intermediate usage to be nonfinal. Add both mutations.
+- PT-4-2 · journey.py 85 and journey.ts 90, R033/044. Remove positional attempt assumption. Test a valid reversed list alongside thirteen rejected corruptions in each client.
+
+These retests verify acceptance of the plan and examples. Actual control service, adapter and PostgreSQL authorizers still require implementation.

@@ -16,10 +16,22 @@ with TemporaryDirectory(prefix='vander-replay-') as folder:
       r=sp.run(cmd,cwd=d,capture_output=True)
       assert (r.returncode==0)==expected,(cmd,r)
     clients(True)
-    for field in ['task','sandbox','date','amount','replay','lifecycle','poll','inspect','mixed','refund','cap']:
-     f=d/('journey.json' if field in ['replay','lifecycle','poll','inspect','mixed'] else 'receipt.json')
+    receipt=d/'receipt.json'
+    original=receipt.read_bytes()
+    reordered=json.loads(original)
+    reordered['attempts'].reverse()
+    receipt.write_bytes(json.dumps(reordered).encode())
+    clients(True)
+    print('reversed attempts accepted by both')
+    receipt.write_bytes(original)
+    for field in ['overspend','premature','task','sandbox','date','amount','replay','lifecycle','poll','inspect','mixed','refund','cap']:
+     f=d/('journey.json' if field in ['overspend','premature','replay','lifecycle','poll','inspect','mixed'] else 'receipt.json')
      data=f.read_bytes()
      a=json.loads(data)
+     if field in ('overspend','premature'):
+      current=next(r for name,_,r in a if name=='usage')
+      if field=='overspend':current['held_u']=50000
+      else:current['final']=True
      if field=='task':a['task']='wrong'
      if field=='sandbox':a['attempts'][0]['sandbox']='b'
      if field=='date':a['attempts'][0]['periods'][0]['utc_day']='2027-01-01'

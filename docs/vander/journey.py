@@ -30,7 +30,10 @@ def run(fail=False):
             raise TimeoutError('injected')
         print(call('events')['data'].strip())
         assert call('events')['exit_code']==0
-        assert call('usage')['spent_u']<spec['budget_u']
+        interim=call('usage')
+        assert interim['final'] is False
+        assert min(interim['spent_u'],interim['held_u'])>=0
+        assert interim['spent_u']+interim['held_u']<=spec['budget_u']
         call('pause')
         assert call('inspect')['state']=='PAUSED'
         call('resume')
@@ -82,7 +85,6 @@ if __name__=='__main__':
     net=0
     rows=[x for attempt in bill['attempts'] for x in attempt['periods']]
     assert sum(x['gross_u'] for x in rows)==170
-    assert len({x['utc_day'] for x in bill['attempts'][0]['periods']})==2
     for x in rows:
         num=(x['cpu_us']*1024*bill['cpu_u_per_hour']+x['ram_mib_us']*bill['ram_u_per_gib_hour']
              +x['stored_mib_us']*bill['stored_u_per_gib_hour'])

@@ -36,7 +36,10 @@ function run(fail=false) {
     }
     console.log(call('events').data.trim())
     assert.equal(call('events').exit_code,0)
-    assert(call('usage').spent_u < spec.budget_u)
+    const interim=call('usage')
+    assert.equal(interim.final,false)
+    assert(Math.min(interim.spent_u,interim.held_u)>=0)
+    assert(interim.spent_u+interim.held_u<=spec.budget_u)
     call('pause')
     assert.equal(call('inspect').state,'PAUSED')
     call('resume')
@@ -87,7 +90,6 @@ for (const k of ['cpu_us','ram_mib_us','stored_mib_us','gross_u']) {
 }
 for(const a of bill.attempts) assert.equal(new Set(a.periods.map((x=Object())=>x.utc_day)).size,a.periods.length)
 let net=0,gross=0
-assert.equal(new Set(bill.attempts[0].periods.map((x=Object())=>x.utc_day)).size,2)
 for(const attempt of bill.attempts) for(const x of attempt.periods) {
   const n=BigInt(x.cpu_us)*1024n*BigInt(bill.cpu_u_per_hour)+BigInt(x.ram_mib_us)*BigInt(bill.ram_u_per_gib_hour)
     +BigInt(x.stored_mib_us)*BigInt(bill.stored_u_per_gib_hour)

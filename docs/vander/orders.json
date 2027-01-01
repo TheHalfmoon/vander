@@ -137,7 +137,7 @@
       "control/reserve_integration_test.go"
     ],
     "prerequisites": "isolated PG18, race.sql",
-    "steps": "Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point",
+    "steps": "Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once. Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point",
     "command": "go test ./control ./ledger -run TestCap -count=1",
     "fixture": "Mixed 200/240 sandbox ceilings on shared 250 task → one 140 hold. Test subminimum, changed key, closed replay, UTC rollover, refund and denial",
     "telemetry": "held, charged, waived, gap count",
