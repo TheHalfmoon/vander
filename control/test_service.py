@@ -104,6 +104,26 @@ class Commands(unittest.TestCase):
         data=self.s.request('GET','/v1/sandboxes'+parent+'/files',self.key['token'],query={'path':'hello'})[1]
         self.assertEqual(data['text'],'parent')
 
+    def test_scope_boundaries(self):
+        bid=self.call(data=self.spec)['resource']
+        cmd='/'+bid+'/commands'
+        op=self.call(cmd,dict(argv=['echo','payload'],timeout_s=1))
+        def issue(task,project,scopes):
+            return self.s.request('POST','/v1/keys',self.owner,
+                dict(self.issue,task=task,project=project,scopes=scopes),uid())[1]['token']
+        weak=issue(self.task,self.project,['read','run'])
+        with self.assertRaisesRegex(Problem,'SCOPE'):
+            self.s.request('GET','/v1/operations/'+op['id']+'/events',weak)
+        with self.assertRaisesRegex(Problem,'SCOPE'):
+            self.s.request('POST','/v1/sandboxes'+cmd,weak,dict(argv=['cat','x'],timeout_s=1),uid(),'"1"')
+        other=issue('demo-task','demo',self.issue['scopes'])
+        for path in ('sandboxes/'+bid,'operations/'+op['id']+'/events','tasks/'+self.task+'/receipt'):
+            with self.assertRaisesRegex(Problem,'NOT_FOUND'):
+                self.s.request('GET','/v1/'+path,other)
+        self.now+=1800
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')
+
     def test_price(self):
         with self.assertRaisesRegex(Problem,'TARIFF'):
             Service(self.path,self.owner,prices=dict(DEFAULT,tariff='other'))

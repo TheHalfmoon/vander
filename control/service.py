@@ -10,20 +10,25 @@ def box_view(b):
 def operation(row):
     return dict(id=row['id'],resource=row['box'],status='succeeded',error=None)
 
-def simulate(db,bid,argv):
+def simulate(db,bid,argv,linux=False,timeout=2):
+    def output(kind,value,fallback):
+        if linux:
+            from .linux import run
+            return run(kind,value,timeout)[0]
+        return fallback
     out,err,code='','',0
     if argv[0]=='echo':
-        out=' '.join(argv[1:])+'\n'
+        out=output('echo',' '.join(argv[1:]),' '.join(argv[1:])+'\n')
     elif argv==['pwd']:
-        out='/workspace\n'
+        out=output('pwd','','/workspace\n')
     elif argv[0] in ('cat','python','python3') and len(argv)==2:
         f=db.execute('SELECT content FROM files WHERE box=? AND path=?',(bid,argv[1])).fetchone()
         if not f:
             err,code='File missing',1
         elif argv[0]=='cat':
-            out=f['content']
+            out=output('cat',f['content'],f['content'])
         elif f['content'].strip() in ("print('ok')",'print("ok")'):
-            out='ok\n'
+            out=output('quickstart',f['content'],'ok\n')
         else:
             err,code='Simulation supports the quickstart only',126
     elif argv==['pip','install','--no-index','--find-links=/wheels','idna==3.10']:
@@ -34,6 +39,8 @@ def simulate(db,bid,argv):
             dict(seq=2,channel='exit',data='',exit_code=code)]
 
 class Service(Store):
+    linux=False
+
     def getbox(self,db,bid,task):
         b=db.execute('SELECT * FROM boxes WHERE id=? AND task=?',(bid,task)).fetchone()
         need(b,404,'NOT_FOUND')
@@ -49,21 +56,21 @@ class Service(Store):
                    ('TERMINATED' if terminate else 'PAUSED',bid))
 
     def sweep(self):
-        now=int(self.clock())
         with self.tx() as db:
-            for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
-                expired=b['expires']<=now
-                if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
-                    self.stop(db,b,expired)
-                    self.audit(db,'clock','expire' if expired else 'sleep',b['id'])
+            self.reconcile(db,int(self.clock()))
 
+    def reconcile(self,db,now):
+        for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+            expired=b['expires']<=now
+            if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
+                self.stop(db,b,expired)
+                self.audit(db,'clock','expire' if expired else 'sleep',b['id'])
     def request(self,method,path,token,body=None,key='',match='',query=None):
         data={} if body is None else body
         need(type(data) is dict)
         need(token and token.isascii(),401,'AUTH')
-        now=int(self.clock())
-        self.sweep()
         with self.tx() as db:
+            now=int(self.clock())
             owner=secrets.compare_digest(token,self.owner)
             if owner:
                 actor,task,scopes='owner',None,[]
@@ -73,6 +80,7 @@ class Service(Store):
                 need(row,401,'AUTH')
                 actor,task,scopes=row['id'],row['task'],row['scopes'].split()
                 need(not path.startswith('/v1/keys'),403,'SCOPE')
+            self.reconcile(db,now)
             if method=='GET':
                 return 200,self.read(db,path,task,scopes,query or {})
             need(0<len(key)<=128,400,'IDEMPOTENCY_REQUIRED')
@@ -118,6 +126,7 @@ class Service(Store):
             self.getbox(db,op['box'],task)
             if not m[2]:
                 return operation(op)
+            need('run' in scopes and 'files' in scopes,403,'SCOPE')
             need(op['frames'],410,'GONE')
             cursor=int(q.get('after','0'))
             need(cursor>=0)
@@ -189,7 +198,9 @@ class Service(Store):
             need(db.execute('SELECT count(*) n FROM files WHERE box=?',(bid,)).fetchone()['n']<=64,422,'FILES')
         elif action=='commands':
             validate(data,'Exec')
-            frames=json.dumps(simulate(db,bid,data['argv']))
+            if data['argv'][0] in ('cat','python','python3'):
+                need('files' in scopes,403,'SCOPE')
+            frames=json.dumps(simulate(db,bid,data['argv'],self.linux,data['timeout_s']))
             self.settle(db,b,oid,day(now))
             db.execute('SAVEPOINT renewal')
             try:

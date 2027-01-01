@@ -1,4 +1,4 @@
-"""Loopback engineering server. No subprocess or real workload path."""
+"""Loopback engineering server. Optional fixed Linux fixture."""
 import argparse
 import json
 import os
@@ -63,10 +63,27 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     def __init__(self,service,port=0):
         self.service=service
+        self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
         self.lock=threading.Lock()
         self.last=0
         super().__init__(('127.0.0.1',port),Handler)
+
+    def process_request(self,request,address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request,address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self,request,address):
+        try:
+            super().process_request_thread(request,address)
+        finally:
+            self.slots.release()
 
     def get_request(self):
         sock,addr=super().get_request()
@@ -93,10 +110,15 @@ if __name__=='__main__':
     p.add_argument('--db',default=os.getenv('VANDER_DB'))
     p.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
     p.add_argument('--cap',type=int,default=1000000)
+    p.add_argument('--linux-fixture',action='store_true')
     args=p.parse_args()
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
     service=Service(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None)
+    if args.linux_fixture:
+        from .linux import run
+        run('check')
+        service.linux=True
     with Server(service,args.port) as server:
         print('Vander simulation listening on http://127.0.0.1:'+str(server.server_port),flush=True)
         try:
