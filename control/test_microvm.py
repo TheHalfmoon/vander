@@ -50,7 +50,7 @@ class Crash(unittest.TestCase):
                     self.assertTrue(select.select([child.stdout],[],[],25)[0])
                     ticket,token = json.loads(child.stdout.readline())
                     with closing(sqlite3.connect(db)) as con:
-                        boot,scope = con.execute("SELECT boot,scope FROM vm_sessions").fetchone()
+                        boot,scope,epoch = con.execute("SELECT boot,scope,epoch FROM vm_sessions").fetchone()
                         self.assertTrue(scope)
                         self.assertFalse(gone(boot,scope))
                         self.assertGreater(con.execute("SELECT pids FROM vm_samples WHERE n=1").fetchone()[0],0)
@@ -60,6 +60,19 @@ class Crash(unittest.TestCase):
                         child.kill()
                     child.wait(timeout=4)
                 self.assertEqual(child.returncode,-signal.SIGKILL)
+            receipt = Path(str(db)+".fences")/(epoch+".fenced")
+            until = time.monotonic()+10
+            while not receipt.exists() and time.monotonic()<until:
+                time.sleep(.05)
+            proof = receipt.read_bytes()
+            self.assertTrue(gone(boot,scope))
+            receipt.write_bytes(b"0"*64+b"\n")
+            with closing(MicroVM(db,owner,mode="firecracker-dev",assets=os.environ["VANDER_CELL_ASSETS"])) as vm:
+                vm.sweep()
+                with vm.tx() as con:
+                    self.assertEqual(con.execute("SELECT state FROM boxes").fetchone()["state"],"QUARANTINE")
+                    self.assertEqual(con.execute("SELECT held FROM budgets WHERE id='task/demo-task'").fetchone()["held"],HOLD)
+            receipt.write_bytes(proof)
             secret = os.urandom(32)
             for _ in range(2):
                 with closing(MicroVM(db,owner,mode="firecracker-dev",assets=os.environ["VANDER_CELL_ASSETS"])) as vm:

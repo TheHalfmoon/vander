@@ -54,7 +54,7 @@ REQUIRED.update({"distribution/upgrade.py", "supply/provenance.py", "supply/runt
                  "supply/firecracker/THIRD-PARTY", "runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
                  "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
-                 "lab/__init__.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
+                 "lab/__init__.py", "lab/guardian.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
                  "lab/payload.py", "lab/scope.py", "lab/smoke.py", "lab/deadline.py", "clients/firecracker.py",
                  "supply/origin.py", "supply/components.lock.json", "runtime/firecracker.py", "runtime/contract.py"})
 
@@ -220,7 +220,14 @@ def validate_db(db, legacy=False, vm=False):
             for action in ("UPDATE", "DELETE"):
                 fixture.execute(f"CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
-        check(db.execute(sql).fetchall() == fixture.execute(sql).fetchall(), "Schema mismatch")
+        expected = fixture.execute(sql).fetchall()
+        actual = db.execute(sql).fetchall()
+        if vm and actual != expected:
+            # V6 drained cells predate the additive guardian table. No live
+            # session can cross this boundary, even with an old schema.
+            expected = [row for row in expected if row[1] != "vm_guardians"
+                        and row[1] != "sqlite_autoindex_vm_guardians_1"]
+        check(actual == expected, "Schema mismatch")
     check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
     if vm:
         check(db.execute("SELECT backend FROM profile").fetchall() == [("firecracker-dev",)], "VM backend required")

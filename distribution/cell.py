@@ -183,7 +183,7 @@ def vm_action(home, cfg, args, tmp, db, limits):
         db = candidate
     elif action == "uninstall":
         manage.snapshot(db, tmp / "check.db", vm=True)
-        return remove_managed(home, db)
+        return remove_managed(home, db, vm=True)
     with closing(MicroVM(db, (home / "owner").read_text(), cap=cfg["cap"], mode=VM,
                          assets=assets, limits=limits)) as service:
         if action == "serve":
@@ -301,12 +301,24 @@ def operate(home, cfg, args, tmp):
         remove_managed(home, db)
 
 
-def remove_managed(home, db):
+def remove_managed(home, db, *, vm=False):
     managed = {"data.db", "lock", "owner", "cell.json", db.name}
+    fences = home / (db.name + ".fences")
     files = list(home.iterdir())
+    receipts = []
+    if vm and fences in files:
+        check(db.name == "data.db" and not fences.is_symlink() and fences.is_dir(), "Unexpected directory")
+        receipts = list(fences.iterdir())
+        check(all(not p.is_symlink() and p.is_file() and re.fullmatch(
+              r"[0-9a-f]{32}\.(claim|fenced)", p.name) for p in receipts), "Unexpected receipt")
+        files.remove(fences)
     check(all(p.is_file() and not p.is_symlink() and
               (p.name in managed or upgrade.managed(p.name) or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
           "Unexpected files. Inspect before removal")
+    for path in receipts:
+        path.unlink()
+    if vm and fences.exists():
+        fences.rmdir()
     for path in files:
         if path.name != "lock":
             path.unlink()

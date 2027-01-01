@@ -11,6 +11,7 @@ import time
 from .service import Service,operation
 from .store import DEFAULT,DEN,Problem,day,need,uid,validate
 from . import jobs
+from lab import guardian
 from runtime.upstream_memory import fork_fits
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -22,6 +23,7 @@ MAX_COMMANDS=256
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS vm_sessions(box text PRIMARY KEY REFERENCES boxes,owner text REFERENCES credentials,
  epoch text UNIQUE NOT NULL,boot text NOT NULL,scope text,sequence integer DEFAULT 0 NOT NULL);
+CREATE TABLE IF NOT EXISTS vm_guardians(box text PRIMARY KEY REFERENCES vm_sessions,secret blob NOT NULL);
 CREATE TABLE IF NOT EXISTS vm_samples(box text REFERENCES boxes,n integer,action text,cpu bigint,elapsed bigint,
  ram bigint,storage bigint,size bigint,peak bigint,pids integer,PRIMARY KEY(box,n));
 """
@@ -58,15 +60,28 @@ class Channel:
         else:
             descriptors = tuple(assets.fds)
             arguments = ['--pre-stage' if announce else '--sealed', assets.initrd_sha256, *map(str, descriptors)]
-        self.process=subprocess.Popen(['/usr/bin/systemd-run','--quiet','--user','--scope',
-            '-p','Delegate=yes','-p','RuntimeMaxSec=60s','-p','TimeoutStopSec=2s',
-            '/usr/bin/python3','-B','-m','lab.cell',*arguments],env=env,cwd=ROOT,pass_fds=descriptors,
+        self.process=subprocess.Popen(['/usr/bin/python3','-B','-m','lab.guardian',*arguments],env=env,cwd=ROOT,pass_fds=descriptors,
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+
+        try:
+            p=self.process
+            need(select.select([p.stdout],[],[],5)[0],503,'NO_GUARDIAN')
+            p.cell_pid=json.loads(p.stdout.readline(64))['pid']
+            need(type(p.cell_pid) is int and p.cell_pid>1,503,'NO_GUARDIAN')
+        except BaseException:
+            self.close()
+            raise
+
+    def claim(self,*identity):
+        p=self.process
+        frame=guardian.binding(*identity)
+        need(p.stdin.write(frame)==len(frame) and select.select([p.stdout],[],[],5)[0]
+             and p.stdout.readline(64)==b'{"bound":true}\n',503,'NO_GUARDIAN')
 
     def bind(self):
         start=time.monotonic()
         while time.monotonic()-start<5 and self.process.poll() is None:
-            group=local_group(self.process.pid)
+            group=local_group(self.process.cell_pid)
             if group:
                 return group
             time.sleep(.01)
@@ -130,6 +145,9 @@ class MicroVM(Service):
         need(str(path).startswith(('postgres:','postgresql:','file:')) is False and str(path)!=':memory:',400,'LOCAL_SQLITE')
         need(kwargs.get('mode')==MODE and kwargs.get('bootstrap',True) and not os.geteuid()==0,400,'PROFILE')
         self.assets=Path(assets).resolve(strict=True)
+        self.receipts=Path(str(Path(path).resolve())+'.fences')
+        self.receipts.mkdir(mode=0o700,exist_ok=True)
+        guardian._directory(self.receipts)
         self.shutdown=threading.Event()
         self.threads={}
         self.checkpoints={}
@@ -269,6 +287,13 @@ class MicroVM(Service):
                         self.recover(db,b)
                 self.reconcile(db,int(self.clock()))
 
+    def fenced(self,db,v):
+        if not v['scope']:
+            return False
+        row=db.execute("SELECT secret FROM vm_guardians WHERE box=?",(v['box'],)).fetchone()
+        return bool(row and gone(v['boot'],v['scope']) and guardian.verify(
+            self.receipts,row['secret'],v['epoch'],v['boot'],v['scope']))
+
     def recover(self,db,b):
         bid=b['id']
         v=db.execute('SELECT * FROM vm_sessions WHERE box=?',(bid,)).fetchone()
@@ -279,7 +304,7 @@ class MicroVM(Service):
             need(b['state']=='STARTING' and not latest(db,bid) and not db.execute(
                 "SELECT 1 FROM jobs WHERE box=? AND lease IS NOT NULL",(bid,)).fetchone(),
                 503,'SCOPE_UNVERIFIED')
-        if not gone(v['boot'],v['scope']):
+        elif not self.fenced(db,v):
             if b['state']!='QUARANTINE':
                 db.execute("UPDATE boxes SET state='QUARANTINE' WHERE id=?",(bid,))
                 self.audit(db,'controller','await-fence',bid)
@@ -389,7 +414,16 @@ class MicroVM(Service):
         try:
             channel=self.next_channel()
             group=channel.bind()
+            secret=os.urandom(32)
             with self.tx() as db:
+                v=db.execute("SELECT * FROM vm_sessions WHERE box=?",(bid,)).fetchone()
+                need(db.execute("SELECT state FROM boxes WHERE id=?",(bid,)).fetchone()['state']=='STARTING',
+                     409,'STALE_LAUNCH')
+            channel.claim(self.receipts,secret,v['epoch'],v['boot'],group)
+            with self.tx() as db:
+                need(db.execute("SELECT state FROM boxes WHERE id=?",(bid,)).fetchone()['state']=='STARTING',
+                     409,'STALE_LAUNCH')
+                db.execute("INSERT INTO vm_guardians VALUES(?,?)",(bid,secret))
                 need(db.execute("UPDATE vm_sessions SET scope=? WHERE box=? AND scope IS NULL",(group,bid)).rowcount==1,409,'ALREADY_CLAIMED')
                 self.audit(db,'supervisor','claim',bid)
             self.drive(bid,channel)
@@ -480,7 +514,8 @@ class MicroVM(Service):
                 if action=='stop':
                     if current and not j:
                         jobs.fail(self,db,current,'STOPPED')
-                    need(not reply['pids'],503,'NOT_FENCED')
+                    v=db.execute("SELECT * FROM vm_sessions WHERE box=?",(bid,)).fetchone()
+                    need(not reply['pids'] and self.fenced(db,v),503,'NOT_FENCED')
                     self.finish(db,b,sample)
                 elif action in ('boot','pause','resume'):
                     if action=='pause':
