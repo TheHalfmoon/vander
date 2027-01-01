@@ -62,5 +62,18 @@
     },
     "remaining": "External qualification of R027 and R029",
     "external_dependency": "Independent witness host, external security assessment and managed IdP tenant"
+  },
+  "R023": {
+    "sha": "89ad0ae0c756a5e87b5cca07768859c1d3cca16c",
+    "evidence": "engineering/v7/provenance.md",
+    "review_evidence": "engineering/v7/supply-review.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Authenticate source descriptors and reconcile exact linked components, static members, musl and seven notice gaps",
+    "external_dependency": "Publisher build attestations and redistribution grants",
+    "review_sha": "71ed8357e6e9131dfcd67b7a23ba14f3b6c00b60"
   }
 }
