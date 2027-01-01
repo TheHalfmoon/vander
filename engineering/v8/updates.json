@@ -1,0 +1,80 @@
+{
+  "R023": {
+    "sha": "09ba951e10785575208165f170874aa72a1fcf57",
+    "evidence": "engineering/v8/source-reuse.md",
+    "review_sha": "09ba951e10785575208165f170874aa72a1fcf57",
+    "review_evidence": "engineering/v8/review23.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "30 Ubuntu checks, repeat inventory, signed upgrade rejection for ten omissions, KVM return",
+    "remaining": "Verify publisher object selection, linked musl and device_tree 1.1.0 attribution. Check per-file terms and source offers."
+  },
+  "R032": {
+    "sha": "c9cef953fa89ab17ff006e4e5c3997290300ecc6",
+    "evidence": "engineering/v8/pg-grants.md",
+    "review_sha": "c9cef953fa89ab17ff006e4e5c3997290300ecc6",
+    "review_evidence": "engineering/v8/post32.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "17 PG18 cases plus 40 regressions. Two-controller replay, month rollover, revoke and posting recovery.",
+    "remaining": "Enforce supervised cross-profile runtime grants and recover missing pre-commit measurements."
+  },
+  "R036": {
+    "sha": "f1b4af73f9d42fa1798282d4be0b2b7c92c1d127",
+    "evidence": "engineering/v8/meter.md",
+    "review_sha": "f1b4af73f9d42fa1798282d4be0b2b7c92c1d127",
+    "review_evidence": "engineering/v8/review36.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "25 combined tests, delegated Cell and live HTTP accounting, posted 5 vs shadow 6 micro-USD.",
+    "remaining": "Reconcile multi-epoch accounting across the service, bound pricing error and independently anchor settlement."
+  },
+  "R037": {
+    "sha": "33bbfdc438aa71afa4828dbcb2c849458ada4e0e",
+    "evidence": "engineering/v8/wake.md",
+    "review_sha": "33bbfdc438aa71afa4828dbcb2c849458ada4e0e",
+    "review_evidence": "engineering/v8/review37.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "Ten wake, sibling, sleep and fork tests plus cancellation barrier retest.",
+    "remaining": "Repeat historical timeouts under pressure and interrupt more replacement phases."
+  },
+  "R038": {
+    "sha": "5eaec65999a67aca788f81bb897fb1e73c332633",
+    "evidence": "engineering/v8/custody.md",
+    "review_sha": "5eaec65999a67aca788f81bb897fb1e73c332633",
+    "review_evidence": "engineering/v8/review38.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "16 tests including restored controller and custody databases.",
+    "remaining": "Automate independent deletion head retention and restoration."
+  },
+  "R039": {
+    "sha": "5c99442b710a55933e980c9aa6d33ee51482eee4",
+    "evidence": "engineering/v8/jailer.md",
+    "review_sha": "5c99442b710a55933e980c9aa6d33ee51482eee4",
+    "review_evidence": "engineering/v8/review39.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "29 tests and live delegated denials with throttle and removal.",
+    "remaining": "Implement and exercise the independent privileged guardian with two principals and delegated IO on an authorized host."
+  }
+}
