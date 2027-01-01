@@ -1,0 +1,10 @@
+# Independent EGM delta review
+
+Reviewed implementation 3e515666f63af4190d6528424002cdfa91fa6da2 and the accompanying uncommitted V6 generator and registers. Continue trusted local development. No new blocking regression found in this delta. Preserve the hosted, disconnected release and pricing holds.
+
+- W03 fixture remediation. control/migrations/002_scope.sql retains credential history. The new 002_down.sql refuses remaining mappings or memberships. engineering/v6/pg_crash.py checks history, restricted preflight and ticket replay after reversal. distribution/manage.py includes both scripts. The prior destructive fixture finding is resolved in source. The earlier package digest applies only to its measured revision.
+- B and C remediation. All 30 engineering rows now identify existing probes, required environments and dependencies. The order facets distinguish partial checks from unverified negative and recovery fixtures. W19 includes recapture. Only W00 has planning acceptance. All 30 engineering items remain open.
+- Major, W03. control/migrations/002_scope.sql lines 31–59 provides read policies only. Keep live application and worker writes open pending two-project authorization and crash recovery under actual roles. Earlier identity, isolation, accounting and performance limits still apply.
+- Nit, B and C. engineering/v6/check.py lines 150–162 counts every other status as blocked or deferred and hardcodes 11 gates. Reject unexpected source statuses and derive the gate count from the decision register. Current original totals match 35 verified, 28 partial and eight blocked.
+
+Windows checks passed with python -B for engineering/v6/check.py, docs/vander/verify.py and docs/vander/corruption.py. All 32 unittest cases passed across migration.test_sdk, migration.test_adapter, distribution.test_release, distribution.test_cell, control.test_replica, control.test_wire and enterprise.test_oidc. This review used saved SDK traces and did not rerun PostgreSQL, guest or live SDK checks.

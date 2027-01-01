@@ -1,0 +1,94 @@
+{
+  "start": "2027-01-01T17:56:21.052844+00:00",
+  "mode": "parallel",
+  "requested": 2,
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "python": "3.14.4",
+  "cpus": 12,
+  "samples": [
+    {
+      "create_ready_us": 963669,
+      "task_us": 1611952,
+      "vmm_cpu_us": 511488,
+      "spent_u": 4,
+      "peak_kib": 98484
+    },
+    {
+      "create_ready_us": 973276,
+      "task_us": 1621540,
+      "vmm_cpu_us": 502678,
+      "spent_u": 4,
+      "peak_kib": 98244
+    },
+    {
+      "create_ready_us": 880594,
+      "task_us": 1741534,
+      "vmm_cpu_us": 624730,
+      "spent_u": 5,
+      "peak_kib": 98288
+    },
+    {
+      "create_ready_us": 883083,
+      "task_us": 1612962,
+      "vmm_cpu_us": 588985,
+      "spent_u": 4,
+      "peak_kib": 99004
+    }
+  ],
+  "source": {
+    "control/microvm.py": "ac3ec911c66a65155c23ebd624a33a50c7e28d80754b80c21f0ce95e8d4cb846",
+    "lab/cell.py": "f22f13791eb1ba5ff72967a725a4e708862ff33fb7460441dfb8d62a6f60f2da",
+    "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+    "clients/vander.py": "38df010409e11053d117816cbad3572ec7fa0802ef0f43faa6c66d9f6f707d4c",
+    "engineering/v4/bench.py": "1df4bbd26bdf76b5c9528171d3c1eaf82759b1d1071ba87e54a2be9fee4a35ed",
+    "engineering/v6/bench.py": "30a0ffd347ed37f23d8eafa36c27775b58c75bc0bf2700a40cdfaf67b3106054"
+  },
+  "startup_us": 1540303,
+  "template_us": 1478855,
+  "build_us": 1419760,
+  "initrd_sha256": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940",
+  "sealed_bytes": 78301800,
+  "summary": {
+    "create_ready_us": {
+      "p50": 883083,
+      "p95": 973276,
+      "p99": 973276
+    },
+    "task_us": {
+      "p50": 1612962,
+      "p95": 1741534,
+      "p99": 1741534
+    },
+    "vmm_cpu_us": {
+      "p50": 511488,
+      "p95": 624730,
+      "p99": 624730
+    },
+    "spent_u": {
+      "p50": 4,
+      "p95": 5,
+      "p99": 5
+    },
+    "peak_kib": {
+      "p50": 98288,
+      "p95": 99004,
+      "p99": 99004
+    }
+  },
+  "wall_us": 3371478,
+  "pacing_us": 0,
+  "tasks_per_min": 71.185,
+  "failures": 0,
+  "controller_sdk": {
+    "peak_rss_kib": 39264,
+    "cpu_s": 1.537054,
+    "input_blocks": 0,
+    "output_blocks": 0
+  },
+  "children": {
+    "peak_rss_kib": 99284,
+    "cpu_s": 4.074865,
+    "input_blocks": 152038,
+    "output_blocks": 0
+  }
+}

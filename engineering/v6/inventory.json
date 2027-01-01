@@ -1,0 +1,2752 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "file:.gitattributes",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7404268746810de7e701fe30f2e6405b6bdf6e102faadb411a7f4e719b5679e8"
+        }
+      ],
+      "name": ".gitattributes",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "310694b89d01cb732bd91376ccd69af848dfa511d4b6b166a369ea06d61b8e0d"
+        }
+      ],
+      "name": "README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:builds/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1104803dab6a9ca8fe6400b83fecff99c77ab6bec14ed19dba792856b5ed5ea6"
+        }
+      ],
+      "name": "builds/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:builds/policy.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "076f1a40ef47cdb1bb775d2e4c9b63258bce813ca7d5cc9d8f8553f3c42b225d"
+        }
+      ],
+      "name": "builds/policy.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:builds/test_policy.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "796abc6f6a30986c6f103d00a006d79cc50afeecffb045ab8bc3abc9cc0b988e"
+        }
+      ],
+      "name": "builds/test_policy.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:byoc/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "164d1577fc308952e6cd313db48fab2b571aebac774a0877c087309cb408596f"
+        }
+      ],
+      "name": "byoc/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:byoc/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7de2be7995390e53d2799eedc6c20cdd35d2861aab5708ecdb4a739f74c9d6fb"
+        }
+      ],
+      "name": "byoc/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:byoc/operator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "009bb75e3e0c65b736a3ebe8488415e4384b381075d54e6917dbba916cfdd641"
+        }
+      ],
+      "name": "byoc/operator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:byoc/test_operator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9d37e385ff5ce928272ed8b23b1d886c6b899d569d6a93105ce04c986a573517"
+        }
+      ],
+      "name": "byoc/test_operator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f468b334670e1b66c436768b2c6a3ab470399487ee167ba81d69aac33921a98d"
+        }
+      ],
+      "name": "clients/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/e2e.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e30803ba0fa17db964ee66f054159e5a5c21fc5f418b8409c198e6ec6cafb197"
+        }
+      ],
+      "name": "clients/e2e.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/e2e.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e64d018d4bf9b73535354de809de721b583f6b03ae3bbe3cb434eb610f155dd"
+        }
+      ],
+      "name": "clients/e2e.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/firecracker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3acdc762fea96f2528ea25e4341af8507b456931a7d22fc91629258820030926"
+        }
+      ],
+      "name": "clients/firecracker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/firecracker.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e03e22786a7e2736d961cfcf7eca35f31e7850c5f0756b7ad50f234c4f52589"
+        }
+      ],
+      "name": "clients/firecracker.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/firecracker_accept.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "87b5a59403309ee3ff7e1f18a87a61649f7dcd8afc13c0f608555fd044cc1e97"
+        }
+      ],
+      "name": "clients/firecracker_accept.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/journey.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ace50adc4a1a18201f0fced06603a869ca30a90896487a10967474efe87d9f1c"
+        }
+      ],
+      "name": "clients/journey.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/journey.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "310f3b057e1b438f06b64f7313684ae306d35b707875b1bb9445798a7f5f83a7"
+        }
+      ],
+      "name": "clients/journey.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/journey_test.go",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1ccc8c3602fe6ab63602af24171ff8a249bf9143b1263d8fd8c4f4fb9de75655"
+        }
+      ],
+      "name": "clients/journey_test.go",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/mcp_stdio.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c9df41a845eea000887a208ad7f541f565b499ac703e83390b0a069b708a0580"
+        }
+      ],
+      "name": "clients/mcp_stdio.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/sdk.test.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d3509aa099edbc2a7a2de863409759581ec33c187d10023ac14df22b27a5e90"
+        }
+      ],
+      "name": "clients/sdk.test.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/test_clients.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0c495cf3be4c0ce888b5af0157999d48fca20ed371eb13f404a2537ae2322796"
+        }
+      ],
+      "name": "clients/test_clients.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/test_firecracker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2b1e45e78313741aab783777755a20c1d7257535e5d20a5cbad51cb034c52d64"
+        }
+      ],
+      "name": "clients/test_firecracker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/testdata/firecracker.jsonl",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "90f138cd48dc78dc2a5718512c4cd6514fcfcad7125974360f92bcea437c2240"
+        }
+      ],
+      "name": "clients/testdata/firecracker.jsonl",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/testdata/journey.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "27306cfa026d67380c82565399edd96d46db683c761c3dcb0b8d707000c0e571"
+        }
+      ],
+      "name": "clients/testdata/journey.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/vander.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38df010409e11053d117816cbad3572ec7fa0802ef0f43faa6c66d9f6f707d4c"
+        }
+      ],
+      "name": "clients/vander.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:clients/vander.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cca38848565e07ac04c325bc431d3da84553ed81f9a4485afc3dede8ee5559f3"
+        }
+      ],
+      "name": "clients/vander.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "41d1376fa5fde0f0776e765a7327bb4cc3346f9c303eee49e89cc5e036847276"
+        }
+      ],
+      "name": "commercial/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/adapter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fa9639edb4a5dbca606361e557a38325919c023abc49fa4193be430686bfbb99"
+        }
+      ],
+      "name": "commercial/adapter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/handoff.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6a21981701c99710e3ab3b2f0d18b26ac62f1db07c62a1e818cfb515ba2b459"
+        }
+      ],
+      "name": "commercial/handoff.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/test_adapter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be93539709eb42aa70d663b4103e963a33f2533bf4b85e966177e09de66756ad"
+        }
+      ],
+      "name": "commercial/test_adapter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/test_handoff.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f15c19daea06a38e9462600a696c9855057e0abe871a1f5c411bb8189b293a58"
+        }
+      ],
+      "name": "commercial/test_handoff.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/test_webhook.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bb00027b834e27ef071970ad8384610faa7b906c4976813ed027ae377b7a6884"
+        }
+      ],
+      "name": "commercial/test_webhook.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:commercial/webhook.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d7a3e15219892a223807c31d05fef5c0e2e9033b76affb4fedd0d13f19249a90"
+        }
+      ],
+      "name": "commercial/webhook.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f8e98b7f09efdc50e14f339d966adb4603860fe143ddbc97faf668db945b1095"
+        }
+      ],
+      "name": "control/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/__main__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "82b997d5cd705414870e4426ae53b409325a7ba53645b2940e813f45fa64673f"
+        }
+      ],
+      "name": "control/__main__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/accept.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5fe53e7ad4b39b6e174f05ebf34002b7d6dfd6c70331cb94de0ccf4a009a3b47"
+        }
+      ],
+      "name": "control/accept.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/admin.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5798f449458d6f32afa141876a3c63744d7e1b7daec153825ae3f4de7dd4f973"
+        }
+      ],
+      "name": "control/admin.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/bench_linux.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e63cb8667d4fca34605003961f3e5e43fe331b5f4b0b11c6213ef083e25b7747"
+        }
+      ],
+      "name": "control/bench_linux.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/contention.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9865f91500528e64f8cfc99a3113891d01eaa27fa4b75d37aa80d9c88bb4730a"
+        }
+      ],
+      "name": "control/contention.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/cross.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f06b788b290bba2bffc63d6ca0e31af1493b0d8c273d1d2d59c3453c9731f0d"
+        }
+      ],
+      "name": "control/cross.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/evidence.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "01ffb1a6fcd66a7bdbf1b6e352f4fd3be55eaf8dd6ec2990e9254074141c317e"
+        }
+      ],
+      "name": "control/evidence.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/go_fixture.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5c7bc31b912fa2dd810999adf118328be0eec382d82f0ec75f98215ddfe8d45b"
+        }
+      ],
+      "name": "control/go_fixture.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/jobs.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "146f1ba73a1ced00dc569d3ca49d508a12191ff26d4a0c1c35d17969cde4930a"
+        }
+      ],
+      "name": "control/jobs.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/linux.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08159834f314c771b0a1928f0f5daba8e0ba71b5c11a77c2f4307cf95c804f4f"
+        }
+      ],
+      "name": "control/linux.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/microvm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac3ec911c66a65155c23ebd624a33a50c7e28d80754b80c21f0ce95e8d4cb846"
+        }
+      ],
+      "name": "control/microvm.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/migration.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "02b417e11ff6e18b21a2a56d6ea64a9e9c6b5db08b649668341a838d69abdea6"
+        }
+      ],
+      "name": "control/migration.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/migrations/001_down.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cb2c7a0295ed04d90de5fb445d9967a20236aaf4b407f59c93e8d5c7dc026081"
+        }
+      ],
+      "name": "control/migrations/001_down.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/migrations/001_up.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5eeb1917afc8b3acc8e56b54ce90e08e647c93f10c669fcfe156f382fcfecb1b"
+        }
+      ],
+      "name": "control/migrations/001_up.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/migrations/002_down.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4aa085c8da92deaa8e610bcb41ae1b7566ded0e0468f88cfde754623c1723382"
+        }
+      ],
+      "name": "control/migrations/002_down.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/migrations/002_scope.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f8a699cd0eb0fc8a4ce994918635a93584c64207f268fccb8211285adfa2298"
+        }
+      ],
+      "name": "control/migrations/002_scope.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/operations.go",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a073080f37b0757c54f5de601a8f0e752aa5bc23a1c50fb1fd4546f502797512"
+        }
+      ],
+      "name": "control/operations.go",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/operations_test.go",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a17330cdab987600dc7f839f0ee34d7fd4562b8eba0ba9502238d82aac3b5f13"
+        }
+      ],
+      "name": "control/operations_test.go",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/operator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "598ea070ffda4e5b871326deefc30b51e8772291312ec33077d28cf35d7b85c5"
+        }
+      ],
+      "name": "control/operator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/owners.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fa3bd0e760a15cc0d02288eaaf27712b1910d6d5624f5b800019419e8701706c"
+        }
+      ],
+      "name": "control/owners.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/pg_measure.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "310a54ce834203340012ed00dff18cee805504ced8e2002f065a806c750f7fa5"
+        }
+      ],
+      "name": "control/pg_measure.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/pg_measure.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4271f0039b077108ecdd60c820fa64b31ed2125e47e2b6d2f03f91f874ced656"
+        }
+      ],
+      "name": "control/pg_measure.sh",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/policy.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "168e0f48cb148f298bc9f1a8484a45039fdd50e1b8d212e1978e9270331000b7"
+        }
+      ],
+      "name": "control/policy.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/pool.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f0cc170c192cfd2fa99d75becb343cef417811a3f575eb9564a9e3d3ae6fca2e"
+        }
+      ],
+      "name": "control/pool.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/postgres.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ad15e12e463159323143b67cc5fdf50a6afc02adfb154fe998ff939555347653"
+        }
+      ],
+      "name": "control/postgres.sh",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/recovery.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7b85d617e50dc188eabf59803d3effb56837751008a4b311b486bb0cd1e0a05d"
+        }
+      ],
+      "name": "control/recovery.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/reserve_integration_test.go",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e2d5ebbb83137ffe9d3ca19dfdb5641af69862dd1e5374ab7b467a86b520ba89"
+        }
+      ],
+      "name": "control/reserve_integration_test.go",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/reuse.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "86ea4873a220c759b51b9aa284f4e4d8f7f9a040a5dfacaf99577c9105906390"
+        }
+      ],
+      "name": "control/reuse.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/roles.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "29cb7f74cede70e2d4cfe9ab3f1d3c821157f7bc3dcf4d68387f1aa00f4a5afb"
+        }
+      ],
+      "name": "control/roles.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/schema.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c73370a44b2ccecc8819d6072ea96c48b7bbf43157ce903b793d8df71a72b0f9"
+        }
+      ],
+      "name": "control/schema.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/service.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9cdd59051e3ba059ad2fa41981ee86a20f3d9e52c181fc9edd0d1706f03e40b"
+        }
+      ],
+      "name": "control/service.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/store.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1015d0d61be95a3b849136d738487aa85bba8a2666c40812cb6df1300a1983f4"
+        }
+      ],
+      "name": "control/store.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/team.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b538e29ffb3342ee96ff7409d96c3d8e177a555a7dd79d2df2cdd29fa525d920"
+        }
+      ],
+      "name": "control/team.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_admin.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b860bbb21ce0206dd0f90883b50b3b03d0228b942e8a823dde09462bde2cb969"
+        }
+      ],
+      "name": "control/test_admin.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_measured.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d97d76971fc84dab20b91d68fb2fc20ad8fb27219485dd17be04339901c7b64d"
+        }
+      ],
+      "name": "control/test_measured.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_microvm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c23c88192f618e393eb5088c03a369a0bf4ffbe577429e13d90ab35265dcedd8"
+        }
+      ],
+      "name": "control/test_microvm.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_operator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "22c18b3704294f262b91f77fe9df281eed67d7dd9ec6799416c8129a0d35da4b"
+        }
+      ],
+      "name": "control/test_operator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_pty.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1222359272c9e9dc7e7edd9e188028f51744215af84d1d907002b5af01baa900"
+        }
+      ],
+      "name": "control/test_pty.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_recovery.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be6d12fb26363573839a50c020fbcc3b9d18d0279e7bbf7c25423db198bba008"
+        }
+      ],
+      "name": "control/test_recovery.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_replica.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "372d72fdedf9cbf9963f87427e71324223ceca7b244bcdc62a3d801b84c13bf1"
+        }
+      ],
+      "name": "control/test_replica.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_service.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1284312d8370e020fab9a959f8af1c09ebcc80dc7be3f5939ea572f017d9828e"
+        }
+      ],
+      "name": "control/test_service.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_team.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a8c6d282568ad26ae831ac1e02c686cde26790deb74d7130e9d7558a50accc9"
+        }
+      ],
+      "name": "control/test_team.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/test_wire.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85c09784b9274eeae1d46139833b1ef48bc9c24c77a510f8c24c0ca0739396b7"
+        }
+      ],
+      "name": "control/test_wire.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:control/wire.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "618d748c078aa30a4cfa81b7ca9a5f421407c41546bc343d78a3fe174c6ff1b4"
+        }
+      ],
+      "name": "control/wire.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce6b7d6e6538833d01bd5224c2101e4c2ab8d8ce2232467f80aa75d0e7b44281"
+        }
+      ],
+      "name": "distribution/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/accept_vm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eda64f2ff734435cbcbf18db17a3cfa1d3faa13d4d0a6810ef62e39950e11add"
+        }
+      ],
+      "name": "distribution/accept_vm.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/cell.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "339ea654998b17ec79bcc56c8b12d114076ce73539afbfa85ff6a66e14ec36ae"
+        }
+      ],
+      "name": "distribution/cell.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/manage.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c78205b580fb70db9646f045c3c50f803c9ab5e57536498b65f43a10fb727c51"
+        }
+      ],
+      "name": "distribution/manage.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/test_cell.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b25bea3342d62fef897dbc51b173f88244883e196b2719b841805971d7011214"
+        }
+      ],
+      "name": "distribution/test_cell.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:distribution/test_release.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "959a7cd1791bad01359d07fad4b3156a212e4c37b804a7f3a532a819b45bf45c"
+        }
+      ],
+      "name": "distribution/test_release.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "684211163a68e3041cf6e766e1aad154007d93ead30aad081d18a0285f8ef56d"
+        }
+      ],
+      "name": "docs/vander/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/api.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3c7265fa11af49b0285e16ed2de8237ed04f187bc82039b37744c8460692986c"
+        }
+      ],
+      "name": "docs/vander/api.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/architecture.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6fa09a4612b4dc28170cce1b557800bb0512632c85a4132e3c1ffb6329634ba"
+        }
+      ],
+      "name": "docs/vander/architecture.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/bench.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "92c9ac16c229a129a492b3cc5e273600e8c40133b698e7c1ecbbfd86bbd3d0ab"
+        }
+      ],
+      "name": "docs/vander/bench.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/bench.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c749d175983d5ca1846f53346de4eed254b42c1bfa1fbd316ec2bddc8b253fe0"
+        }
+      ],
+      "name": "docs/vander/bench.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/build.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d0d76dbeba3440c5a63e2816f52b301a182fc9339f932a8540ffd5ef4c9672b0"
+        }
+      ],
+      "name": "docs/vander/build.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/corruption.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5cf1986611e2819cfc20d9067302fe157600cf968bc939991e296b6d395522e1"
+        }
+      ],
+      "name": "docs/vander/corruption.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/dashboard.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bcf139ad414d2833bf4a88ffbd2c4d1a567965e0c46b571f71bbd27859a2d133"
+        }
+      ],
+      "name": "docs/vander/dashboard.html",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/decision.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8d0fa9906da7a29c49b2fadf5ff6898f583c482e4294faec5d0f1b2891e11d7e"
+        }
+      ],
+      "name": "docs/vander/decision.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/economics.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d6386ad7f96b1c4249bc5b0157380173db3a56de3d6a8b857cf3f0e247d33a66"
+        }
+      ],
+      "name": "docs/vander/economics.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/failure.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0d661ec6902e4745d88f06c8dcadec2ff9de84f9491d648eda56508ce0acf02c"
+        }
+      ],
+      "name": "docs/vander/failure.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/handoff.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1cb67285181cc2b9e6ee950799a2cab2ab99b7d29d7b891806a3f43ad04af1a8"
+        }
+      ],
+      "name": "docs/vander/handoff.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/inputs.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1013268785361b16946ea86809f63449f27444e827fda50d108535d18a56d612"
+        }
+      ],
+      "name": "docs/vander/inputs.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/journey.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "49d9a2b00608f3ebccbda15333b8172091eb0cbbd526d9b2d71658304a745080"
+        }
+      ],
+      "name": "docs/vander/journey.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/journey.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d74f8893f11d4640ed5445a4a328ed73f6c9558b54f76da1076734b7acd8ee64"
+        }
+      ],
+      "name": "docs/vander/journey.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/journey.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a316694887641e47f9ce31a81e7728667f1b189c26a2fea36518b12b1e2b8648"
+        }
+      ],
+      "name": "docs/vander/journey.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/manifest.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bf82ba1674fd2fb7bc3b5b091b17395ceacd01dd6244fee97229bc5b0747faff"
+        }
+      ],
+      "name": "docs/vander/manifest.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/model.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c77c03da899b89ddf7a39b92d72691856fd301a2090c024162767089fbe0744c"
+        }
+      ],
+      "name": "docs/vander/model.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/orders.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b0c98765605a00c63bba7b61ada4e70f6c8044faa22fece1cd5ce05cfbe14144"
+        }
+      ],
+      "name": "docs/vander/orders.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/orders.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "962090b8611f33fc9ae71538321586ddcf1014922ae1fd720e2eb69dfb8efc44"
+        }
+      ],
+      "name": "docs/vander/orders.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/product.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "126968339f3bf26260c6486ac120e377e8229629e473579d8d349a7b200e0668"
+        }
+      ],
+      "name": "docs/vander/product.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/race.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "055c676cab9710ccbaffa94cd2ca246266084a18935bd51c34a3622e108f6acc"
+        }
+      ],
+      "name": "docs/vander/race.sh",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/race.sql",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "02d835eb1e0c252d7cafd6763f3662cc041fe11ff1cf1baad29f78be8052cf5b"
+        }
+      ],
+      "name": "docs/vander/race.sql",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/rea.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c4351756378503637ec9de31437eedac05b15ed267ef5378421c9883cc66f7e9"
+        }
+      ],
+      "name": "docs/vander/rea.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/receipt.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "21a04d5bd9833cf70adc74fccbd5c876fa1dc3ad60a377298af414a6b3fd09b4"
+        }
+      ],
+      "name": "docs/vander/receipt.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/requirements.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b0cad2934630e3d0dcce2bfd32aaa9b73b7f397aae63b0a67fa5d3d4982d07bf"
+        }
+      ],
+      "name": "docs/vander/requirements.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/results.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5eeaa383d863a89dc0782e44af2c94f7152def1467738070e93ec3f5bafc1799"
+        }
+      ],
+      "name": "docs/vander/results.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/review.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "95799171b6d73ff6e58274b01eec4cbdf88c9e0b7c9bf2d5e16809ce201c5a96"
+        }
+      ],
+      "name": "docs/vander/review.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/sources.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9d8c162c62fa2e345ffa4d3450d6f093a761f4aaa308e31ba725e673f820965"
+        }
+      ],
+      "name": "docs/vander/sources.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/tests.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cc3b925dfa526e4622369eddf776409f5ff8211a9a12c6b2b90b88845cc6c400"
+        }
+      ],
+      "name": "docs/vander/tests.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/trust.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "02fd76b675c82f760f62196ce34b8ecd03364c4996f1608c31d69dfd1b30b147"
+        }
+      ],
+      "name": "docs/vander/trust.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/verify.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "111f36782ad0ca92c5d53f278b04fb8ba0e8d6761497d8bbc6b4866b7ac1eb35"
+        }
+      ],
+      "name": "docs/vander/verify.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/vander/view.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b49775ecc47cbcffad81e1fef3732724349d4b59f9613c3a5dabe89a4c60641d"
+        }
+      ],
+      "name": "docs/vander/view.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d2f827c219f7a08018060dd00a02fc58d28eed8be0498fd1fbe115d9ae07e78a"
+        }
+      ],
+      "name": "economics/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/cases.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "821dab0f22eedace19d7557a19f66a75de6a1b0a2901e784d5b4e40472b90d3a"
+        }
+      ],
+      "name": "economics/cases.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/optimize.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0fc6c9fa59d3e80bf26f9c28a0dcb9117226674524ede64551b818c03c85f580"
+        }
+      ],
+      "name": "economics/optimize.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/prices.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "507a6b6f0f0e2090704543ce1839a6e8c6a222bff542b19488e0ed7e2fbc69da"
+        }
+      ],
+      "name": "economics/prices.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/support.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b0ee4b2106df1899c3ca9aee648aa86360f288b269cf5f2eb045ebc26dece5e9"
+        }
+      ],
+      "name": "economics/support.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:economics/test_optimize.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f49b2297e591b04ed00e277f55e987ee345e1dc3d3e28e7ee5a180ffff218039"
+        }
+      ],
+      "name": "economics/test_optimize.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "44b518097e4c90f9ffe911ce56c7aa0a311eced4945458df5c6abf0ee2ce74c9"
+        }
+      ],
+      "name": "edge/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/gateway.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7196d9c3beb15a10a3de66dc2037c6d75fcef5c2788e90410b1f494b19f7477b"
+        }
+      ],
+      "name": "edge/gateway.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/policy.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6598ab99c7db5ba0629af4bdc4920c9f1075d8f647db1c2988799df649611827"
+        }
+      ],
+      "name": "edge/policy.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/preboot.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "95f4d52c7dd4e41eb9c2e3d4777ed5d14618faed44148d07ba6aecf349026595"
+        }
+      ],
+      "name": "edge/preboot.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/test_gateway.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ca3a6a155297875748a9e43981d81f9e400b365b861b683b359119c93d75d559"
+        }
+      ],
+      "name": "edge/test_gateway.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/test_policy.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e33dd64d71e329bab3e1d5ca1b31a2a995f2a214912768bd274bbd416ec39fc2"
+        }
+      ],
+      "name": "edge/test_policy.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:edge/test_vm_gateway.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "450e73cc95c5dbe5e1ddce81f9d557c7e978e34c9d41f7efc376ff808be59399"
+        }
+      ],
+      "name": "edge/test_vm_gateway.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d470bb8baedf966ec0317198433147a47a2a665feabe96bb029d9644e11a3ab1"
+        }
+      ],
+      "name": "engineering/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/fifo.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6625ab433d2cb862f49bec21378d917d07399957584261a3019dbfcad1c73607"
+        }
+      ],
+      "name": "engineering/fifo.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/linux.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9821e1ee2598fda53d5b76e936cadccddebf0d1ac358248341c18f243150faeb"
+        }
+      ],
+      "name": "engineering/linux.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/load.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ea9c99d9d97e92a13bf059040f287d5a45936683712bd545fbd0c691e05eb2f2"
+        }
+      ],
+      "name": "engineering/load.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/load.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fe5c2f046e1b70c7c1eb6a4852d5de482e7f4bb90f60a7060a9dcd35edcfa05e"
+        }
+      ],
+      "name": "engineering/load.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/quick.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d80e136fd4029371e40fe63ae2ff009a0aa4dd73fd14e17ba242323ab49cc742"
+        }
+      ],
+      "name": "engineering/quick.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:engineering/v2.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "efd8c4203f165e703afc00f3b5acdc8647eae1ca3b51f3525a1d4fb4cdcb9695"
+        }
+      ],
+      "name": "engineering/v2.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "831b11f7b2c288d53fa549998ddc2005d1e031a75510bdf01d687d46f3e584d9"
+        }
+      ],
+      "name": "enterprise/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3ce92e53465c93f82325f956852ee7888e22959f78223ee5f753d0b82011c76"
+        }
+      ],
+      "name": "enterprise/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/bridge.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "74a5f4b7b38497e834ed6b356bd3c41fea41902c31e8206cbe8b1f87bd7deb78"
+        }
+      ],
+      "name": "enterprise/bridge.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/oidc.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "44fb67f71878cc82ea6613d9bbf74959901425035a905275d5410df90d94c743"
+        }
+      ],
+      "name": "enterprise/oidc.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/provider.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "190dade6caf5af553cdc30014a33cafe6540ac3832d69670dbfdc602d355f931"
+        }
+      ],
+      "name": "enterprise/provider.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/test_bridge.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6e6a8135d7f62044dc1421bd47b8865525ca3c92c9f3940a70f23ee3225ffa2"
+        }
+      ],
+      "name": "enterprise/test_bridge.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/test_oidc.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "43d81b7429cc92dcae37673e5463bf5a6d3a99630068929dc054370a5f4caf33"
+        }
+      ],
+      "name": "enterprise/test_oidc.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:enterprise/test_provider.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "216f7cf99740da8f3624a312417318f43f6cf6c491e27ad5948c3d0ba1c75547"
+        }
+      ],
+      "name": "enterprise/test_provider.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:go.mod",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "00dcf08153756bc262e5a7cfdd6be66725a03608379a01899c06f17124fae150"
+        }
+      ],
+      "name": "go.mod",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b28e7ace0f6acc3e400448a5be06d2fd2a7d39a0e5a0dc1c45bb65229f7d9786"
+        }
+      ],
+      "name": "interactive/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1104803dab6a9ca8fe6400b83fecff99c77ab6bec14ed19dba792856b5ed5ea6"
+        }
+      ],
+      "name": "interactive/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/browser_check.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3489a44ebdfb65d63ab25a3e45e0417bb39420caa158d45649756dc79f213fde"
+        }
+      ],
+      "name": "interactive/browser_check.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/desktop.c",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "65a0a2b0b6ef0b874a159aec65b2f982702d6a2817e2fb4e1666b1bb71afd435"
+        }
+      ],
+      "name": "interactive/desktop.c",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/desktop.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c9767cd37d225f335e6b280e0e5fe7462738c6f49ae72b2a3969339cb53eb72d"
+        }
+      ],
+      "name": "interactive/desktop.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/live.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e7162f8e6306fea1999f0503f6d22c5d50cf8130b5f6a928f5ee2ebca7dd2eb2"
+        }
+      ],
+      "name": "interactive/live.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/live_check.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aa7faa802593f105e2a12212ad8d22cd0a432742ddb853727022735408651b96"
+        }
+      ],
+      "name": "interactive/live_check.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/session.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e3a097960e3e5d30848ff9fe2dbb45b888b4d2e4823317b15d15e1ec5f826154"
+        }
+      ],
+      "name": "interactive/session.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/session.test.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "623cad846c19ccd4dbef17d1fe530291fbb8ed53272be57890a147b0388cf75f"
+        }
+      ],
+      "name": "interactive/session.test.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/session.ts",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c58f2f5ba48f97ceb3bd61b45b4966fb9c726068961b5b405a82fcf25090833b"
+        }
+      ],
+      "name": "interactive/session.ts",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/test_desktop.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cdc8552d658dfc71ee591662f911bddd39c7b5563f7bc08449b97f864a96de45"
+        }
+      ],
+      "name": "interactive/test_desktop.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/test_session.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e33bd7868ffcb52dfa7b858f5bc465ba6b2c73c1ecbd463754f289860e77acd5"
+        }
+      ],
+      "name": "interactive/test_session.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/viewer.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8cc9de693cd6e796532c9e98616d253fd7861dbe9c899aeefd3f863d77dc66b3"
+        }
+      ],
+      "name": "interactive/viewer.html",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:interactive/viewer.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59631891f434f1b8c7f9c89a109c7ce47fde2fd76e1b0142845499da5a99504c"
+        }
+      ],
+      "name": "interactive/viewer.js",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2c60569e306e0165ead6828170504058fec4ae5d9a98301f43a92abeb41ff5ef"
+        }
+      ],
+      "name": "lab/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/account.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18ff1d598c4cbe553fdbcae78f11b83c4285ae0e9fece3ec2f1d0b325fac25d9"
+        }
+      ],
+      "name": "lab/account.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/cell.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f22f13791eb1ba5ff72967a725a4e708862ff33fb7460441dfb8d62a6f60f2da"
+        }
+      ],
+      "name": "lab/cell.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/checkpoint.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cb079f2b7c7b9f2c4cea16ddd7a442cf1d5d7233b6ce69049281410852e8424f"
+        }
+      ],
+      "name": "lab/checkpoint.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/deadline.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6446fbf53b427ca9950ebf0ae6c411216b86bd29426582172f4dad2c5d4a0deb"
+        }
+      ],
+      "name": "lab/deadline.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/guest.c",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8"
+        }
+      ],
+      "name": "lab/guest.c",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/initrd.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f251ff77ee7c2421a6d87920058eae2bdd0050d0083d93a0e9025540b0d88c78"
+        }
+      ],
+      "name": "lab/initrd.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/kernel.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b88663c79b24c1526e0086c1ab2884e829b7fcf79ff39faeb23992201a9533ef"
+        }
+      ],
+      "name": "lab/kernel.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/payload.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b67f8d11bee90a0b42ecf6024cdbac1d532d0b795fc75056f8c97feae0de7598"
+        }
+      ],
+      "name": "lab/payload.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/scope.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b86e88a3cae804abab77f7bde7c74143ff8f238530bd93810d2446379a8e74c6"
+        }
+      ],
+      "name": "lab/scope.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/series.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4c380e21e13d85296d7f7c4ec3e07df51808e09c9ddf7c42485ed11830fc951e"
+        }
+      ],
+      "name": "lab/series.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/smoke.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c43a167471a78ee277ab2f6b3036a4b94f1ab8687e8471a6d236acc61975dfb2"
+        }
+      ],
+      "name": "lab/smoke.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_account.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8dcfcb964fb5bebe152d96850cda154d5dcea64cca9de9580bf6b16538a2e77a"
+        }
+      ],
+      "name": "lab/test_account.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_cell.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "df047411e5d17d7a72a563423b612decfa3b7235159280748b241e632523a47a"
+        }
+      ],
+      "name": "lab/test_cell.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_payload.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19320c9f85d080a7f2f470a3476e72cb1b7ec93f0927d70ff824e3c11f6bd43f"
+        }
+      ],
+      "name": "lab/test_payload.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_pre_stage.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cb1e1941f872052b05332e875a0ac9881de85fae1dbff34370d11f194c6501ba"
+        }
+      ],
+      "name": "lab/test_pre_stage.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_scope.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e00faa55d635b70ed0df5085dd879e55ffc7c8f59e80f23b34875b6e59926a34"
+        }
+      ],
+      "name": "lab/test_scope.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_series.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dcb9eb9a1867957b39c44571b1b8094b19315aa48046044359c9401f0ffe1f7d"
+        }
+      ],
+      "name": "lab/test_series.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_smoke.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "730d53d16a734629b6e74ee94942d5fc9296a50e28ffc41dfd1a8e47ed488716"
+        }
+      ],
+      "name": "lab/test_smoke.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:lab/test_template.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e78312f150fd3d044c8442a90aecc2559d1d8f111d0d3f24ac809e195e3f5e73"
+        }
+      ],
+      "name": "lab/test_template.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "915a83ae4de3696343fe5ae5df6f75ae9108ed7cec4908823a482e463baa02ee"
+        }
+      ],
+      "name": "migration/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/adapter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aa99247ac0f828f100dd8594e0653e2d247751266f876bc63ac05ee10dcec21e"
+        }
+      ],
+      "name": "migration/adapter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/golden.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "91d8aa5fc4a5ec21250ef6b5c4e14cee979f086818f838a1e0bcd2bc8c84e2be"
+        }
+      ],
+      "name": "migration/golden.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/sdk-lock.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f95eeac56854527ae3d932c546d99125e7aafde860dea2a67e9364d06a102903"
+        }
+      ],
+      "name": "migration/sdk-lock.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/sdk-wire.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3716014cc42f8c3a3ed8ba922c36b0774ad10febd8503b3ae75449aa749b18fe"
+        }
+      ],
+      "name": "migration/sdk-wire.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/sdk_capture.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b7a2887b0a8a68549bf667b9c8c8e36ac2ec7149c160dc6b6ae55be2168929fe"
+        }
+      ],
+      "name": "migration/sdk_capture.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/sdk_check.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a6071d2b460ccfda0703ed1c6ec260da6bf18d1d4f9f102bbb5d6bfbfdf3490b"
+        }
+      ],
+      "name": "migration/sdk_check.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/test_adapter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0b04e5a6cb9dcef513809ff3d15e8e2d81ddc8ea677ce63b362b9c1ca055c336"
+        }
+      ],
+      "name": "migration/test_adapter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:migration/test_sdk.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "04df34d3f1049b6fb59455eef968e033c1a4b2cdb1a1dec0257bdaa1f4b1cfd3"
+        }
+      ],
+      "name": "migration/test_sdk.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runner/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c72fa561919142f590ca74cf876cdd096edb944559214ad7532175986a3c3c0d"
+        }
+      ],
+      "name": "runner/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runner/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a44dc6f3f60445788c7f945d351d00a92c753c77d3ed17aa7ed4e6eaa7f1aa65"
+        }
+      ],
+      "name": "runner/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runner/bench.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "15b7e70acb34652d012f232255c62c1131d7a5cd4f4bb053ea034406ca2a4b52"
+        }
+      ],
+      "name": "runner/bench.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runner/test_worker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e6b1569fb5f2d1ba232e11d34954e2a062cf701ded1de9da050b2b2fa0d8b291"
+        }
+      ],
+      "name": "runner/test_worker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runner/worker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4cd9976211b27595602d87548cb4e97bd05db583fb2bfc8b4427aa1482af609f"
+        }
+      ],
+      "name": "runner/worker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3bdb42ab270765a66093e515c4a5e365db375d898cd2fc44ce776b341c05b799"
+        }
+      ],
+      "name": "runtime/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/adapter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "74e1795f265b1f3e30d54d9ff8a9fd8d3d3ab5aa7ee23b1d72d12d4407905935"
+        }
+      ],
+      "name": "runtime/adapter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/contract.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f15b7e6ce417240f51c003f16e4a84b3fb2e53158ca9652a0e148936390cfbee"
+        }
+      ],
+      "name": "runtime/contract.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/coordinator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e31c779d01337a0041573c0712747d93129440e2f8ebfc73fea69e30ffb17a02"
+        }
+      ],
+      "name": "runtime/coordinator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/firecracker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "90f9b4505f051bd66e755c239215163d0a153e9bc7b7fc80b6c12e22266686cd"
+        }
+      ],
+      "name": "runtime/firecracker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/fleet.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c61cccc9a3178948d8ec2dc01577d79ff807e6d909426f754b7c58b8898cbd32"
+        }
+      ],
+      "name": "runtime/fleet.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/guardian.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6a9f024a6429e026598c03e2c775a12be7ad8b0ed90c239dc4fe8b869a9360ed"
+        }
+      ],
+      "name": "runtime/guardian.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/guest.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce33478f68d0b2916ae3ce2dd66f05827fd9076b8195cb4337d685c2be1469a1"
+        }
+      ],
+      "name": "runtime/guest.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/host.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "552252e59d66fea844e9e61ac9a5f8f06affef9e0216977a87910e3f25a38dc3"
+        }
+      ],
+      "name": "runtime/host.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/jailer.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "35b860207722dd3ea3c281aa2016efbd3b9ea6af411f405f37893fe00f5d0038"
+        }
+      ],
+      "name": "runtime/jailer.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/jailer_test.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7930e8fab443dfe2edc62898269b9964341e8c40db211c04c33d85df7dde8170"
+        }
+      ],
+      "name": "runtime/jailer_test.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/meter.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "57545013c7b789888ed91954d8dcf45c0af1e9f714bd282d9345914703f5203a"
+        }
+      ],
+      "name": "runtime/meter.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/qualification.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34b3e6756451c8ea9690ca9c044cbc023aaf170c36c959286547f4fb43ee011f"
+        }
+      ],
+      "name": "runtime/qualification.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/test_coordinator.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0a6a8802048b442c5841518368950d8d3a51fabc224de1e4b6aa7579db0c98c0"
+        }
+      ],
+      "name": "runtime/test_coordinator.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/test_firecracker.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c80e63791f6fe93d008919ed4fb67d916c40e21daa588040d5394db7c7977743"
+        }
+      ],
+      "name": "runtime/test_firecracker.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/test_runtime.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "29251f3fe20a59ac8be0508f604cacdea3e7304a1b130ebca431e536f3e16a9b"
+        }
+      ],
+      "name": "runtime/test_runtime.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/trial.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e8e876ae01c77ff3c0496250aa7ed6d47b6be0144eaf84a6e36b1e44fb51f9b8"
+        }
+      ],
+      "name": "runtime/trial.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/upstream_LICENSE",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/e2b-dev/runtime/tree/c775685f83091842c5887ef5a14116efda6a157b"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818"
+        }
+      ],
+      "name": "runtime/upstream_LICENSE",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/upstream_memory.py",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/e2b-dev/runtime/tree/c775685f83091842c5887ef5a14116efda6a157b"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "94c300f6bb8d0e4f8494807c6677bcc1e85dd5167a38426b741aaedb8f81cc0b"
+        }
+      ],
+      "name": "runtime/upstream_memory.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/upstream_memory_test.py",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/e2b-dev/runtime/tree/c775685f83091842c5887ef5a14116efda6a157b"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "01f075c8453bce28c497d79df6750722b40852216e402b1a082fbf05ad864c5c"
+        }
+      ],
+      "name": "runtime/upstream_memory_test.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/watch.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d3c4cc90601e66b90f071926ad5a20a232ec077a7f199c1fdd8191df784b759"
+        }
+      ],
+      "name": "runtime/watch.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:snapshots/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "203dad4b1b6699dd335d3f6d94370d03e7340d8b321079071b00e70e2a9608c7"
+        }
+      ],
+      "name": "snapshots/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:snapshots/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b765a2d3cc9e694b0e82cf00fd0c162a6b03284c238d07209349e066ba0b54f"
+        }
+      ],
+      "name": "snapshots/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:snapshots/client.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "53d46f7ea79a40b52fb378536215d192d3041b754310218dd676029f9084be38"
+        }
+      ],
+      "name": "snapshots/client.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:snapshots/store.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7dcaaec7b538ee6a1771bfc56699241c458eb92b4da67c579c9196299c2e8de4"
+        }
+      ],
+      "name": "snapshots/store.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:snapshots/test_store.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c8bb8d343bc30c933d5576eb25265667c5affc9ee4745902233324e27de11d97"
+        }
+      ],
+      "name": "snapshots/test_store.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/__init__.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3bdb42ab270765a66093e515c4a5e365db375d898cd2fc44ce776b341c05b799"
+        }
+      ],
+      "name": "supply/__init__.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/components.lock.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd777c3ba6395983e3b56c2da5339c25280f9a168f89af97c75bd76d5de9fe09"
+        }
+      ],
+      "name": "supply/components.lock.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/dev_assets.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8a5149f41e1ec4335d45a974c8456aeaf62bf29b49150b7ba83599fded7df2dd"
+        }
+      ],
+      "name": "supply/dev_assets.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/dev_modules.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2585708ac3bf6964639d744970d2a90c86de6f47db482e4a3be8fc28272bc0cb"
+        }
+      ],
+      "name": "supply/dev_modules.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/firecracker/LICENSE",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/firecracker-microvm/firecracker/tree/2877ca690fcb45557ec9322bd5cca36a5883d941"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ],
+      "name": "supply/firecracker/LICENSE",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/firecracker/NOTICE",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/firecracker-microvm/firecracker/tree/2877ca690fcb45557ec9322bd5cca36a5883d941"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2"
+        }
+      ],
+      "name": "supply/firecracker/NOTICE",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/firecracker/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9db980942fd208d9f5e0e1e277bb2f47afe78e46e02898d534388082ce7dac70"
+        }
+      ],
+      "name": "supply/firecracker/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/firecracker/contract.json",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/firecracker-microvm/firecracker/tree/2877ca690fcb45557ec9322bd5cca36a5883d941"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6ff0bcf9766435728d60400ca1c30a8ba2429c55881b2bf63aa84f2f2dc9d868"
+        }
+      ],
+      "name": "supply/firecracker/contract.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/hardware.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5bf9513f60108894e981696ae1d71fc827aa83079019ecbccd8ac21a2996bcae"
+        }
+      ],
+      "name": "supply/hardware.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/launch-review.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9565b97630068e03a7168f1f82bf7cc472d64c645070957d1427c3f105ec53c5"
+        }
+      ],
+      "name": "supply/launch-review.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/origin.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b6a1ebf2e3dfa21eab87b7d4982ff86a70d4da51ebd0066187ff173867ac6bd3"
+        }
+      ],
+      "name": "supply/origin.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/origin_test.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1536015a8046b4220704563831d20e026a262da3955020ceb470df88d331ae16"
+        }
+      ],
+      "name": "supply/origin_test.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/test_dev_assets.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "65f3bff4f6b46257d9febcf50d7680b434cc4576139540ec23968a33624a7924"
+        }
+      ],
+      "name": "supply/test_dev_assets.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/test_dev_modules.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0e3da76e4861488756ab6d158f8f56a9f86309efc884b64cd2ccd5c953c5a1f8"
+        }
+      ],
+      "name": "supply/test_dev_modules.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/trial.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b061e6561c29e3544084d4b1e7269e77bc50d24fa0de773a8cdc6761721058de"
+        }
+      ],
+      "name": "supply/trial.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:supply/update_contract.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1708da84370882b9b9358c515f24cd6ac64d647df2dad1496d009b23037d321c"
+        }
+      ],
+      "name": "supply/update_contract.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/accept.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "746e03a59426fca4114654336d9d991a55d7e6b2a712d23716b0111f54c5aef8"
+        }
+      ],
+      "name": "web/accept.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/app.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0151882c1b1b5e6856108e7f60882f38533b30358ac1443ff2a850ecca098773"
+        }
+      ],
+      "name": "web/app.js",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/check_overview.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "84722657e541eb5fa52f1adf1a5ea800bc092e45ba8cc2e821ea5a0e07bfa8d5"
+        }
+      ],
+      "name": "web/check_overview.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/cross_vm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "384319766a5ef87e9cdf22e0b814b6cbcd092e7cfe4b4170860bdb2371a986bb"
+        }
+      ],
+      "name": "web/cross_vm.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/index.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "60a72f22b57fe84e42a005d6e7ecccf13c10e4f6955660848a0c11d55c5b8570"
+        }
+      ],
+      "name": "web/index.html",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/overview.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1757a61caed74b6afbbcb5170098565f13331d03a0194a126fbb695dba36c32e"
+        }
+      ],
+      "name": "web/overview.css",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/overview.html",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d3b4f0bc39d9fd0775077bb6d31420df996408b91d1238dc52d3031f8c7b7887"
+        }
+      ],
+      "name": "web/overview.html",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/overview.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3e4b110791f343157584554fc723d028bab25a2879108e47ffc06455050f4bf"
+        }
+      ],
+      "name": "web/overview.js",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:web/style.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0bdd322a2d7252c4da7ac71fec15ed9d50438b43e1aa66187c27131d96a45e73"
+        }
+      ],
+      "name": "web/style.css",
+      "type": "file"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "sha256:aac36bf1862693aa3fe42c480953187abd3d852f914f43b4787a4f40f1368537",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aac36bf1862693aa3fe42c480953187abd3d852f914f43b4787a4f40f1368537"
+        }
+      ],
+      "name": "Vander development cell",
+      "type": "application",
+      "version": "aac36bf1862693aa3fe42c480953187abd3d852f914f43b4787a4f40f1368537"
+    }
+  },
+  "specVersion": "1.6",
+  "version": 1
+}
