@@ -25,6 +25,10 @@ def interval_events(service, task, version, statement_key, signer, path, root, c
             job = db.execute("SELECT box,lease,state,deadline FROM jobs WHERE id=?", (oid,)).fetchone()
             need(job and job["state"] == "succeeded" and all(
                 binding[k] == job[k] for k in ("box", "lease", "deadline")), 409, "BINDING")
+            claim = db.execute("""SELECT action FROM audit WHERE resource=? AND actor='supervisor'
+                                  AND action LIKE 'meter-claim/%'""", (oid,)).fetchall()
+            need(len(claim) == 1 and claim[0]["action"] == "meter-claim/"+str(binding["issued"]),
+                 409, "LEASE_WINDOW")
             need(samples.pop(oid) == dict(stats, id=oid, stored_bytes=row["storage"]),
                  409, "INTERVAL_MISMATCH")
             value = dict(id=oid, box=binding["box"], day=day(row["ended_ns"]//10**9),

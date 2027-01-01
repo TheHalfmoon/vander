@@ -107,6 +107,9 @@ def dispatch(service, key, meter=None):
     with service.job_tx(oid) as db:
         job, binding = lookup(db, oid)
         need(job["state"] == "running" and binding["lease"] == lease, 409, "FENCED")
+        if meter is not None:
+            issued = binding["deadline"] - grant[-1] - 3
+            service.audit(db, "supervisor", "meter-claim/" + str(issued), oid)
 
     evidence = {}
 
@@ -156,7 +159,7 @@ def dispatch(service, key, meter=None):
                              peak_kib=after.ru_maxrss, wall_us=elapsed, exit_code=stats["exit_code"])
                 storage = sum(len(text.encode()) for text in files.values())
                 path, root, signer = meter
-                evidence["checkpoint"] = intervals.append(path, root, signer, binding, stats, storage,
+                evidence["checkpoint"] = intervals.append(path, root, signer, dict(binding, issued=issued), stats, storage,
                     started, ended, Path("/proc/sys/kernel/random/boot_id").read_text().strip())
         except Exception:
             if worker is None:

@@ -28,7 +28,7 @@ class Journal(unittest.TestCase):
 
     def write(self, op="A", start=10, key=None, **changes):
         fields = dict(binding=dict(operation=op, box="box", task="task", lease="lease-" + op,
-                                   deadline=14),
+                                   issued=10, deadline=14),
                       stats=dict(cpu_us=523, wall_us=12000, peak_kib=2308, exit_code=0),
                       storage=32, started_ns=start*10**9, ended_ns=start*10**9+12000000,
                       boot="boot1")
@@ -37,6 +37,11 @@ class Journal(unittest.TestCase):
     def edit(self, sql):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute(sql)
+
+    def test_prelease_rejection(self):
+        with self.assertRaisesRegex(Problem, "INTERVAL_WINDOW"):
+            self.write(start=9)
+        self.assertEqual(self.write()["sequence"], 1)
 
     def test_rotation_retires_old_signer_and_preserves_history(self):
         first = self.write()
@@ -119,7 +124,7 @@ class Journal(unittest.TestCase):
         tip = self.write()
         for changes in (dict(start=10), dict(ended_ns=11*10**9-1),
                         dict(ended_ns=11*10**9+30000000), dict(storage=True),
-                        dict(binding=dict(operation="B", lease="lease-A", task="t", box="b", deadline=14))):
+                        dict(binding=dict(operation="B", lease="lease-A", task="t", box="b", issued=10, deadline=14))):
             self.now.return_value = 12*10**9
             with self.subTest(changes=changes), self.assertRaises(Problem):
                 self.write("B", **({"start": 11} | changes))
@@ -151,7 +156,7 @@ def fault(*args):
 intervals._transaction = fault
 intervals.time.time_ns = lambda: 12*10**9
 intervals.append(path, intervals._public(key), key,
-                 dict(operation="test", task="task", box="box", lease="l", deadline=14),
+                 dict(operation="test", task="task", box="box", lease="l", issued=10, deadline=14),
                  dict(cpu_us=523, wall_us=12000, peak_kib=2308, exit_code=0),
                  32, 11*10**9, 11*10**9+12000000, "boot1")
 """

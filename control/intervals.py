@@ -64,15 +64,16 @@ def _check_usage(row, recorded, operations, leases, last_end):
     need(set(row) == {"binding", "stats", "storage", "started_ns", "ended_ns", "boot"},
          409, "INTERVAL_FORMAT")
     binding, stats = row["binding"], row["stats"]
-    need(type(binding) is dict and set(binding) == {"operation", "lease", "task", "box", "deadline"}
+    need(type(binding) is dict and set(binding) == {"operation", "lease", "task", "box", "deadline", "issued"}
          and all(type(x) is str and 0 < len(x) <= 256 for x in
                  (binding["operation"], binding["lease"], binding["task"], binding["box"], row["boot"]))
-         and _integer(binding["deadline"], 1), 409, "INTERVAL_BINDING")
+         and _integer(binding["deadline"], 1) and _integer(binding["issued"], 1)
+         and 4 <= binding["deadline"] - binding["issued"] <= 33, 409, "INTERVAL_BINDING")
     op, lease, box = binding["operation"], binding["lease"], binding["box"]
     need(op not in operations and lease not in leases, 409, "INTERVAL_REPLAY")
     start, end = row["started_ns"], row["ended_ns"]
     need(_integer(start, 1) and _integer(end, 1)
-         and last_end.get(box, 0) <= start < end <= recorded < binding["deadline"] * SECOND,
+         and max(binding["issued"] * SECOND, last_end.get(box, 0)) <= start < end <= recorded < binding["deadline"] * SECOND,
          409, "INTERVAL_WINDOW")
     need(type(stats) is dict and set(stats) == {"cpu_us", "peak_kib", "wall_us", "exit_code"}
          and _integer(stats["exit_code"]) and stats["exit_code"] in (0, 65, 124)
