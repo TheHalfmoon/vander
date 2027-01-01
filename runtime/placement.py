@@ -1,8 +1,8 @@
 """Transactional FIFO per tenant with persistent rotation across schedulers."""
-import re
 import time
 
 from .adapter import Launch
+from .capabilities import DEFAULT, admit, capacity_ok
 from .coordinator import Coordinator
 from .fleet import Cell, Pool
 
@@ -21,14 +21,11 @@ class Scheduler:
         """)
 
     def register(self, name, report, profile, spare, observed_ns, proof):
-        for field, minimum in (("available_cpus", 16), ("memory_mib", 120*1024)):
-            if type(report.get(field)) is not int or report[field] < minimum:
-                raise ValueError("invalid capacity")
         self.inventory.register(name, report, profile, spare, observed_ns, proof)
 
-    def submit(self, identity, tenant, image, epoch=1):
+    def submit(self, identity, tenant, image, epoch=1, *, requirements=DEFAULT):
+        admit(image, requirements)
         if (not all(type(x) is str and 0 < len(x) <= 128 for x in (identity, tenant))
-                or not re.fullmatch("[a-f0-9]{64}", image)
                 or type(epoch) is not int or epoch <= 0):
             raise ValueError("invalid reservation")
         with self.db:
@@ -51,7 +48,8 @@ class Scheduler:
 
     def _pool(self):
         now = self.inventory.clock()
-        pool = Pool([Cell(name, cores, mib, image, spare, draining, 0 <= now-seen < 10**10)
+        pool = Pool([Cell(name, cores, mib, image, spare, draining,
+                          capacity_ok(cores, mib) and 0 <= now-seen < 10**10)
                      for name, _, cores, mib, image, spare, draining, seen
                      in self.db.execute("SELECT * FROM workers")])
         for job, owner, image, worker in self.db.execute(

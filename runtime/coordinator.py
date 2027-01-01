@@ -3,6 +3,7 @@ import sqlite3
 import time
 
 from .adapter import Launch
+from .capabilities import DEFAULT, admit, capacity_ok, check_host
 from .fleet import Cell, Pool
 from .qualification import blockers
 
@@ -23,6 +24,7 @@ class Coordinator:
         """)
 
     def register(self, name, report, profile, spare, observed_ns, proof):
+        check_host(report)
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             now = self.clock()
@@ -51,7 +53,8 @@ class Coordinator:
             return self.db.execute("SELECT id FROM allocations WHERE worker=? AND retired=0",
                                    (name,)).fetchall()
 
-    def place(self, identity, tenant, image, epoch):
+    def place(self, identity, tenant, image, epoch, *, requirements=DEFAULT):
+        admit(image, requirements)
         if not identity or not tenant or type(epoch) is not int or epoch <= 0:
             raise ValueError("invalid allocation")
         with self.db:
@@ -63,7 +66,8 @@ class Coordinator:
                     raise ValueError("conflicting allocation")
                 return old[3], Launch(identity, epoch, old[4])
             rows = self.db.execute("SELECT * FROM workers").fetchall()
-            pool = Pool([Cell(name, cores, mib, img, spare, draining, 0 <= now-seen < 10**10)
+            pool = Pool([Cell(name, cores, mib, img, spare, draining,
+                              capacity_ok(cores, mib) and 0 <= now-seen < 10**10)
                          for name, _, cores, mib, img, spare, draining, seen in rows])
             for job, owner, img, worker in self.db.execute(
                     "SELECT id,tenant,image,worker FROM allocations WHERE retired=0"):
