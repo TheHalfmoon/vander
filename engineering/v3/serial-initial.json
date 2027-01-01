@@ -1,0 +1,199 @@
+{
+  "attempted": 10,
+  "failure_code": null,
+  "failures": 0,
+  "percentile_method": "nearest-rank; successful trials only",
+  "production": false,
+  "profile": "wsl-trusted-fixture",
+  "requested": 10,
+  "samples": [
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 31956,
+      "final.cpu_stat.usage_usec": 760443,
+      "final.memory_peak_bytes": 367833088,
+      "invoice.spent_u": 6,
+      "ready_us": 486283,
+      "restore_with_verification_us": 504241,
+      "restored.stop_us": 32147,
+      "restored_tick_us": 263892,
+      "snapshot_us": 214006,
+      "wait_cpu_us": 782209
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 65621,
+      "final.cpu_stat.usage_usec": 690687,
+      "final.memory_peak_bytes": 368173056,
+      "invoice.spent_u": 5,
+      "ready_us": 438254,
+      "restore_with_verification_us": 495337,
+      "restored.stop_us": 32492,
+      "restored_tick_us": 255060,
+      "snapshot_us": 206185,
+      "wait_cpu_us": 707757
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 31724,
+      "final.cpu_stat.usage_usec": 701495,
+      "final.memory_peak_bytes": 367910912,
+      "invoice.spent_u": 5,
+      "ready_us": 471676,
+      "restore_with_verification_us": 507203,
+      "restored.stop_us": 64177,
+      "restored_tick_us": 262580,
+      "snapshot_us": 185055,
+      "wait_cpu_us": 719028
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 32839,
+      "final.cpu_stat.usage_usec": 699119,
+      "final.memory_peak_bytes": 368173056,
+      "invoice.spent_u": 5,
+      "ready_us": 476816,
+      "restore_with_verification_us": 513221,
+      "restored.stop_us": 65384,
+      "restored_tick_us": 261543,
+      "snapshot_us": 170145,
+      "wait_cpu_us": 711574
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 65521,
+      "final.cpu_stat.usage_usec": 690961,
+      "final.memory_peak_bytes": 368173056,
+      "invoice.spent_u": 5,
+      "ready_us": 484170,
+      "restore_with_verification_us": 516058,
+      "restored.stop_us": 64933,
+      "restored_tick_us": 253081,
+      "snapshot_us": 191544,
+      "wait_cpu_us": 708144
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64492,
+      "final.cpu_stat.usage_usec": 742759,
+      "final.memory_peak_bytes": 368140288,
+      "invoice.spent_u": 6,
+      "ready_us": 481420,
+      "restore_with_verification_us": 540641,
+      "restored.stop_us": 32033,
+      "restored_tick_us": 272811,
+      "snapshot_us": 202068,
+      "wait_cpu_us": 759491
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 32487,
+      "final.cpu_stat.usage_usec": 961431,
+      "final.memory_peak_bytes": 367910912,
+      "invoice.spent_u": 7,
+      "ready_us": 734124,
+      "restore_with_verification_us": 494267,
+      "restored.stop_us": 33174,
+      "restored_tick_us": 263177,
+      "snapshot_us": 214440,
+      "wait_cpu_us": 976311
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 65089,
+      "final.cpu_stat.usage_usec": 712478,
+      "final.memory_peak_bytes": 368173056,
+      "invoice.spent_u": 5,
+      "ready_us": 472993,
+      "restore_with_verification_us": 486210,
+      "restored.stop_us": 32515,
+      "restored_tick_us": 254774,
+      "snapshot_us": 212215,
+      "wait_cpu_us": 727163
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 65157,
+      "final.cpu_stat.usage_usec": 930154,
+      "final.memory_peak_bytes": 367910912,
+      "invoice.spent_u": 7,
+      "ready_us": 557301,
+      "restore_with_verification_us": 586053,
+      "restored.stop_us": 65757,
+      "restored_tick_us": 256749,
+      "snapshot_us": 359350,
+      "wait_cpu_us": 946000
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64707,
+      "final.cpu_stat.usage_usec": 879797,
+      "final.memory_peak_bytes": 368173056,
+      "invoice.spent_u": 7,
+      "ready_us": 600131,
+      "restore_with_verification_us": 541710,
+      "restored.stop_us": 32602,
+      "restored_tick_us": 257396,
+      "snapshot_us": 229338,
+      "wait_cpu_us": 904979
+    }
+  ],
+  "succeeded": 10,
+  "summary": {
+    "allocated_bytes": {
+      "p50": 268451840,
+      "p95": 268451840,
+      "p99": 268451840
+    },
+    "cold.stop_us": {
+      "p50": 64492,
+      "p95": 65621,
+      "p99": 65621
+    },
+    "final.cpu_stat.usage_usec": {
+      "p50": 712478,
+      "p95": 961431,
+      "p99": 961431
+    },
+    "final.memory_peak_bytes": {
+      "p50": 368140288,
+      "p95": 368173056,
+      "p99": 368173056
+    },
+    "invoice.spent_u": {
+      "p50": 5,
+      "p95": 7,
+      "p99": 7
+    },
+    "ready_us": {
+      "p50": 481420,
+      "p95": 734124,
+      "p99": 734124
+    },
+    "restore_with_verification_us": {
+      "p50": 507203,
+      "p95": 586053,
+      "p99": 586053
+    },
+    "restored.stop_us": {
+      "p50": 32602,
+      "p95": 65757,
+      "p99": 65757
+    },
+    "restored_tick_us": {
+      "p50": 257396,
+      "p95": 272811,
+      "p99": 272811
+    },
+    "snapshot_us": {
+      "p50": 206185,
+      "p95": 359350,
+      "p99": 359350
+    },
+    "wait_cpu_us": {
+      "p50": 727163,
+      "p95": 976311,
+      "p99": 976311
+    }
+  }
+}

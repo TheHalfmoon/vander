@@ -1,0 +1,244 @@
+{
+  "attempted": 10,
+  "failure_code": null,
+  "failures": 0,
+  "percentile_method": "nearest-rank; successful trials only",
+  "production": false,
+  "profile": "wsl-trusted-vsock",
+  "requested": 10,
+  "samples": [
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64334,
+      "cold_ping_us": 1953,
+      "final.cpu_stat.usage_usec": 1068439,
+      "final.memory_peak_bytes": 370225152,
+      "invoice.spent_u": 8,
+      "ready_us": 706481,
+      "restore_ping_us": 20169,
+      "restore_with_verification_us": 346056,
+      "restored.stop_us": 66055,
+      "restored_tick_us": 68117,
+      "resume_ping_us": 4705,
+      "snapshot_us": 285725,
+      "wait_cpu_us": 1067446
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 32582,
+      "cold_ping_us": 2796,
+      "final.cpu_stat.usage_usec": 1300575,
+      "final.memory_peak_bytes": 370745344,
+      "invoice.spent_u": 10,
+      "ready_us": 833686,
+      "restore_ping_us": 8574,
+      "restore_with_verification_us": 496456,
+      "restored.stop_us": 65475,
+      "restored_tick_us": 59772,
+      "resume_ping_us": 2604,
+      "snapshot_us": 440379,
+      "wait_cpu_us": 1302174
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64446,
+      "cold_ping_us": 2056,
+      "final.cpu_stat.usage_usec": 1465325,
+      "final.memory_peak_bytes": 370225152,
+      "invoice.spent_u": 11,
+      "ready_us": 1014791,
+      "restore_ping_us": 9280,
+      "restore_with_verification_us": 365330,
+      "restored.stop_us": 32410,
+      "restored_tick_us": 59813,
+      "resume_ping_us": 2084,
+      "snapshot_us": 409983,
+      "wait_cpu_us": 1465524
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 65999,
+      "cold_ping_us": 2603,
+      "final.cpu_stat.usage_usec": 1554670,
+      "final.memory_peak_bytes": 370225152,
+      "invoice.spent_u": 12,
+      "ready_us": 1023244,
+      "restore_ping_us": 16166,
+      "restore_with_verification_us": 537548,
+      "restored.stop_us": 65199,
+      "restored_tick_us": 59759,
+      "resume_ping_us": 21212,
+      "snapshot_us": 447813,
+      "wait_cpu_us": 1556020
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64940,
+      "cold_ping_us": 1806,
+      "final.cpu_stat.usage_usec": 1178595,
+      "final.memory_peak_bytes": 369963008,
+      "invoice.spent_u": 9,
+      "ready_us": 731481,
+      "restore_ping_us": 10414,
+      "restore_with_verification_us": 454097,
+      "restored.stop_us": 32468,
+      "restored_tick_us": 62115,
+      "resume_ping_us": 1940,
+      "snapshot_us": 412987,
+      "wait_cpu_us": 1178719
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64095,
+      "cold_ping_us": 1429,
+      "final.cpu_stat.usage_usec": 1024950,
+      "final.memory_peak_bytes": 369963008,
+      "invoice.spent_u": 8,
+      "ready_us": 754921,
+      "restore_ping_us": 9600,
+      "restore_with_verification_us": 490771,
+      "restored.stop_us": 32649,
+      "restored_tick_us": 59343,
+      "resume_ping_us": 1590,
+      "snapshot_us": 242550,
+      "wait_cpu_us": 1025568
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64909,
+      "cold_ping_us": 3859,
+      "final.cpu_stat.usage_usec": 1013679,
+      "final.memory_peak_bytes": 370483200,
+      "invoice.spent_u": 7,
+      "ready_us": 562468,
+      "restore_ping_us": 11679,
+      "restore_with_verification_us": 579370,
+      "restored.stop_us": 32334,
+      "restored_tick_us": 70068,
+      "resume_ping_us": 4998,
+      "snapshot_us": 406504,
+      "wait_cpu_us": 1013501
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64899,
+      "cold_ping_us": 1477,
+      "final.cpu_stat.usage_usec": 1036933,
+      "final.memory_peak_bytes": 370479104,
+      "invoice.spent_u": 8,
+      "ready_us": 756920,
+      "restore_ping_us": 41448,
+      "restore_with_verification_us": 481795,
+      "restored.stop_us": 65220,
+      "restored_tick_us": 59277,
+      "resume_ping_us": 7457,
+      "snapshot_us": 199485,
+      "wait_cpu_us": 1037766
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 32564,
+      "cold_ping_us": 1367,
+      "final.cpu_stat.usage_usec": 999954,
+      "final.memory_peak_bytes": 369963008,
+      "invoice.spent_u": 7,
+      "ready_us": 643761,
+      "restore_ping_us": 9657,
+      "restore_with_verification_us": 501968,
+      "restored.stop_us": 32213,
+      "restored_tick_us": 61898,
+      "resume_ping_us": 2747,
+      "snapshot_us": 343210,
+      "wait_cpu_us": 1000901
+    },
+    {
+      "allocated_bytes": 268451840,
+      "cold.stop_us": 64885,
+      "cold_ping_us": 1526,
+      "final.cpu_stat.usage_usec": 776565,
+      "final.memory_peak_bytes": 369963008,
+      "invoice.spent_u": 6,
+      "ready_us": 527580,
+      "restore_ping_us": 7810,
+      "restore_with_verification_us": 411298,
+      "restored.stop_us": 65295,
+      "restored_tick_us": 61283,
+      "resume_ping_us": 2275,
+      "snapshot_us": 223304,
+      "wait_cpu_us": 776902
+    }
+  ],
+  "succeeded": 10,
+  "summary": {
+    "allocated_bytes": {
+      "p50": 268451840,
+      "p95": 268451840,
+      "p99": 268451840
+    },
+    "cold.stop_us": {
+      "p50": 64446,
+      "p95": 65999,
+      "p99": 65999
+    },
+    "cold_ping_us": {
+      "p50": 1806,
+      "p95": 3859,
+      "p99": 3859
+    },
+    "final.cpu_stat.usage_usec": {
+      "p50": 1036933,
+      "p95": 1554670,
+      "p99": 1554670
+    },
+    "final.memory_peak_bytes": {
+      "p50": 370225152,
+      "p95": 370745344,
+      "p99": 370745344
+    },
+    "invoice.spent_u": {
+      "p50": 8,
+      "p95": 12,
+      "p99": 12
+    },
+    "ready_us": {
+      "p50": 731481,
+      "p95": 1023244,
+      "p99": 1023244
+    },
+    "restore_ping_us": {
+      "p50": 9657,
+      "p95": 41448,
+      "p99": 41448
+    },
+    "restore_with_verification_us": {
+      "p50": 481795,
+      "p95": 579370,
+      "p99": 579370
+    },
+    "restored.stop_us": {
+      "p50": 32649,
+      "p95": 66055,
+      "p99": 66055
+    },
+    "restored_tick_us": {
+      "p50": 59813,
+      "p95": 70068,
+      "p99": 70068
+    },
+    "resume_ping_us": {
+      "p50": 2604,
+      "p95": 21212,
+      "p99": 21212
+    },
+    "snapshot_us": {
+      "p50": 343210,
+      "p95": 447813,
+      "p99": 447813
+    },
+    "wait_cpu_us": {
+      "p50": 1037766,
+      "p95": 1556020,
+      "p99": 1556020
+    }
+  }
+}

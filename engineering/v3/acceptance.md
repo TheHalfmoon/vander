@@ -1,8 +1,14 @@
 # Acceptance ledger · 1 January 2027
 
+## Superseding KVM evidence
+
+[Ubuntu development qualification](wsl.md) adds 28 distinct passing cases to the earlier 188 executions. The resulting **216 passed, 186 distinct, 0 failed, 0 skipped** total counts the earlier selection and the new Linux cases at 2d7b2dd separately. It excludes individual microVM experiments and reviewer duplicates. The earlier package digest below belongs to the earlier control-plane implementation. The refreshed package includes updated hardware documentation and root manifest. Its digest belongs in the GitHub PR receipt. Run the lab commands in the linked guide only from the full repository.
+
+## Original control-plane checkpoint
+
 Implementation [36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c](https://github.com/TheHalfmoon/vander/commit/36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c). Clean branch checkout, 199 paths. Two independent clones. Extra verification scripts and results after freeze are outside the release package.
 
-## Counted release selection
+## Counted release selection before KVM access changed
 
 |Selection|Passed|Boundary|
 |---|---:|---|

@@ -1,6 +1,6 @@
 # Vander V3 · founder checkpoint
 
-[PR 4](https://github.com/TheHalfmoon/vander/pull/4) stacks on PR 3 ef1b262, PR 2 and PR 1. Keep history intact. Reviewed implementation [36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c](https://github.com/TheHalfmoon/vander/commit/36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c). Subsequent evidence and test helpers are outside the installed bundle. Resolve the delivery with git rev-parse HEAD.
+[PR 4](https://github.com/TheHalfmoon/vander/pull/4) stacks on PR 3 ef1b262, PR 2 and PR 1. Keep history intact. Latest reviewed development implementation [2d7b2ddc72014ef39f098cc1bf3b23b4765e1e19](https://github.com/TheHalfmoon/vander/commit/2d7b2ddc72014ef39f098cc1bf3b23b4765e1e19). [Real KVM boot, memory restore, guest challenges and shadow invoice](wsl.md) passed for a fixed trusted guest. Production admission remains closed. Earlier control-plane implementation [36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c](https://github.com/TheHalfmoon/vander/commit/36e5d16cb960e8e892c6ac3d9cd3a42e27cf9c8c). Subsequent evidence and test helpers are outside the installed bundle. Resolve the delivery with git rev-parse HEAD.
 
 **Decision** — continue private synthetic development only. All eleven gates HOLD individually. Engineering has 30 unfinished groups. Functional coverage lacks a complete isolated journey. Runtime lacks a provisioned guardian. Security lacks independent isolation evidence. Performance lacks VM cohorts. Economics lacks paid demand. Self-hosted lacks disconnected recovery. BYOC lacks a qualified provider. Enterprise lacks live federation lifecycle. Pilot lacks W17. Commercial launch lacks payment, support and regional approval.
 
@@ -10,9 +10,9 @@
 |Engineering / external still open|45 / 6 retrospectively|45 / 6|30 / 6|
 |Accepted original orders|1|1|1, W00 only|
 |Additional local requirements tracked separately|0|10|10 carried forward|
-|Test executions / distinct|87 / 79|139 / 117|188 / 158|
+|Test executions / distinct|87 / 79|139 / 117|216 / 186|
 |Execution|Simulation and namespace fixture|Trusted Linux, measured queue and SSE|Configurable worker group, scoped PostgreSQL, bounded pool, outbox leases, refund allocation, signed local installer|
-|Guest qualification|None|None|None|
+|Guest qualification|None|None|Trusted WSL fixture only. No production certification|
 
 The 15 promotions are R011–021 source research, R026 design protocol, R043 persona outcomes, R047 sequencing and R057 public rate analysis. No production acceptance follows. R040 and R041 move from deferred to partial for the offline edge. Six external and two engineering deferrals remain among eight blocked rows. [Requirements](requirements.csv) and [orders](work-orders.csv) preserve the original boundaries. [Review](review.md) records the independent findings.
 

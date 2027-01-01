@@ -1,6 +1,6 @@
 # Runtime qualification record
 
-1 January 2027 · status HOLD for all live execution. The modules in runtime/ are independent lab components. They are intentionally disconnected from the HTTP control plane. No guest image, stock virtual machine monitor (VMM), jailer or executable upstream runtime is bundled. V3 includes the Firecracker schema subset and its license and notice in supply/firecracker.
+1 January 2027 · status HOLD for customer execution. A fixed trusted WSL2 microVM development trial is recorded in the repository under engineering/v3/wsl.md. The modules in runtime/ are independent lab components. They are intentionally disconnected from the HTTP control plane. No guest image, stock virtual machine monitor (VMM), jailer or executable upstream runtime is bundled. V3 includes the Firecracker schema subset and its license and notice in supply/firecracker.
 
 ## W01 · provenance
 

@@ -1,0 +1,338 @@
+{
+  "allocated_bytes": 268451840,
+  "available_kib": 7286256,
+  "before_stop": {
+    "cpu_stat": {
+      "burst_usec": 0,
+      "nice_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 10,
+      "nr_throttled": 0,
+      "system_usec": 358588,
+      "throttled_usec": 0,
+      "usage_usec": 696802,
+      "user_usec": 338214
+    },
+    "io": {
+      "by_depth": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "enabled": false,
+      "requested": true
+    },
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.max": "1073741824",
+      "memory.swap.max": "0",
+      "pids.max": "64"
+    },
+    "memory_current_bytes": 368140288,
+    "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory_peak_bytes": 368156672,
+    "pids_current": 4,
+    "pids_events": {
+      "max": 0
+    }
+  },
+  "cold": {
+    "api_us": 46021,
+    "cpu_us": 704068,
+    "exit": -15,
+    "reaped": true,
+    "stop_us": 64674
+  },
+  "files_removed": true,
+  "final": {
+    "cpu_stat": {
+      "burst_usec": 0,
+      "nice_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 16,
+      "nr_throttled": 0,
+      "system_usec": 374537,
+      "throttled_usec": 0,
+      "usage_usec": 735121,
+      "user_usec": 360584
+    },
+    "io": {
+      "by_depth": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "enabled": false,
+      "requested": true
+    },
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.max": "1073741824",
+      "memory.swap.max": "0",
+      "pids.max": "64"
+    },
+    "memory_current_bytes": 270274560,
+    "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory_peak_bytes": 368156672,
+    "pids_current": 0,
+    "pids_events": {
+      "max": 0
+    }
+  },
+  "firecracker": "Firecracker v1.19.0",
+  "guest_mib": 256,
+  "host_kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "initrd_sha256": "21a906ebdc08c0a02e45dcb302d649a0c0cb03469d83e0c141d6ef24afedbe91",
+  "invoice": {
+    "cpu_us": 735121,
+    "held_u": 0,
+    "measured_u": 5,
+    "peak_bytes": 368156672,
+    "ram_mib_us": 319152384,
+    "released_u": 135,
+    "report_sha256": "1a8ca35bacfa127de9181e9e1cfea7457a34a2c85d70bff1221389fd5edab9dc",
+    "reserved_u": 140,
+    "residual": 2977415071750,
+    "run_id": "82251f5dfad7f72dcbb424f79db0d82a",
+    "shadow": true,
+    "snapshot_bytes": 268448858,
+    "snapshot_us": 235076,
+    "spent_u": 5,
+    "status": "settled",
+    "stored_mib_us": 247322665,
+    "tariff": "shadow-v1"
+  },
+  "jailer": "Jailer v1.19.0",
+  "jailer_used": false,
+  "kernel_sha256": "9ed984b2913e7203479845d7dc26126d66c995306684ed26655386bd1df7e2f2",
+  "kvm": 12,
+  "production": false,
+  "profile": "wsl-trusted-fixture",
+  "ready_us": 504290,
+  "reservation": {
+    "held_u": 140,
+    "run_id": "82251f5dfad7f72dcbb424f79db0d82a",
+    "shadow": true,
+    "tariff": "shadow-v1"
+  },
+  "restore_with_verification_us": 450247,
+  "restored": {
+    "api_us": 23516,
+    "cpu_us": 31053,
+    "exit": -15,
+    "reaped": true,
+    "stop_us": 32481
+  },
+  "restored_tick_us": 61010,
+  "run_id": "82251f5dfad7f72dcbb424f79db0d82a",
+  "samples": [
+    {
+      "at_ns": 395223,
+      "cpu_us": 0,
+      "memory_bytes": 0,
+      "peak_bytes": 0,
+      "phase": "cold",
+      "pids": 0
+    },
+    {
+      "at_ns": 47669122,
+      "cpu_us": 2430,
+      "memory_bytes": 786432,
+      "peak_bytes": 786432,
+      "phase": "cold",
+      "pids": 2
+    },
+    {
+      "at_ns": 101898073,
+      "cpu_us": 52281,
+      "memory_bytes": 49242112,
+      "peak_bytes": 49242112,
+      "phase": "cold",
+      "pids": 2
+    },
+    {
+      "at_ns": 202577519,
+      "cpu_us": 153602,
+      "memory_bytes": 74915840,
+      "peak_bytes": 74915840,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 303384254,
+      "cpu_us": 257580,
+      "memory_bytes": 80683008,
+      "peak_bytes": 80683008,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 403934857,
+      "cpu_us": 357598,
+      "memory_bytes": 92217344,
+      "peak_bytes": 92217344,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 504466603,
+      "cpu_us": 456145,
+      "memory_bytes": 98508800,
+      "peak_bytes": 98508800,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 605523859,
+      "cpu_us": 501513,
+      "memory_bytes": 140615680,
+      "peak_bytes": 140615680,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 706235125,
+      "cpu_us": 601372,
+      "memory_bytes": 262250496,
+      "peak_bytes": 262250496,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 808271060,
+      "cpu_us": 696802,
+      "memory_bytes": 368140288,
+      "peak_bytes": 368156672,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 873668353,
+      "cpu_us": 704068,
+      "memory_bytes": 269832192,
+      "peak_bytes": 368156672,
+      "phase": "cold",
+      "pids": 0
+    },
+    {
+      "at_ns": 909563609,
+      "cpu_us": 704068,
+      "memory_bytes": 269832192,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1010264293,
+      "cpu_us": 704068,
+      "memory_bytes": 269832192,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1111628990,
+      "cpu_us": 704068,
+      "memory_bytes": 269832192,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1212801415,
+      "cpu_us": 704068,
+      "memory_bytes": 269832192,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1313801233,
+      "cpu_us": 706439,
+      "memory_bytes": 270356480,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 1415097258,
+      "cpu_us": 706439,
+      "memory_bytes": 270356480,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 1516784084,
+      "cpu_us": 706439,
+      "memory_bytes": 270356480,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 1588683394,
+      "cpu_us": 706439,
+      "memory_bytes": 270356480,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 1617929563,
+      "cpu_us": 724379,
+      "memory_bytes": 271978496,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 4
+    },
+    {
+      "at_ns": 1718570789,
+      "cpu_us": 734694,
+      "memory_bytes": 270807040,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 1734491547,
+      "cpu_us": 735121,
+      "memory_bytes": 270274560,
+      "peak_bytes": 368156672,
+      "phase": "restored",
+      "pids": 0
+    }
+  ],
+  "snapshot_bytes": 268448858,
+  "snapshot_retained_us": 962345,
+  "snapshot_us": 235076,
+  "ticks": [
+    1,
+    2,
+    2,
+    3
+  ],
+  "vcpu": 1,
+  "vm_create": true,
+  "wait_cpu_us": 735242
+}

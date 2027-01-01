@@ -2,6 +2,10 @@
 
 Run the bilingual sandbox console, issue a scoped key, fork a workspace and inspect the task receipt. **Use synthetic data only.** Command responses and metering are simulations by default. No hosted service, tenant code, payments or production isolation. Keep loopback private.
 
+## Firecracker development evidence
+
+The full source checkout includes an offline trusted Linux microVM fixture under lab/ and a reproducible hardware report in engineering/v3/wsl.md. It runs on a separate, explicitly selected development path and has no public endpoint. The [hardware record](supply/hardware.md) distinguishes local KVM success from physical qualification.
+
 ## Install and operate V3
 
 Start with the [signed local installer](distribution/README.md). Keep simulation, trusted Linux and the [hardware trial](supply/trial.md) separate. The [offline federation bridge](enterprise/README.md) requires a pinned issuer. The [preboot checks](edge/preboot.md) never open a public port. See PR #4 for the full source, evidence and outstanding qualification work.

@@ -26,6 +26,10 @@ All three passed, including two origin tests. These are static research findings
 |R020|Inspect OCI and policy boundaries|containerd checkpoint validation belongs to task lifecycle, BuildKit gateway to untrusted image build and Cilium selectors to network policy. Defer these dependencies until separate builder isolation and datapath rights are established.|
 |R021|Verify event, billing, browser and viewer boundaries|OpenMeter ingestion is downstream of holds. Lago introduces another billing authority and AGPL review. Exclude both. Playwright BrowserContext is used through the Python API in interactive/live.py. Defer noVNC RFB distribution until viewer consent and file-level notices are resolved.|
 
+## Additional live reuse
+
+The [development fixture](wsl.md) wraps the actual stock Firecracker 1.19.0 release binary. Jailer was staged and version-checked only. Ubuntu Linux boots an original static init and optionally uses three matching virtio-vsock modules inside the guest. No vendor executable was renamed, added to Git or included in the installer. Kernel and module package pins, exact source digest checks and VMM API contract must be refreshed together before repeating a changed cohort. The 12 optional internal references were not imported. No percentage of upstream source reuse can be inferred from link or test counts.
+
 ## Actual imports and reversal
 
 * [Firecracker](../../supply/firecracker/README.md) v1.19.0 uses release commit 2877ca69, distinct from the register's research head. The 82,080-byte source Swagger digest matches the locked release member and contract source field. The replay checks local LICENSE and NOTICE digests. API definitions and reduced route metadata are redistributed with attribution. The VMM and jailer remain external. Revert the adapter and contract together and keep launch disabled on mismatch.

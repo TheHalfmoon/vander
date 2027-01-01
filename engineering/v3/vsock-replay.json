@@ -1,0 +1,373 @@
+{
+  "allocated_bytes": 268451840,
+  "available_kib": 7205952,
+  "before_stop": {
+    "cpu_stat": {
+      "burst_usec": 0,
+      "nice_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 17,
+      "nr_throttled": 0,
+      "system_usec": 363857,
+      "throttled_usec": 0,
+      "usage_usec": 1403451,
+      "user_usec": 1039593
+    },
+    "io": {
+      "by_depth": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "enabled": false,
+      "requested": true
+    },
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.max": "1073741824",
+      "memory.swap.max": "0",
+      "pids.max": "64"
+    },
+    "memory_current_bytes": 370130944,
+    "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory_peak_bytes": 370130944,
+    "pids_current": 4,
+    "pids_events": {
+      "max": 0
+    }
+  },
+  "cold": {
+    "api_us": 28746,
+    "cpu_us": 1413393,
+    "exit": -15,
+    "reaped": true,
+    "stop_us": 64511
+  },
+  "cold_ping_us": 2111,
+  "files_removed": true,
+  "final": {
+    "cpu_stat": {
+      "burst_usec": 0,
+      "nice_usec": 0,
+      "nr_bursts": 0,
+      "nr_periods": 22,
+      "nr_throttled": 0,
+      "system_usec": 376932,
+      "throttled_usec": 0,
+      "usage_usec": 1451589,
+      "user_usec": 1074657
+    },
+    "io": {
+      "by_depth": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "enabled": false,
+      "requested": true
+    },
+    "limits": {
+      "cpu.max": "100000 100000",
+      "memory.max": "1073741824",
+      "memory.swap.max": "0",
+      "pids.max": "64"
+    },
+    "memory_current_bytes": 270512128,
+    "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0
+    },
+    "memory_peak_bytes": 370130944,
+    "pids_current": 0,
+    "pids_events": {
+      "max": 0
+    }
+  },
+  "firecracker": "Firecracker v1.19.0",
+  "guest_mib": 256,
+  "host_kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "initrd_sha256": "6785fdee24c964ddfaa48ca802014e811e9386208eb7e8987208b3dadd3f7270",
+  "invoice": {
+    "cpu_us": 1451589,
+    "held_u": 0,
+    "measured_u": 11,
+    "peak_bytes": 370130944,
+    "ram_mib_us": 470466560,
+    "released_u": 129,
+    "report_sha256": "0b5e04768718e040d5eb564f9f3245bebbcd1fe2b2ae054f996c066ae3c8f6cf",
+    "reserved_u": 140,
+    "residual": 403316782750,
+    "run_id": "884adfbe22ee8a808c4e8533f52347db",
+    "shadow": true,
+    "snapshot_bytes": 268449005,
+    "snapshot_us": 255432,
+    "spent_u": 11,
+    "status": "settled",
+    "stored_mib_us": 195372685,
+    "tariff": "shadow-v1"
+  },
+  "jailer": "Jailer v1.19.0",
+  "jailer_used": false,
+  "kernel_sha256": "9ed984b2913e7203479845d7dc26126d66c995306684ed26655386bd1df7e2f2",
+  "kvm": 12,
+  "production": false,
+  "profile": "wsl-trusted-vsock",
+  "ready_us": 1172676,
+  "reservation": {
+    "held_u": 140,
+    "run_id": "884adfbe22ee8a808c4e8533f52347db",
+    "shadow": true,
+    "tariff": "shadow-v1"
+  },
+  "restore_ping_us": 8123,
+  "restore_with_verification_us": 302478,
+  "restored": {
+    "api_us": 18315,
+    "cpu_us": 38196,
+    "exit": -15,
+    "reaped": true,
+    "stop_us": 32329
+  },
+  "restored_tick_us": 57726,
+  "resume_ping_us": 3339,
+  "run_id": "884adfbe22ee8a808c4e8533f52347db",
+  "samples": [
+    {
+      "at_ns": 1504349,
+      "cpu_us": 0,
+      "memory_bytes": 0,
+      "peak_bytes": 0,
+      "phase": "cold",
+      "pids": 0
+    },
+    {
+      "at_ns": 32064054,
+      "cpu_us": 2471,
+      "memory_bytes": 778240,
+      "peak_bytes": 778240,
+      "phase": "cold",
+      "pids": 2
+    },
+    {
+      "at_ns": 103222532,
+      "cpu_us": 68120,
+      "memory_bytes": 68091904,
+      "peak_bytes": 68091904,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 203963951,
+      "cpu_us": 171995,
+      "memory_bytes": 68091904,
+      "peak_bytes": 68091904,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 304881726,
+      "cpu_us": 271260,
+      "memory_bytes": 75169792,
+      "peak_bytes": 75169792,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 406446608,
+      "cpu_us": 371235,
+      "memory_bytes": 75169792,
+      "peak_bytes": 75169792,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 507095597,
+      "cpu_us": 471189,
+      "memory_bytes": 79364096,
+      "peak_bytes": 79364096,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 607801036,
+      "cpu_us": 575126,
+      "memory_bytes": 80936960,
+      "peak_bytes": 80936960,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 709784280,
+      "cpu_us": 675150,
+      "memory_bytes": 84275200,
+      "peak_bytes": 84606976,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 810601184,
+      "cpu_us": 775103,
+      "memory_bytes": 90828800,
+      "peak_bytes": 90828800,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 911552900,
+      "cpu_us": 875091,
+      "memory_bytes": 92139520,
+      "peak_bytes": 92139520,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1012341564,
+      "cpu_us": 979078,
+      "memory_bytes": 92663808,
+      "peak_bytes": 92663808,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1113146932,
+      "cpu_us": 1079013,
+      "memory_bytes": 96595968,
+      "peak_bytes": 96595968,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1214319334,
+      "cpu_us": 1133822,
+      "memory_bytes": 100524032,
+      "peak_bytes": 100524032,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1316054582,
+      "cpu_us": 1224844,
+      "memory_bytes": 165396480,
+      "peak_bytes": 165396480,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1416754164,
+      "cpu_us": 1324461,
+      "memory_bytes": 277594112,
+      "peak_bytes": 277594112,
+      "phase": "cold",
+      "pids": 4
+    },
+    {
+      "at_ns": 1517389116,
+      "cpu_us": 1412871,
+      "memory_bytes": 270897152,
+      "peak_bytes": 370130944,
+      "phase": "cold",
+      "pids": 2
+    },
+    {
+      "at_ns": 1567895795,
+      "cpu_us": 1413393,
+      "memory_bytes": 269832192,
+      "peak_bytes": 370130944,
+      "phase": "cold",
+      "pids": 0
+    },
+    {
+      "at_ns": 1618803901,
+      "cpu_us": 1413393,
+      "memory_bytes": 269832192,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1720713948,
+      "cpu_us": 1413393,
+      "memory_bytes": 269832192,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1821877981,
+      "cpu_us": 1413393,
+      "memory_bytes": 269832192,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 0
+    },
+    {
+      "at_ns": 1922825336,
+      "cpu_us": 1414784,
+      "memory_bytes": 270606336,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 2023869846,
+      "cpu_us": 1414784,
+      "memory_bytes": 270606336,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 2084326743,
+      "cpu_us": 1414784,
+      "memory_bytes": 270606336,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 2
+    },
+    {
+      "at_ns": 2124723337,
+      "cpu_us": 1430826,
+      "memory_bytes": 272003072,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 4
+    },
+    {
+      "at_ns": 2224753995,
+      "cpu_us": 1451589,
+      "memory_bytes": 270512128,
+      "peak_bytes": 370130944,
+      "phase": "restored",
+      "pids": 0
+    }
+  ],
+  "snapshot_bytes": 268449005,
+  "snapshot_retained_us": 760205,
+  "snapshot_us": 255432,
+  "ticks": [
+    1,
+    2,
+    2,
+    3
+  ],
+  "vcpu": 1,
+  "vm_create": true,
+  "wait_cpu_us": 1450822
+}
