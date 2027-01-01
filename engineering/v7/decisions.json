@@ -205,5 +205,31 @@
     "classification": "C",
     "remaining": "Bind namespace and policy evidence to real guest lifecycle and test concurrent traffic.",
     "external_dependency": "Approved guest egress environment"
+  },
+  "R041": {
+    "sha": "d4b77aa3cfd9a5877908bbf9e793f94d57446c69",
+    "evidence": "engineering/v7/stream.md",
+    "review_evidence": "engineering/v7/edge-review.md",
+    "review_sha": "af6f20939b24997c9a6d0c86fb4cbf0e6dd823ee",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Stream during guest execution and extend private secret delivery through the guest boundary",
+    "external_dependency": "Trusted ingress, independent isolation review"
+  },
+  "R042": {
+    "sha": "af6f20939b24997c9a6d0c86fb4cbf0e6dd823ee",
+    "evidence": "engineering/v7/incidents.md",
+    "review_evidence": "engineering/v7/edge-review.md",
+    "review_sha": "af6f20939b24997c9a6d0c86fb4cbf0e6dd823ee",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Separate appeal authority and integrate escalation, bounded aggregate reconciliation and durable runtime coverage",
+    "external_dependency": "Fraud operations and independent appeals"
   }
 }
