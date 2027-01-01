@@ -7,14 +7,23 @@ function run(fail=false) {
   function call(name='',body=JSON.parse('null')) {
     const [action,expected,response]=rows.shift()
     assert.deepEqual([name,body],[action,expected])
+    if (['poll','inspect','exec','write','pause','resume','terminate'].includes(name)) {
+      assert.equal(response[name==='inspect'?'id':'resource'],op.resource)
+      if (name!=='inspect') {
+        assert.equal(response.error,null)
+        assert.equal(response.status,name==='exec' && body.argv[0]==='python'?'pending':'succeeded')
+      }
+    }
     return response
   }
   const key=call('issue',{project:'demo',task:'demo-task',scopes:['run','files','read','stop'],ttl_s:900})
   assert(key.token)
   const spec={task:'demo-task',template:'python-v1',budget_u:50000,ttl_s:600}
   const op=call('create',spec)
+  const stopKey='stop-'+op.resource
   let final
   try {
+    assert(op.status==='pending' && op.error===null)
     assert.equal(call('poll').id,op.id)
     assert.equal(call('inspect').state,'READY')
     call('write',{path:'hello.py',text:"print('ok')"})
@@ -38,9 +47,9 @@ function run(fail=false) {
       requests.push(k)
       return call('terminate')
     }
-    const lost=mockDelete('stop-b')
-    const replay=mockDelete('stop-b')
-    assert.deepEqual(requests,['stop-b','stop-b'])
+    const lost=mockDelete(stopKey)
+    const replay=mockDelete(stopKey)
+    assert.deepEqual(requests,[stopKey,stopKey])
     assert.deepEqual(lost,replay)
     assert.equal(replay.resource,op.resource)
     assert.equal(replay.status,'succeeded')
@@ -51,17 +60,28 @@ function run(fail=false) {
     final=receipt
     console.log('closed',receipt.spent_u)
   }
-  return final
+  return {final,spec,created:op.resource}
 }
-const final=run()
+const {final,spec,created}=run()
 assert.throws(()=>run(true),/^Error: injected$/)
 console.log('injected failure cleaned')
 
 
 const bill=JSON.parse(readFileSync(join(__dirname,'receipt.json'),'utf8'))
-assert.equal(bill.task,'demo-task')
-assert.deepEqual(bill.attempts.map((a=Object())=>a.sandbox).sort(),['a','b'])
-const lines=bill.attempts.find((a=Object())=>a.sandbox==='b').periods
+assert.equal(bill.task,spec.task)
+assert(spec.budget_u<=bill.cap_u && bill.cap_u===50000 && created!=='a')
+assert.deepEqual([bill.tariff,bill.cpu_u_per_hour,bill.ram_u_per_gib_hour,bill.stored_u_per_gib_hour],['shadow-v1',25000,8000,150])
+const expectedPeriods=new Map()
+expectedPeriods.set('a',[['2026-12-31',28,28],['2027-01-01',28,28]])
+expectedPeriods.set(created,[['2027-01-01',114,0]])
+for (const a of bill.attempts) {
+  assert.deepEqual(a.periods.map((x=Object())=>[x.utc_day,x.gross_u,x.refund_u]),expectedPeriods.get(a.sandbox))
+}
+assert.equal(new Set(bill.attempts.map((a=Object())=>a.sandbox)).size,bill.attempts.length)
+assert.equal(bill.attempts.length,2)
+const matched=bill.attempts.filter((a=Object())=>a.sandbox===created)
+assert.equal(matched.length,1)
+const lines=matched[0].periods
 for (const k of ['cpu_us','ram_mib_us','stored_mib_us','gross_u']) {
   assert.equal(lines.reduce((t=0,x=Object())=>t+x[k],0),final[k==='gross_u'?'spent_u':k])
 }

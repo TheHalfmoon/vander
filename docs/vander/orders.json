@@ -79,7 +79,9 @@
       "control/migrations/001_identity.sql",
       "control/testdata/tenant.sql",
       "go.sum",
-      "control/tenant.go"
+      "control/tenant.go",
+      "control/testdata/mock_hold.sql",
+      "control/mock_authorizer_test.go"
     ],
     "prerequisites": "api.json, Go standard library for mocks. Driver integration after W01",
     "steps": "Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results and synchronous owner revocation without a scoped key. Add go.sum only after dependency clearance",
@@ -129,11 +131,14 @@
       "ledger/reserve.sql",
       "ledger/reserve_test.go",
       "ledger/postings.sql",
-      "control/migrations/003_ledger.sql"
+      "control/migrations/003_ledger.sql",
+      "ledger/authorizer.go",
+      "control/operations.go",
+      "control/reserve_integration_test.go"
     ],
     "prerequisites": "isolated PG18, race.sql",
-    "steps": "Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once",
-    "command": "go test ./ledger -run TestCap",
+    "steps": "Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point",
+    "command": "go test ./control ./ledger -run TestCap -count=1",
     "fixture": "Mixed 200/240 sandbox ceilings on shared 250 task → one 140 hold. Test subminimum, changed key, closed replay, UTC rollover, refund and denial",
     "telemetry": "held, charged, waived, gap count",
     "rollback": "Deadlock → retry bounded, disable admission on invariant failure, never roll back journal",
@@ -421,11 +426,12 @@
     "paths": [
       "qualification/capture_test.go",
       "qualification/hosted_restore_test.go",
-      "qualification/eligibility.json"
+      "qualification/eligibility.json",
+      "qualification/run_capture.py"
     ],
     "prerequisites": "signed synthetic fixtures and independent reviewer",
-    "steps": "Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md, approve each enabled surface independently and run python -B docs/vander/bench.py cohort.jsonl for each load",
-    "command": "go test ./qualification -run TestHostedRestore -count=1 && go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl",
+    "steps": "Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md. The runner must pass TestHostedRestore and TestCapture and feed the same absolute external evidence file to bench.py per bench.md",
+    "command": "python -B qualification/run_capture.py",
     "fixture": "Unqualified Node or PTY → deny with zero spend. Foreign profile, nonce mismatch, resurrected tenant or late kill → HOLD",
     "telemetry": "latency, correctness, cap, incidents",
     "rollback": "Failed gate → revert to synthetic lab and reopen affected review",

@@ -34,6 +34,8 @@ def validate_orders(w,r):
                 assert any(Path(f).parent.as_posix()==token.removeprefix('./') and f.endswith('_test.go')
                            for f in order['paths']),(order['id'],token)
     by={o['id']:o for o in w}
+    assert {'qualification/capture_test.go','qualification/hosted_restore_test.go','qualification/run_capture.py'}<=set(by['W17']['paths'])
+    assert {'ledger/authorizer.go','control/operations.go','control/reserve_integration_test.go'}<=set(by['W05']['paths'])
     assert {'W01','W02','W08'}<=set(by['W04']['depends'])
     def span(k,upper):
         o=by[k]

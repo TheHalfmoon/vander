@@ -137,7 +137,7 @@ Depends on [W00](#w00). Separate hardware evidence from estimates.
 Depends on [W00](#w00). Prevent cross-project and duplicate execution.
 
 - Start with api.json, Go standard library for mocks. Driver integration after W01.
-- Paths `go.mod`, `control/operations.go`, `control/operations_test.go`, `control/migrations/001_identity.sql`, `control/testdata/tenant.sql`, `go.sum`, `control/tenant.go`
+- Paths `go.mod`, `control/operations.go`, `control/operations_test.go`, `control/migrations/001_identity.sql`, `control/testdata/tenant.sql`, `go.sum`, `control/tenant.go`, `control/testdata/mock_hold.sql`, `control/mock_authorizer_test.go`
 - Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results and synchronous owner revocation without a scoped key. Add go.sum only after dependency clearance.
 - Run `go test ./control -run TestOperation`
 - Duplicate → one ID, foreign task → 404, changed body → 409, non-owner key issuance → 403, lost key response → no secret replay.
@@ -177,9 +177,9 @@ Depends on [W01](#w01), [W02](#w02), [W03](#w03), [W08](#w08). Own one VM per au
 Depends on [W03](#w03). Preserve the customer ceiling under contention.
 
 - Start with isolated PG18, race.sql.
-- Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`, `control/migrations/003_ledger.sql`
-- Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once.
-- Run `go test ./ledger -run TestCap`
+- Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`, `control/migrations/003_ledger.sql`, `ledger/authorizer.go`, `control/operations.go`, `control/reserve_integration_test.go`
+- Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once Wire the Go authorizer into ReserveCreate with the caller transaction and test rollback through the control entry point.
+- Run `go test ./control ./ledger -run TestCap -count=1`
 - Mixed 200/240 sandbox ceilings on shared 250 task → one 140 hold. Test subminimum, changed key, closed replay, UTC rollover, refund and denial.
 - Capture held, charged, waived, gap count.
 - Deadlock → retry bounded, disable admission on invariant failure, never roll back journal.
@@ -413,9 +413,9 @@ Depends on [W00](#w00). Test unit margins before promising discounts.
 Depends on [W07](#w07), [W08](#w08), [W09](#w09). Prevent simulator results being sold as production evidence.
 
 - Start with signed synthetic fixtures and independent reviewer.
-- Paths `qualification/capture_test.go`, `qualification/hosted_restore_test.go`, `qualification/eligibility.json`
-- Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md, approve each enabled surface independently and run python -B docs/vander/bench.py cohort.jsonl for each load.
-- Run `go test ./qualification -run TestHostedRestore -count=1 && go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl`
+- Paths `qualification/capture_test.go`, `qualification/hosted_restore_test.go`, `qualification/eligibility.json`, `qualification/run_capture.py`
+- Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md. The runner must pass TestHostedRestore and TestCapture and feed the same absolute external evidence file to bench.py per bench.md.
+- Run `python -B qualification/run_capture.py`
 - Unqualified Node or PTY → deny with zero spend. Foreign profile, nonce mismatch, resurrected tenant or late kill → HOLD.
 - Capture latency, correctness, cap, incidents.
 - Failed gate → revert to synthetic lab and reopen affected review.

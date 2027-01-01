@@ -49,3 +49,18 @@ Recorded checks include a real isolated PostgreSQL 18 race, eight Python tests, 
 |T-2-2 · R041|api.json 760–825. Preview scope contradicted owner-only policy.|Remove delegated preview, require owner MFA and bound one-use viewer challenge. W17 must test revocation.|
 
 The principal also moved cycle detection ahead of recursive timing estimates so a mutated cycle produces a graph diagnostic. Static contract checks cannot prove future service behavior. No open panel finding is considered closed solely because a command is named.
+
+
+## Round three
+
+[Candidate 65cd278](https://github.com/TheHalfmoon/vander/commit/65cd2780fcc1ee66a56f65197de68eae6f7891c5) · 34 tracked text files. Three fresh independent retests across affected panels. Design Critic covered product and trust (PT), Codebase Details covered runtime (R), Implementation Readiness covered finance and handoff (F). All completed W00 and independently retained the stock fallback. All seven findings accepted.
+
+|ID and severity|Scope and failure|Correction and retest|
+|---|---|---|
+|PT-3-1 and F-3-1 · Major|journey.py 14–78 and journey.ts 15–80, R033/044. Wrong lifecycle, cap and reassigned refunds could pass.|Follow created ID through every operation and match exactly one receipt attempt. Check expected daily amounts, task ceiling and refund owner. Both clients rejected eleven corruptions in [offline negative controls](corruption.py).|
+|PT-3-2 · Nit|product.md 17, R029. Key before task.|Provision task first in both languages. Check key request includes task.|
+|R-3-1 · Major|product.md 64, R027–029. TTL ambiguous.|Acceptance plus requested TTL including pause, no extension. Test the fixture deadline at 600 seconds.|
+|R-3-2 and F-3-2 · Major|handoff.md 21 and orders.md 140–183, R027/032. Missing test hold relation and production binding.|Explicit W03 test-only DDL and binding, W05 real Go authorizer and transaction integration path. Reuse rollback and contention cases. No production dispatch with mock.|
+|R-3-3 · Major|bench.md 10–11 and orders.md 417, R065. Relative output risked reading stale data.|Use one externally resolved unique absolute path in a future runner with signed digest, named tests and clean-tree checks. Validate both required test paths.|
+
+Run the extra client checks from repository root with `python -B docs/vander/corruption.py`. Each must fail on all mutated fixtures and pass before and after recovery. These are fixture-level regressions only.

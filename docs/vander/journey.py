@@ -7,12 +7,19 @@ def run(fail=False):
     def call(name, body=None):
         action,expected,response=rows.pop(0)
         assert (name,body)==(action,expected)
+        if name in {'poll','inspect','exec','write','pause','resume','terminate'}:
+            assert response['id' if name=='inspect' else 'resource']==op['resource']
+            if name!='inspect':
+                assert response['error'] is None
+                assert response['status']==('pending' if name=='exec' and body['argv'][0]=='python' else 'succeeded')
         return response
     key=call('issue',dict(project='demo',task='demo-task',scopes=['run','files','read','stop'],ttl_s=900))
     assert key['token']
     spec=dict(task='demo-task',template='python-v1',budget_u=50000,ttl_s=600)
     op=call('create',spec)
+    stop_key='stop-'+op['resource']
     try:
+        assert op['status']=='pending' and op['error'] is None
         assert call('poll')['id']==op['id'] and call('inspect')['state']=='READY'
         call('write',dict(path='hello.py',text="print('ok')"))
         call('exec',dict(argv=['pip','install','--no-index','--find-links=/wheels','idna==3.10'],timeout_s=30))
@@ -34,21 +41,21 @@ def run(fail=False):
         def mock_delete(k):
             requests.append(k)
             return call('terminate')
-        lost=mock_delete('stop-b')
-        replay=mock_delete('stop-b')
-        assert requests==['stop-b','stop-b'] and lost==replay
+        lost=mock_delete(stop_key)
+        replay=mock_delete(stop_key)
+        assert requests==[stop_key,stop_key] and lost==replay
         assert replay['resource']==op['resource'] and replay['status']=='succeeded'
         receipt=call('usage')
         assert not rows and receipt['final'] and not receipt['held_u'] and receipt['spent_u']<=spec['budget_u']
         assert receipt['spent_u']==(28 if fail else 114)
         assert not fail or receipt['stored_mib_us']==0
         print('closed',receipt['spent_u'])
-    return receipt
+    return receipt,spec,op['resource']
 
 if __name__=='__main__':
     if not __debug__:
         raise SystemExit('Use normal Python mode')
-    final=run()
+    final,spec,created=run()
     try:
         run(True)
     except TimeoutError:
@@ -58,9 +65,16 @@ if __name__=='__main__':
 
 
     bill=json.loads(Path(__file__).with_name('receipt.json').read_text())
-    assert bill['task']=='demo-task'
-    assert sorted(x['sandbox'] for x in bill['attempts'])==['a','b']
-    completed=next(x for x in bill['attempts'] if x['sandbox']=='b')['periods']
+    assert bill['task']==spec['task'] and spec['budget_u']<=bill['cap_u']==50000
+    assert created!='a'
+    assert (bill['tariff'],bill['cpu_u_per_hour'],bill['ram_u_per_gib_hour'],bill['stored_u_per_gib_hour'])==('shadow-v1',25000,8000,150)
+    expected={'a':[('2026-12-31',28,28),('2027-01-01',28,28)],created:[('2027-01-01',114,0)]}
+    for attempt in bill['attempts']:
+        assert [(x['utc_day'],x['gross_u'],x['refund_u']) for x in attempt['periods']]==expected[attempt['sandbox']]
+    assert len({a['sandbox'] for a in bill['attempts']})==len(bill['attempts'])==2
+    matched=[a for a in bill['attempts'] if a['sandbox']==created]
+    assert len(matched)==1
+    completed=matched[0]['periods']
     for k in ('ram_mib_us','cpu_us','stored_mib_us'):
         assert sum(line[k] for line in completed)==final[k]
     assert sum(line['gross_u'] for line in completed)==final['spent_u']
