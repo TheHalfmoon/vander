@@ -38,10 +38,25 @@ class Continued:
 class DurableVM(MicroVM):
     profile_prefix = "sleep-v1/"
 
+    def __init__(self, path, *args, custody=None, **kwargs):
+        self.custody = custody
+        if custody is not None:
+            from .custody import Custodian
+            keys,witness,identity,head = custody
+            directory = Path(str(Path(path).resolve()) + ".sleep")
+            directory.mkdir(mode=0o700, exist_ok=True)
+            self.custodian = Custodian(directory,keys,witness,identity,head)
+            self.profile_prefix = "custody-v1/" + identity + "/"
+        super().__init__(path,*args,**kwargs)
+
     def initialize_profile(self, db):
         self.directory = Path(str(Path(self.path).resolve()) + ".sleep")
         self.directory.mkdir(mode=0o700, exist_ok=True)
-        self.vault = Vault(self.directory)
+        if self.custody is None:
+            self.vault = Vault(self.directory)
+        else:
+            self.vault = self.custodian
+            self.vault.bind_cell()
         db.execute("""CREATE TABLE IF NOT EXISTS frozen(
             box text PRIMARY KEY REFERENCES boxes, sid text UNIQUE, binding text,
             saved_us integer, size integer, consuming integer DEFAULT 0)""")
