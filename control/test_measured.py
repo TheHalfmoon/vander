@@ -53,7 +53,14 @@ class Measured(unittest.TestCase):
             samples=c.request('GET','/sandboxes/'+box+'/samples')['items']
             self.assertEqual(len(samples),4)
             self.assertTrue(all(x['stored_bytes']==21 for x in samples))
+        from .evidence import export,verify
+        key=uid().encode()
         bill=c.receipt(self.task)
+        proof=export(self.s,self.task,key)
+        self.assertEqual(verify(proof,self.task,key),bill['net_u'])
+        proof['data']['receipt']['net_u']+=1
+        with self.assertRaisesRegex(Problem,'SIGNATURE'):
+            verify(proof,self.task,key)
         total=sum(x['cpu_us']*1024*PRICE['cpu_u_per_hour']+
                   ((x['peak_kib']+1023)//1024)*x['wall_us']*PRICE['ram_u_per_gib_hour'] for x in samples)
         self.assertEqual(bill['net_u'],total//(3600000000*1024))

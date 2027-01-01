@@ -127,6 +127,10 @@ class Store:
                 for sql in (BASE/'schema.sql').read_text().split(';'):
                     if sql.strip():
                         db.execute(sql)
+                if not pg:
+                    for table in ('journal','samples','audit'):
+                        for action in ('UPDATE','DELETE'):
+                            db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db
 
     def seed(self,db,task,project,agent,org,cap):
@@ -156,6 +160,10 @@ class Store:
         for k in sorted(keys):
             row=self.budget(db,k)
             need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')
+            if k.startswith('task/') and spent>0:
+                for mark in (80,95,100):
+                    if row['spent']*100<row['cap']*mark<=(row['spent']+spent)*100:
+                        self.audit(db,'controller','budget-'+str(mark),t['id'])
             db.execute('UPDATE budgets SET held=held+?,spent=spent+? WHERE id=?',(held,spent,k))
 
     def reserve(self,db,box,period):

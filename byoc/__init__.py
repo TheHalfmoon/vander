@@ -1,0 +1,1 @@
+"""Customer-operated disconnected rehearsal."""

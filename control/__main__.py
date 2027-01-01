@@ -154,6 +154,7 @@ if __name__=='__main__':
     p.add_argument('--linux-fixture',action='store_true')
     p.add_argument('--backend',choices=['simulation','linux-dev'],default='simulation')
     p.add_argument('--provisioned',action='store_true')
+    p.add_argument('--wake-on-command',action='store_true')
     args=p.parse_args()
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
@@ -165,6 +166,7 @@ if __name__=='__main__':
             p.error('Linux preflight failed')
     service=Service(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned)
+    service.auto_wake=args.wake_on_command
     if args.linux_fixture:
         from .linux import run
         run('check')

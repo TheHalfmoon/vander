@@ -39,9 +39,35 @@ class Clients(unittest.TestCase):
             with self.assertRaises(ValueError):
                 invoke(c, "b", tool, args)
         self.assertFalse(c.mock_calls)
-        self.assertEqual(len(dispatch(c, "b", {"method": "tools/list"})["tools"]), 4)
+        listed = dispatch(c, "b", {"method": "tools/list"})["tools"]
+        self.assertEqual({tool["name"] for tool in listed}, {
+            "usage", "read", "run", "stop", "system", "tree", "samples", "start", "poll", "events", "cancel"})
         invoke(c, "b", "usage", {})
         c.usage.assert_called_once_with("b")
+
+    def test_mcp_operations(self):
+        c = Mock()
+        c.poll.return_value = {"id": "op", "resource": "different"}
+        with self.assertRaises(ValueError):
+            invoke(c, "b", "cancel", {"operation": "op"})
+        c.cancel.assert_not_called()
+        c.poll.return_value["resource"] = "b"
+        c.events.return_value = [{"seq": 2, "channel": "cancelled"}]
+        progress = Mock()
+        invoke(c, "b", "events", {"operation": "op", "after": 1}, progress)
+        progress.assert_called_once_with(c.events.return_value[0])
+        invoke(c, "b", "cancel", {"operation": "op"})
+        c.cancel.assert_called_once_with("op")
+        for name in ("tree", "samples"):
+            invoke(c, "b", name, {})
+            getattr(c, name).assert_called_once_with("b")
+
+    def test_operation_failure(self):
+        c = Client("fixture")
+        with self.assertRaisesRegex(RuntimeError, "LEASE_EXPIRED"):
+            c.wait(dict(id="op", resource="b", status="failed", error="LEASE_EXPIRED"))
+        with self.assertRaises(ValueError):
+            list(c.events("op", -1))
 
     def test_destination(self):
         for url in ("https://example.org", "http://127.0.0.1@localhost", "http://127.0.0.1:80/task"):
@@ -57,3 +83,47 @@ class Clients(unittest.TestCase):
         c.mutate("b", "pause", key="request")
         self.assertEqual(c.request.call_args.kwargs["revision"], 3)
         self.assertEqual(c.request.call_args.kwargs["key"], "request")
+
+class QueueIntegration(unittest.TestCase):
+    def test_cancel_before_worker_claim(self):
+        """Exercise loopback HTTP with a real queue but no Linux worker."""
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        import threading
+        from pathlib import Path
+        from control.__main__ import Server
+        from control.service import Service
+        from control.store import uid
+
+        owner = uid()
+        with tempfile.TemporaryDirectory() as tmp:
+            service = Service(Path(tmp) / "queue.db", owner, mode="linux-dev", clock=lambda: 1800000000)
+            with Server(service) as server:
+                url = f"http://127.0.0.1:{server.server_port}"
+                thread = threading.Thread(target=super(Server, server).serve_forever)
+                thread.start()
+                try:
+                    admin = Client(owner, url)
+                    scoped = admin.issue("demo", "demo-task")
+                    client = Client(scoped["token"], url)
+                    env = dict(os.environ, VANDER_KEY=scoped["token"], VANDER_URL=url)
+                    cli = [sys.executable, "-B", str(Path(__file__).with_name("vander.py"))]
+                    with client.sandbox(task="demo-task", budget_u=50000) as box:
+                        op = invoke(client, box, "start", {"command": "pwd"})
+                        self.assertEqual(op["status"], "pending")
+                        result = subprocess.run(cli + ["cancel", op["id"]], env=env,
+                                                capture_output=True, timeout=10)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(json.loads(result.stdout)["resource"], box)
+                        stream = subprocess.run(cli + ["events", op["id"]], env=env,
+                                                capture_output=True, timeout=10)
+                        self.assertEqual(stream.returncode, 130, stream.stderr)
+                        self.assertEqual(json.loads(stream.stdout)["channel"], "cancelled")
+                        self.assertEqual(client.poll(op["id"])["error"], "CANCELLED")
+                        self.assertEqual(client.samples(box)["items"], [])
+                finally:
+                    server.shutdown()
+                    thread.join()
+

@@ -9,6 +9,26 @@ python -B -m interactive.browser_check
 
 The first command uses only the standard library. The optional second command requires a separately installed [Playwright for Python](https://playwright.dev/python/docs/api/class-browsercontext) and Microsoft Edge. Observed 9 passing unit tests and one passing offline browser check on Windows with Playwright 1.64.1 and Edge 159.0.4402.78. The browser check is separate from discovery, fails if its prerequisites are missing and never downloads a browser. No external runtime or browser is bundled. Verify licenses before distribution.
 
+## Try the local viewer
+
+Use a private PowerShell terminal on a trusted Windows PC with Playwright and Microsoft Edge already installed. The viewer requires its own secret. Keep it separate from the control service.
+
+```powershell
+$env:VANDER_SESSION_OWNER = python -B -c "import secrets; print(secrets.token_urlsafe(32))"
+try {
+    Write-Host $env:VANDER_SESSION_OWNER
+    python -B -m interactive.live
+} finally {
+    Remove-Item Env:VANDER_SESSION_OWNER
+}
+```
+
+Open the printed loopback URL in two windows. In **Owner permissions**, enter the private owner secret and choose **View only** or **Allow version edits**. Copy only the resulting invitation to the second window and click **Join** within 30 seconds. A viewer can watch the offline release form for 60 seconds from invitation. With permission, enter a version such as `v2.1` and choose **Update version**. Re-enter the owner secret and choose **Revoke** to end access. Stop the process with Ctrl+C.
+
+Run `python -B -m interactive.live_check` for a separate Edge acceptance test with two browser contexts. It verifies view-only denial, single use, role separation, origin checks, a changed PNG after input and loss of access after revocation.
+
+The standalone server binds only to 127.0.0.1 on an ephemeral port. Each request for a frame authenticates a bearer handle and checks consent. The viewer polls 300 ms after each frame. Closing the viewer stops polling. The handle expires on the next check after the deadline or immediately on owner revocation. The same synthetic form persists between grants until shutdown. Viewers may retain delivered images. Use synthetic data only. This local HTTP tool has no TLS or external identity provider. Never forward the port or expose it through a proxy. It offers no arbitrary navigation, file transfer, keyboard injection, recording endpoint or host desktop access.
+
 ## Session limits
 
 Session.invite issues a single-use grant to a specific authenticated tenant and viewer for 30 seconds at most. Exchange returns an opaque session handle. The default scope permits viewing only. Explicit input, capture and record scopes require owner consent. Replacing the viewer invalidates old handles and clears recorded frames. Keep secrets out of logs. All authenticated identities and callbacks must come from trusted code, never raw user parameters.

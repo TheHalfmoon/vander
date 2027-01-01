@@ -1,0 +1,623 @@
+{
+  "profile": "trusted-linux-quickstart",
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "summary": {
+    "cpu_us": {
+      "p50": 10621,
+      "p95": 15424,
+      "p99": 18737
+    },
+    "wall_us": {
+      "p50": 45816,
+      "p95": 60420,
+      "p99": 66984
+    },
+    "peak_kib": {
+      "p50": 10980,
+      "p95": 11044,
+      "p99": 11044
+    }
+  },
+  "samples": [
+    {
+      "exit_code": 0,
+      "peak_kib": 10960,
+      "cpu_us": 13183,
+      "wall_us": 51197
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 12232,
+      "wall_us": 55548
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10928,
+      "cpu_us": 18737,
+      "wall_us": 71167
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 11422,
+      "wall_us": 60219
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 15390,
+      "wall_us": 61720
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10936,
+      "cpu_us": 11070,
+      "wall_us": 52825
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10908,
+      "cpu_us": 9582,
+      "wall_us": 43227
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 11079,
+      "wall_us": 48896
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11020,
+      "cpu_us": 10840,
+      "wall_us": 43421
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 11303,
+      "wall_us": 48115
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10952,
+      "cpu_us": 11176,
+      "wall_us": 43998
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 8422,
+      "wall_us": 45036
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 11878,
+      "wall_us": 40208
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10984,
+      "cpu_us": 10549,
+      "wall_us": 49985
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 9718,
+      "wall_us": 43542
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10960,
+      "cpu_us": 11140,
+      "wall_us": 46861
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11028,
+      "cpu_us": 11914,
+      "wall_us": 48734
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 7891,
+      "wall_us": 48319
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10984,
+      "cpu_us": 7630,
+      "wall_us": 33495
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 10178,
+      "wall_us": 47102
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11028,
+      "cpu_us": 7388,
+      "wall_us": 37857
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 8307,
+      "wall_us": 36727
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 10618,
+      "wall_us": 48208
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 7753,
+      "wall_us": 40843
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 7593,
+      "wall_us": 32668
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 8396,
+      "wall_us": 38626
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 8356,
+      "wall_us": 39624
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10996,
+      "cpu_us": 7542,
+      "wall_us": 32590
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10996,
+      "cpu_us": 7918,
+      "wall_us": 33342
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 7461,
+      "wall_us": 34776
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10996,
+      "cpu_us": 7806,
+      "wall_us": 31974
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 8613,
+      "wall_us": 33508
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 8042,
+      "wall_us": 38250
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 15168,
+      "wall_us": 53456
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 11047,
+      "wall_us": 50491
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 16205,
+      "wall_us": 53048
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 8786,
+      "wall_us": 48001
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 12184,
+      "wall_us": 45816
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11016,
+      "cpu_us": 12232,
+      "wall_us": 46111
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11016,
+      "cpu_us": 12033,
+      "wall_us": 54091
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10860,
+      "cpu_us": 11800,
+      "wall_us": 53172
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 9162,
+      "wall_us": 43627
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 8413,
+      "wall_us": 42621
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 7289,
+      "wall_us": 31893
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10944,
+      "cpu_us": 11203,
+      "wall_us": 43745
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 9607,
+      "wall_us": 46567
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 11770,
+      "wall_us": 45922
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10988,
+      "cpu_us": 11477,
+      "wall_us": 48892
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 10612,
+      "wall_us": 42764
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 11310,
+      "wall_us": 54930
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10960,
+      "cpu_us": 14396,
+      "wall_us": 56333
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 12933,
+      "wall_us": 50258
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10960,
+      "cpu_us": 10894,
+      "wall_us": 46194
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 9344,
+      "wall_us": 45489
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 7409,
+      "wall_us": 43020
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 7635,
+      "wall_us": 31784
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11000,
+      "cpu_us": 13625,
+      "wall_us": 54806
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 13024,
+      "wall_us": 55779
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 11656,
+      "wall_us": 51508
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 15084,
+      "wall_us": 59051
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10944,
+      "cpu_us": 12696,
+      "wall_us": 53894
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10996,
+      "cpu_us": 10803,
+      "wall_us": 49343
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 20102,
+      "wall_us": 66063
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10948,
+      "cpu_us": 15906,
+      "wall_us": 66984
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 8657,
+      "wall_us": 47409
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11016,
+      "cpu_us": 11549,
+      "wall_us": 45036
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 7516,
+      "wall_us": 32352
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10984,
+      "cpu_us": 7484,
+      "wall_us": 31200
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 12182,
+      "wall_us": 44027
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10912,
+      "cpu_us": 8324,
+      "wall_us": 43501
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11016,
+      "cpu_us": 7520,
+      "wall_us": 32826
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 10032,
+      "wall_us": 46032
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10956,
+      "cpu_us": 10950,
+      "wall_us": 48223
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 10859,
+      "wall_us": 47781
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11024,
+      "cpu_us": 8012,
+      "wall_us": 38853
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 8768,
+      "wall_us": 36685
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 7870,
+      "wall_us": 34055
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 13540,
+      "wall_us": 45955
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11016,
+      "cpu_us": 11697,
+      "wall_us": 49399
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 10942,
+      "wall_us": 45206
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 14228,
+      "wall_us": 52959
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10984,
+      "cpu_us": 15728,
+      "wall_us": 61592
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 15424,
+      "wall_us": 60420
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11172,
+      "cpu_us": 12084,
+      "wall_us": 54203
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 10621,
+      "wall_us": 47534
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 9334,
+      "wall_us": 42526
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10964,
+      "cpu_us": 10232,
+      "wall_us": 42588
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 5880,
+      "wall_us": 36992
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11020,
+      "cpu_us": 7472,
+      "wall_us": 33266
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10980,
+      "cpu_us": 13280,
+      "wall_us": 48559
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10960,
+      "cpu_us": 11545,
+      "wall_us": 47972
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10948,
+      "cpu_us": 7709,
+      "wall_us": 41667
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 7548,
+      "wall_us": 31573
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11032,
+      "cpu_us": 7558,
+      "wall_us": 34909
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11044,
+      "cpu_us": 7749,
+      "wall_us": 33512
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10996,
+      "cpu_us": 7796,
+      "wall_us": 32321
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 9714,
+      "wall_us": 35694
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 8636,
+      "wall_us": 42249
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 10972,
+      "cpu_us": 11326,
+      "wall_us": 43850
+    },
+    {
+      "exit_code": 0,
+      "peak_kib": 11008,
+      "cpu_us": 11551,
+      "wall_us": 46543
+    }
+  ]
+}

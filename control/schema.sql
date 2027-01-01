@@ -19,3 +19,4 @@ CREATE TABLE IF NOT EXISTS jobs (id text PRIMARY KEY REFERENCES operations, box 
 CREATE UNIQUE INDEX IF NOT EXISTS active_job ON jobs(box) WHERE state IN ('queued','running');
 CREATE INDEX IF NOT EXISTS due_job ON jobs(state,deadline);
 CREATE TABLE IF NOT EXISTS samples (id text PRIMARY KEY REFERENCES jobs, cpu_us bigint NOT NULL, wall_us bigint NOT NULL, peak_kib bigint NOT NULL, stored_bytes bigint NOT NULL, exit_code integer NOT NULL);
+CREATE TABLE IF NOT EXISTS sleepers (box text PRIMARY KEY REFERENCES boxes, revision bigint NOT NULL);

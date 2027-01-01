@@ -41,6 +41,7 @@ def simulate(db,bid,argv,linux=False,timeout=2):
 
 class Service(Store):
     linux=False
+    auto_wake=False
 
     def getbox(self,db,bid,task):
         b=db.execute('SELECT * FROM boxes WHERE id=? AND task=?',(bid,task)).fetchone()
@@ -48,6 +49,7 @@ class Service(Store):
         return b
 
     def stop(self,db,b,terminate):
+        db.execute('DELETE FROM sleepers WHERE box=?',(b['id'],))
         job=jobs.active(db,b['id'])
         if job:
             jobs.fail(self,db,job,'STOPPED')
@@ -72,7 +74,11 @@ class Service(Store):
             (now,now-self.idle,day(now),day(now))).fetchall():
             expired=b['expires']<=now
             if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
+                if not expired and jobs.active(db,b['id']) and b['hold_day']==day(now):
+                    continue
                 self.stop(db,b,expired)
+                if not expired and self.auto_wake and b['hold_day']==day(now):
+                    db.execute('INSERT INTO sleepers VALUES(?,?)',(b['id'],b['revision']+1))
                 self.audit(db,'clock','expire' if expired else 'sleep',b['id'])
     def request(self,method,path,token,body=None,key='',match='',query=None):
         data={} if body is None else body
@@ -117,6 +123,9 @@ class Service(Store):
         if path=='/v1/system':
             row=db.execute('SELECT project,agent,org FROM tasks WHERE id=?',(task,)).fetchone()
             return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task)
+        if path=='/v1/alerts':
+            return dict(items=[dict(r) for r in db.execute(
+                "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE 'budget-%' ORDER BY happened,id",(task,))])
         if path=='/v1/balance':
             return dict(cap_u=budget['cap'],held_u=budget['held'],spent_u=budget['spent'],
                         available_u=budget['cap']-budget['spent']-budget['held'])
@@ -171,6 +180,16 @@ class Service(Store):
 
     def write(self,db,method,path,data,match,task,scopes,now,actor):
         if not task:
+            rotation=re.fullmatch('/v1/keys/([a-f0-9]{32})/rotate',path)
+            if rotation and method=='POST':
+                need(not data)
+                old=db.execute('SELECT * FROM credentials WHERE id=? AND expires>? AND revoked=0',(rotation[1],now)).fetchone()
+                need(old,404,'NOT_FOUND')
+                kid,secret=uid(),secrets.token_urlsafe(32)
+                db.execute('UPDATE credentials SET revoked=1 WHERE id=?',(rotation[1],))
+                db.execute('INSERT INTO credentials VALUES(?,?,?,?,?,0)',(kid,digest(secret),old['task'],old['scopes'],old['expires']))
+                self.audit(db,'owner','rotated',rotation[1])
+                return 201,dict(id=kid,token=secret)
             if path=='/v1/keys' and method=='POST':
                 validate(data,'IssueKey')
                 need(db.execute('SELECT id FROM tasks WHERE id=? AND project=?',(data['task'],data['project'])).fetchone(),404,'NOT_FOUND')
@@ -205,6 +224,13 @@ class Service(Store):
             if action!='terminate':
                 need(not jobs.active(db,bid),409,'BUSY')
                 need(match=='"'+str(b['revision'])+'"',412,'REVISION')
+                if (action=='commands' and self.auto_wake and b['state']=='PAUSED' and
+                    db.execute('SELECT 1 FROM sleepers WHERE box=? AND revision=?',(bid,b['revision'])).fetchone()):
+                    self.reserve(db,b,day(now))
+                    db.execute('DELETE FROM sleepers WHERE box=?',(bid,))
+                    db.execute("UPDATE boxes SET state='READY',revision=revision+1 WHERE id=?",(bid,))
+                    self.audit(db,actor,'wake',bid)
+                    b=self.getbox(db,bid,task)
                 need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
         if action in ('create','fork'):
             validate(data,'Create')
@@ -236,6 +262,7 @@ class Service(Store):
             self.settle(db,b,oid,day(now))
             self.renew(db,bid,now)
         elif action=='resume':
+            db.execute('DELETE FROM sleepers WHERE box=?',(bid,))
             self.reserve(db,b,day(now))
             db.execute("UPDATE boxes SET state='READY',revision=revision+1 WHERE id=?",(bid,))
         elif b['state']!='TERMINATED':

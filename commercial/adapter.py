@@ -121,9 +121,16 @@ class Simulator:
             db.execute("""CREATE TABLE IF NOT EXISTS events (
                 seq INTEGER PRIMARY KEY, project TEXT, event INTEGER,
                 request TEXT, receipt TEXT, UNIQUE(project,event))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS handoffs (
+                task TEXT PRIMARY KEY, project TEXT NOT NULL, event INTEGER NOT NULL,
+                job INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+                UNIQUE(project,event), UNIQUE(project,job))""")
 
     def post(self, project, event, action, at, amount=0, job=0):
         """Use a fixed synthetic clock in seconds and integer micro-USD."""
+        return self._post(project, event, action, at, amount, job, None)
+
+    def _post(self, project, event, action, at, amount, job, binding):
         if (project not in PROJECTS or action not in ACTIONS
                 or any(type(n) is not int or not 0 <= n <= 10**12
                        for n in (event, at, amount, job))
@@ -137,6 +144,12 @@ class Simulator:
             db.execute("BEGIN IMMEDIATE")
             old = db.execute("SELECT request,receipt FROM events WHERE project=? AND event=?",
                              (project, event)).fetchone()
+            if binding:
+                task, fingerprint = binding
+                saved = db.execute("SELECT project,event,job,fingerprint FROM handoffs WHERE task=?",
+                                   (task,)).fetchone()
+                if bool(old) != bool(saved) or (saved and saved != (project,event,job,fingerprint)):
+                    raise ValueError("immutable receipt conflict")
             if old:
                 if old[0] != request:
                     raise ValueError("event conflict")
@@ -151,6 +164,11 @@ class Simulator:
             if old:
                 return json.loads(old[1])
             status = state.apply(event, action, at, amount, job)
+            if binding:
+                if status != "ok":
+                    raise ValueError(status)
+                db.execute("INSERT INTO handoffs VALUES(?,?,?,?,?)",
+                           (task, project, event, job, fingerprint))
             out = dict(event=event, project=project, status=status, wallet=state.snapshot())
             db.execute("INSERT INTO events(project,event,request,receipt) VALUES(?,?,?,?)",
                        (project, event, request, json.dumps(out)))

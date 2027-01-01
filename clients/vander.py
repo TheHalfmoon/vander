@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import re
+import sys
 import time
 import uuid
 from contextlib import contextmanager
@@ -77,7 +78,7 @@ class Client:
             payload = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         for attempt in range(3):
-            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
             try:
                 conn.request(method, "/v1" + path, payload, headers)
                 response = conn.getresponse()
@@ -117,6 +118,15 @@ class Client:
     def revoke(self, key_id, key=None):
         return self.request("DELETE", "/keys/" + identifier(key_id), key=key)
 
+    def system(self):
+        return self.request("GET", "/system")
+
+    def tree(self, box):
+        return self.request("GET", f"/sandboxes/{identifier(box)}/tree")
+
+    def samples(self, box):
+        return self.request("GET", f"/sandboxes/{identifier(box)}/samples")
+
     def poll(self, operation):
         return self.request("GET", "/operations/" + identifier(operation))
 
@@ -134,7 +144,7 @@ class Client:
             if original != (op["id"], op["resource"]):
                 raise RuntimeError("Operation identity changed")
         if op["status"] != "succeeded":
-            raise RuntimeError("Operation failed: " + original[0])
+            raise RuntimeError(f"Operation failed {original[0]} ({op.get('error') or op['status']})")
         return op
 
     def create(self, task, budget_u, ttl_s=600, template="python-v1", key=None):
@@ -181,12 +191,18 @@ class Client:
         return self.request("GET", f"/sandboxes/{identifier(box)}/files?" + urlencode(dict(path=path)))["text"]
 
     def events(self, operation, after=0):
+        if type(after) is not int or after < 0:
+            raise ValueError("Invalid stream cursor")
         path = f"/operations/{identifier(operation)}/events?after={int(after)}"
         with self._open("GET", path) as response:
             yield from frames(response, after)
 
+    def start(self, box, argv, timeout_s=30, key=None):
+        """Submit once and retain the operation ID for streaming, replay and cancellation."""
+        return self.mutate(box, "commands", dict(argv=list(argv), timeout_s=timeout_s), key=key)
+
     def run(self, box, argv, timeout_s=30):
-        op = self.mutate(box, "commands", dict(argv=list(argv), timeout_s=timeout_s))
+        op = self.start(box, argv, timeout_s)
         yield from self.events(op["id"])
 
     def usage(self, box):
@@ -209,29 +225,45 @@ def main():
     p.add_argument("task")
     p.add_argument("--budget-u", type=int, required=True)
     p.add_argument("--key", required=True, help="Unique idempotency ID, reuse only on retry")
-    for name in ("inspect", "pause", "resume", "usage", "stop", "read", "write", "run"):
+    sub.add_parser("system")
+    for name in ("tree", "samples", "start", "inspect", "pause", "resume", "usage", "stop", "read", "write", "run"):
         cmd = sub.add_parser(name)
         cmd.add_argument("box")
         if name in ("read", "write"):
             cmd.add_argument("path")
         if name == "write":
             cmd.add_argument("text")
-        if name == "run":
+        if name in ("run", "start"):
+            cmd.add_argument("--timeout-s", type=int, default=30)
             cmd.add_argument("argv", nargs="+")
     sub.add_parser("receipt").add_argument("task")
-    sub.add_parser("poll").add_argument("operation")
+    for name in ("poll", "cancel", "events"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("operation")
+        if name == "events":
+            cmd.add_argument("--after", type=int, default=0)
     options = vars(parser.parse_args())
     action = options.pop("action")
     result = getattr(Client(), action)(**options)
-    if action == "run":
+    if action in ("run", "events"):
         for event in result:
             print(json.dumps(event), flush=True)
             if event["channel"] == "exit":
                 return event["exit_code"]
+            if event["channel"] == "cancelled":
+                return 130
         return 124
     print(json.dumps(result))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except APIError as exc:
+        print(json.dumps(dict(status=exc.status, code=exc.code, request_id=exc.request_id,
+                              idempotency_key=exc.idempotency_key)), file=sys.stderr)
+        raise SystemExit(1)
+    except (RuntimeError, OSError, ValueError, KeyError, http.client.HTTPException) as exc:
+        print(json.dumps(dict(error=str(exc))), file=sys.stderr)
+        raise SystemExit(1)

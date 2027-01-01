@@ -43,7 +43,7 @@ def main():
         assert not find("#owner").input_value()
         assert not page.evaluate("localStorage.length + sessionStorage.length")
         expect(find("#workspace")).to_be_visible()
-        expect(find("#mode")).to_have_text("simulation")
+        expect(find("#mode")).to_have_text("linux-dev" if os.getenv("VANDER_MEASURED") else "simulation")
         expect(find("#active")).to_contain_text("demo-task")
         expect(find("#estimate")).to_contain_text("$0.050000")
         click("#create button")
@@ -61,7 +61,11 @@ def main():
         expect(find("#contents")).to_have_value("print('ok')")
         click("#run button")
         expect(find("#output")).to_contain_text("hello")
-        expect(find("#cpu")).to_have_text("0.5 s")
+        if os.getenv("VANDER_MEASURED"):
+            expect(find("#mode")).to_have_text("linux-dev")
+            expect(find("#samples")).to_be_visible()
+        else:
+            expect(find("#cpu")).to_have_text("0.5 s")
         find("#examples button").get_by_text("python hello.py").click()
         expect(find("#command")).to_have_value("python hello.py")
         click("#run button")

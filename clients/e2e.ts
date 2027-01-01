@@ -9,15 +9,21 @@ let last=''
 try{
   await client.sandbox(opts,crypto.randomUUID(),async box=>{
     last=box
+    assert.equal((await client.system()).task,opts.task)
     await client.write(box,'hello.py',"print('ok')")
     assert.equal(await client.read(box,'hello.py'),"print('ok')")
+    assert.deepEqual((await client.tree(box)).files,[{path:'hello.py',bytes:11}])
+    assert.deepEqual((await client.samples(box)).items,[])
+    const operation=await client.start(box,['python','hello.py'])
     let output='',exit=null
-    for await(const frame of client.run(box,['python','hello.py'])){
+    for await(const frame of client.events(operation.id)){
       if(frame.channel==='stdout')output+=frame.data
       if(frame.channel==='exit')exit=frame.exit_code
     }
     assert.equal(output.trim(),'ok')
     assert.equal(exit,0)
+    await assert.rejects(client.cancel(operation.id),e=>e instanceof HTTPError && e.detail.code==='ALREADY_COMPLETE')
+    for await(const frame of client.events(operation.id,1))assert.equal(frame.channel,'exit')
     await client.pause(box)
     assert.equal((await client.inspect(box)).state,'PAUSED')
     await client.resume(box)

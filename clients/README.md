@@ -1,6 +1,6 @@
 # Local developer tools
 
-Python 3.11+ and Node 24. No install, dependencies or cloud credentials. Run from the checkout root against a disposable loopback lab. The default origin is `http://127.0.0.1:8787`. Set VANDER_URL for another local port. Only connect to a trusted local process. The service simulates guest commands. No operating system, package installer, hosted provider or billing processor runs inside these examples.
+Python 3.11+ and Node 24. No install, dependencies or cloud credentials. Run from the checkout root against a disposable loopback lab. The default origin is `http://127.0.0.1:8787`. Set VANDER_URL for another local port. Only connect to a trusted local process. The default service simulates commands. Check `system()` before running examples. The optional Linux development worker runs fixed commands and records samples. Use synthetic data only.
 
 ## Quickstart
 
@@ -28,9 +28,12 @@ node clients/e2e.ts
 
 ```sh
 python -B clients/vander.py create demo-task --budget-u 50000 --key UNIQUE_REQUEST_ID
+python -B clients/vander.py system
 python -B clients/vander.py inspect BOX_ID
 python -B clients/vander.py write BOX_ID sample.txt hello
 python -B clients/vander.py run BOX_ID cat sample.txt
+python -B clients/vander.py tree BOX_ID
+python -B clients/vander.py samples BOX_ID
 python -B clients/vander.py usage BOX_ID
 python -B clients/vander.py pause BOX_ID
 python -B clients/vander.py resume BOX_ID
@@ -38,7 +41,17 @@ python -B clients/vander.py stop BOX_ID
 python -B clients/vander.py receipt demo-task
 ```
 
-Replace BOX_ID with the returned operation's resource field. The CLI emits JSON and streams one JSON frame per line. For MCP, provision a dedicated task and scoped key. Set VANDER_BOX to its sandbox ID and run `python -B clients/mcp_stdio.py` under a trusted stdio host speaking JSON-RPC 2.0 with MCP 2025-06-18. The four tools expose usage, relative UTF-8 file read, a fixed pwd diagnostic and stop. Require host approval before stop. Treat returned data as untrusted. This is a restricted protocol subset with no remote listener, shell command strings, owner tools, OAuth or vendor conformance claim.
+Replace BOX_ID with the returned operation's resource field. The CLI emits JSON and streams one JSON frame per line. Both SDKs expose `system()`, `tree(box)` and `samples(box)`. The last returns an items array with operation ID, CPU and elapsed microseconds, peak KiB, stored bytes and exit code. Simulation leaves it empty. Use `start(box, ["pwd"])` to obtain an operation before streaming. Pass its ID to `events(id, after)`, `poll(id)` or `cancel(id)`. Keep the last delivered sequence for replay.
+
+```sh
+python -B clients/vander.py start BOX_ID pwd
+python -B clients/vander.py events OPERATION_ID --after 0
+python -B clients/vander.py poll OPERATION_ID
+```
+
+Use `cancel OPERATION_ID` while a command is pending. Completed commands return HTTP 409. CLI cancellation frames exit with 130, timeout with 124. API errors go to standard error as JSON.
+
+For MCP, provision a dedicated task and scoped key. Set VANDER_BOX to its sandbox ID and run `python -B clients/mcp_stdio.py` under a trusted stdio host speaking JSON-RPC 2.0 with MCP 2025-06-18. Tools expose system, tree, samples, usage, relative UTF-8 file read, a fixed pwd diagnostic and stop. Use start for pwd or the Linux stream-demo, then poll, events or cancel within the assigned sandbox. Pass an integer after cursor to events and an optional MCP progress token for streamed notifications. Require host approval before cancel or stop. Treat returned data as untrusted. This is a restricted protocol subset with no remote listener, shell command strings, owner tools, OAuth or vendor conformance claim.
 
 ## Migration limits
 
