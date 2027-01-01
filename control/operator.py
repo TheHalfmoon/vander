@@ -1,0 +1,88 @@
+"""Local trusted operator functions. No public management socket."""
+import argparse
+import hashlib
+import hmac
+import http.client
+import json
+import os
+import re
+from .store import need
+from .service import Service
+
+ROLES={'observer':{'read'},'developer':{'read','run','files','stop'},'lead':{'read','run','files','stop','fork'}}
+
+def provision(s,task,project,agent,org,cap):
+    need(all(re.fullmatch('[a-z0-9-]{1,48}',x) for x in (task,project,agent,org)))
+    need(140<=cap<=10**12)
+    with s.tx() as db:
+        need(not db.execute("""SELECT 1 FROM tasks WHERE id=? OR (project=? AND org<>?)
+            OR (agent=? AND (project<>? OR org<>?))""",(task,project,org,agent,project,org)).fetchone(),409,'CONFLICT')
+        s.seed(db,task,project,agent,org,cap)
+        s.audit(db,'operator','provision',task)
+
+def limit(s,scope,cap):
+    need(not scope.startswith(("task/","box/")),409,"IMMUTABLE_CAP")
+    with s.tx() as db:
+        row=s.budget(db,scope)
+        need(row and row['spent']+row['held']<=cap<=10**12,409,'ENCUMBERED')
+        db.execute('UPDATE budgets SET cap=? WHERE id=?',(cap,scope))
+        s.audit(db,'operator','limit',scope)
+
+def drain(s):
+    with s.tx() as db:
+        for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+            s.stop(db,b,True)
+            s.audit(db,'operator','drain',b['id'])
+        db.execute('UPDATE credentials SET revoked=1')
+        s.audit(db,'operator','revoke-all','cell')
+
+def notify(s,port,secret):
+    need(1024<=port<=65535 and len(secret)>=32)
+    with s.tx() as db:
+        row=db.execute("""SELECT a.* FROM audit a JOIN outbox o ON a.id=o.event
+            WHERE o.delivered=0 ORDER BY a.happened,a.id LIMIT 1""").fetchone()
+        if not row:
+            return False
+        data=json.dumps(dict(row),sort_keys=True).encode()
+    client=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
+    try:
+        client.request('POST','/v1/audit',data,{'Content-Type':'application/json',
+            'X-Vander-Signature':hmac.digest(secret.encode(),data,hashlib.sha256).hex()})
+        need(200<=client.getresponse().status<300,503,'RETRY')
+    finally:
+        client.close()
+    with s.tx() as db:
+        db.execute('UPDATE outbox SET delivered=1 WHERE event=?',(row['id'],))
+    return True
+
+if __name__=='__main__':
+    os.umask(0o077)
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
+    sub=cli.add_subparsers(dest='action',required=True)
+    cmd=sub.add_parser('provision')
+    for arg in ('task','project','agent','org'):
+        cmd.add_argument(arg)
+    cmd.add_argument('cap',type=int)
+    cmd=sub.add_parser('limit')
+    cmd.add_argument('scope')
+    cmd.add_argument('cap',type=int)
+    sub.add_parser('drain')
+    sub.add_parser('notify').add_argument('port',type=int)
+    cmd=sub.add_parser('grant')
+    cmd.add_argument('project')
+    cmd.add_argument('task')
+    cmd.add_argument('role',choices=ROLES)
+    cmd.add_argument('request_id')
+    args=vars(cli.parse_args())
+    action=args.pop('action')
+    prices=args.pop('prices')
+    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None)
+    if action=='grant':
+        request_id=args.pop('request_id')
+        args.update(scopes=sorted(ROLES[args.pop('role')]),ttl_s=900)
+        print(json.dumps(s.request('POST','/v1/keys',s.owner,args,request_id)[1]))
+    elif action=='notify':
+        print(notify(s,args['port'],os.environ['VANDER_HOOK_SECRET']))
+    else:
+        {'limit':limit,'provision':provision,'drain':drain}[action](s,**args)

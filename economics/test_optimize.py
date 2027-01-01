@@ -1,0 +1,40 @@
+import unittest
+
+from economics.optimize import CONFIG, KEEP, evaluate, floor_sales, pack, report
+
+
+class Economics(unittest.TestCase):
+    def test_capacity(self):
+        for basis, count in [('physical',5), ('threads',13)]:
+            self.assertEqual(pack(basis, CONFIG['shapes'], [0,1,0])[0], count)
+        for mix in ([0,0,0], [-1,1,0], [100,0,0], [1]):
+            with self.assertRaises(ValueError):
+                pack('physical', CONFIG['shapes'], mix)
+
+    def test_minimum_after_rounding(self):
+        for cost in [1, 160000000, 424000000]:
+            for target in (0, 3000):
+                sales = floor_sales(cost, target)
+                def clears(amount):
+                    return (int(amount*KEEP)-cost)*10000 >= target*amount
+                self.assertTrue(clears(sales))
+                self.assertFalse(clears(sales-1))
+
+    def test_hosted(self):
+        lab, sleep, downside = [evaluate(c,'physical',[0,1,0],'shadow')
+                                for c in CONFIG['cases']]
+        self.assertEqual(lab['sales_u'], 22250*lab['successes'])
+        self.assertGreater(sleep['successes'], lab['successes'])
+        self.assertLess(downside['margin_bp'], sleep['margin_bp'])
+        with self.assertRaises(ValueError):
+            evaluate(dict(CONFIG['cases'][0], failed=100),'physical',[0,1,0],'shadow')
+
+    def test_frontier(self):
+        result = report()
+        self.assertEqual(len(result['scenarios']), 48)
+        self.assertEqual(max(r['margin_bp'] for r in result['scenarios']
+                             if r['basis']=='physical'), 2379)
+        byoc, license, escalated = result['contracts']
+        self.assertGreater(byoc['margin_bp'], 3000)
+        self.assertGreater(license['margin_bp'], 3000)
+        self.assertLess(escalated['margin_bp'], 0)

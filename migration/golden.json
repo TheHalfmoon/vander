@@ -1,0 +1,22 @@
+{
+  "e2b-python@2.68.1": [
+    {"op":"create","template":"python-v1","timeout":600},
+    {"op":"exec","argv":["echo","ok"],"timeout":5},
+    {"op":"kill"}
+  ],
+  "e2b-js@2.68.0": [
+    {"op":"create","template":"python-v1","timeoutMs":600000},
+    {"op":"exec","argv":["echo","ok"],"timeoutMs":5000},
+    {"op":"kill"}
+  ],
+  "daytona-api@v0.190.0": [
+    {"op":"create","snapshot":"python-v1","ttl_s":600},
+    {"op":"exec","argv":["echo","ok"],"timeout_s":5},
+    {"op":"delete"}
+  ],
+  "nightona@3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c": [
+    {"op":"create","snapshot":"python-v1","ttl_s":600},
+    {"op":"exec","argv":["echo","ok"],"timeout_s":5},
+    {"op":"delete"}
+  ]
+}

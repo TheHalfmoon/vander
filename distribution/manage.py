@@ -1,0 +1,180 @@
+"""Offline, dependency-free release and recovery for the local simulator only."""
+import argparse
+import hashlib
+import io
+import os
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import zipfile
+from contextlib import closing
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+GROUPS = {
+    "": ".gitattributes README.md LICENSE NOTICE",
+    "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
+    "engineering": "README.md linux.json load.py load.json fifo.json",
+    "control": "__init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
+    "builds": "__init__.py policy.py test_policy.py",
+    "interactive": "__init__.py README.md browser_check.py session.py test_session.py",
+    "migration": "README.md adapter.py test_adapter.py golden.json",
+    "snapshots": "README.md __init__.py store.py test_store.py",
+    "commercial": "README.md adapter.py test_adapter.py",
+    "runtime": "__init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
+    "supply": "__init__.py components.lock.json launch-review.md origin.py origin_test.py",
+    "economics": "prices.py README.md cases.json optimize.py test_optimize.py",
+    "web": "index.html app.js style.css accept.py",
+    "distribution": "README.md manage.py test_release.py",
+}
+ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
+REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
+            "control/service.py", "control/store.py", "web/index.html", "web/app.js",
+            "web/style.css", "distribution/manage.py", "clients/vander.py",
+            "clients/vander.ts", "README.md", "engineering/README.md", "engineering/linux.json", "control/operator.py"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def tracked():
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT)
+
+    files = {}
+    for entry in git("ls-files", "-s", "-z").split(b"\0"):
+        if not entry:
+            continue
+        metadata, raw = entry.split(b"\t", 1)
+        name = raw.decode()
+        if name not in ALLOWED:
+            continue
+        mode, oid, stage = metadata.split()
+        check(mode in (b"100644", b"100755") and stage == b"0", "Invalid index entry")
+        files[name] = git("cat-file", "blob", oid.decode())
+    return files
+
+
+def validate(files):
+    check(REQUIRED <= set(files) <= ALLOWED, "Missing or unexpected package member")
+    check(sum(map(len, files.values())) <= 16 << 20, "Oversized source package")
+
+
+def bundle(files, output):
+    validate(files)
+    with zipfile.ZipFile(output, "x") as z:
+        for name in sorted(files):
+            entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            z.writestr(entry, files[name])
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def install(package, dest, expected):
+    with package.open("rb") as stream:
+        data = stream.read(20 << 20)
+    check(len(data) < 20 << 20 and hashlib.sha256(data).hexdigest() == expected, "Package digest mismatch")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = z.namelist()
+        check(len(set(names)) == len(names) and set(names) <= ALLOWED, "Invalid paths")
+        check(sum(e.file_size for e in z.infolist()) <= 16 << 20, "Size limit")
+        files = {name: z.read(name) for name in names}
+    validate(files)
+    dest.mkdir(mode=0o700)
+    for name, data in files.items():
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as f:
+            f.write(data)
+
+
+def validate_db(db):
+    db.execute("PRAGMA trusted_schema=OFF")
+    check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "Damaged database")
+    check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
+    with closing(sqlite3.connect(":memory:")) as fixture:
+        fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
+        sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
+        check(db.execute(sql).fetchall() == fixture.execute(sql).fetchall(), "Schema mismatch")
+    check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
+    check(not db.execute("SELECT 1 FROM boxes WHERE state!='TERMINATED' OR hold_day IS NOT NULL").fetchone(),
+          "Drain and terminate all sandboxes first")
+    check(not db.execute("SELECT 1 FROM budgets WHERE held!=0 OR spent<0 OR spent>cap").fetchone(),
+          "Unsettled balances")
+    check(not db.execute("""SELECT 1 FROM boxes b LEFT JOIN budgets u ON u.id='box/'||b.id
+                         WHERE u.id IS NULL OR spent!=COALESCE(
+                         (SELECT sum(debit) FROM journal WHERE box=b.id AND debit>0),0)""").fetchone(),
+          "Journal mismatch")
+    from collections import Counter
+    import json
+    prices=json.loads(db.execute('SELECT config FROM settings').fetchone()[0])
+    totals=Counter()
+    for box,task,agent,project,org in db.execute(
+            'SELECT b.id,t.id,t.agent,t.project,t.org FROM boxes b JOIN tasks t ON b.task=t.id'):
+        scopes=['box/'+box,'task/'+task,'agent/'+agent,'project/'+project,'org/'+org,'wallet/'+org]
+        for day,cpu,ram,gross,net in db.execute(
+                'SELECT day,sum(cpu),sum(ram),sum(max(debit,0)),sum(debit) FROM journal WHERE box=? GROUP BY day',(box,)):
+            expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour'])//(3600000000*1024)
+            check(gross==expected and net>=0,'Tariff mismatch')
+            for name in scopes+['period/'+org+'/'+day,'period/'+org+'/'+day[:7]]:
+                totals[name]+=gross
+    actual=dict(db.execute('SELECT id,spent FROM budgets'))
+    check(set(totals)<=set(actual) and all(totals[k]==v for k,v in actual.items()),'Scope mismatch')
+    check(not db.execute('SELECT 1 FROM files UNION ALL SELECT 1 FROM operations WHERE frames IS NOT NULL').fetchone(),
+          'Workspace data remains')
+
+
+def snapshot(source, dest, expected=None):
+    check(source.is_file() and not source.is_symlink(), "Regular file required")
+    check(not dest.exists() and not dest.is_symlink(), "Destination must be new")
+    check(not any(Path(str(dest) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
+          "Database sidecar exists at destination")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        candidate = Path(tmp) / "candidate.sqlite"
+        if expected is not None:
+            detached = Path(tmp) / "detached.sqlite"
+            shutil.copyfile(source, detached)
+            check(checksum(detached) == expected, "Backup digest mismatch")
+            check(not any(Path(str(source) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
+                  "Expected detached backup")
+            source = detached
+        with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
+            with closing(sqlite3.connect(candidate)) as db:
+                src.backup(db)
+                validate_db(db)
+                if expected is not None:
+                    with db:
+                        db.execute("UPDATE credentials SET revoked=1")
+                    validate_db(db)
+        os.chmod(candidate, 0o600)
+        os.link(candidate, dest)  # Atomic, no overwrite. Requires hard link support.
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    cmd = parser.add_subparsers(dest="action", required=True)
+    cmd.add_parser("bundle").add_argument("dest", type=Path)
+    for name in ["install", "backup", "restore"]:
+        p = cmd.add_parser(name)
+        p.add_argument("source", type=Path)
+        p.add_argument("dest", type=Path)
+        if name != "backup":
+            p.add_argument("digest")
+    a = parser.parse_args()
+    if a.action == "bundle":
+        bundle(tracked(), a.dest)
+    elif a.action == "install":
+        install(a.source, a.dest, a.digest)
+    else:
+        snapshot(a.source, a.dest, getattr(a, "digest", None))
+    print("Installed" if a.action == "install" else checksum(a.dest))

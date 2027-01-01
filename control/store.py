@@ -1,0 +1,201 @@
+"""Serial transaction boundary for single-cell synthetic runs."""
+import hashlib
+import json
+import secrets
+import sqlite3
+import time
+import threading
+from collections import deque
+from contextlib import contextmanager, closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE=Path(__file__).parent
+SCHEMA=json.loads((BASE.parent/'docs/vander/api.json').read_text('utf8'))['components']['schemas']
+DEN=3600000000*1024
+DEFAULT=dict(tariff='shadow-v1',cpu_u_per_hour=25000,ram_u_per_gib_hour=8000,
+             stored_u_per_gib_hour=150)
+
+def uid():
+    return secrets.token_hex(16)
+
+def digest(s):
+    return hashlib.sha256(s.encode()).hexdigest()
+
+class Problem(Exception):
+    def __init__(self,status,code,**fields):
+        self.status=status
+        self.body=dict(code=code,retryable=status in (429,503),request_id=uid(),**fields)
+        super().__init__(code)
+
+def need(ok,status=400,code='INVALID'):
+    if not ok:
+        raise Problem(status,code)
+
+def validate(value,rule):
+    if isinstance(rule,str):
+        rule=SCHEMA[rule]
+    need(type(value) is {'object':dict,'integer':int,'string':str,'array':list}[rule['type']])
+    if 'enum' in rule:
+        need(value in rule['enum'])
+    if type(value) is dict:
+        need(set(value)==set(rule['required']))
+        for k,v in value.items():
+            validate(v,rule['properties'][k])
+    elif type(value) is list:
+        need(rule.get('minItems',0)<=len(value)<=rule.get('maxItems',64))
+        for item in value:
+            validate(item,rule['items'])
+        if rule.get('uniqueItems'):
+            need(len(value)==len(set(value)))
+    elif type(value) is int:
+        need(rule.get('minimum',0)<=value<=rule.get('maximum',10**12))
+    else:
+        need(rule.get('minLength',0)<=len(value)<=rule.get('maxLength',65536) and '\x00' not in value)
+        value.encode('utf8')
+
+def day(now):
+    return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
+
+class Store:
+    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False):
+        if len(owner)<32 or not owner.isascii() or not owner.isprintable():
+            raise ValueError('Use a random owner token of at least 32 ASCII characters')
+        self.fifo=fifo
+        self.waiters=deque()
+        self.turn=threading.Condition()
+        self.path,self.owner,self.clock,self.idle=str(path),owner,clock,idle
+        self.prices=dict(prices or DEFAULT)
+        need(set(self.prices)==set(DEFAULT) and type(self.prices['tariff']) is str and self.prices['tariff'])
+        for k,v in self.prices.items():
+            if k!='tariff':
+                need(type(v) is int and 0<v<=1000000)
+        self.hold=max(140,(self.units(12400000,4096*6000000)+DEN-1)//DEN)
+        with self.tx(init=True) as db:
+            cfg=json.dumps(self.prices,sort_keys=True)
+            db.execute('INSERT INTO settings VALUES(1,?) ON CONFLICT DO NOTHING',(cfg,))
+            need(db.execute('SELECT config FROM settings WHERE id=1').fetchone()['config']==cfg,409,'TARIFF_MISMATCH')
+            self.seed(db,'demo-task','demo','demo-agent','demo-org',cap)
+
+    @contextmanager
+    def tx(self,init=False):
+        if not self.fifo or self.path.startswith(('postgresql://','postgres://')):
+            with self.transaction(init) as db:
+                yield db
+            return
+        # FIFO within this SQLite service. The database still arbitrates other processes.
+        ticket=object()
+        with self.turn:
+            self.waiters.append(ticket)
+        try:
+            with self.turn:
+                need(self.turn.wait_for(lambda:self.waiters[0] is ticket,timeout=10),503,'BUSY')
+            with self.transaction(init) as db:
+                yield db
+        finally:
+            with self.turn:
+                self.waiters.remove(ticket)
+                self.turn.notify_all()
+
+    @contextmanager
+    def transaction(self,init):
+        pg=self.path.startswith(('postgresql://','postgres://'))
+        if pg:
+            import psycopg
+            from psycopg.rows import dict_row
+            db=psycopg.connect(self.path,row_factory=dict_row,connect_timeout=5)
+        else:
+            db=sqlite3.connect(self.path,timeout=10)
+            db.row_factory=sqlite3.Row
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('PRAGMA secure_delete=ON')
+            db.execute('BEGIN IMMEDIATE')
+        with closing(db),db:
+            if pg:
+                db.execute('SELECT pg_advisory_xact_lock(80731429)')
+            if init:
+                for sql in (BASE/'schema.sql').read_text().split(';'):
+                    if sql.strip():
+                        db.execute(sql)
+            yield Pg(db) if pg else db
+
+    def seed(self,db,task,project,agent,org,cap):
+        db.execute('INSERT INTO tasks VALUES(?,?,?,?) ON CONFLICT DO NOTHING',(task,project,agent,org))
+        for scope in ['task/'+task,'agent/'+agent,'project/'+project,'org/'+org,'wallet/'+org]:
+            db.execute('INSERT INTO budgets(id,cap) VALUES(?,?) ON CONFLICT DO NOTHING',(scope,cap))
+
+    def units(self,cpu,ram):
+        return cpu*1024*self.prices['cpu_u_per_hour']+ram*self.prices['ram_u_per_gib_hour']
+
+    def audit(self,db,actor,action,resource):
+        event=uid()
+        db.execute('INSERT INTO audit VALUES(?,?,?,?,?)',(event,int(self.clock()),actor,action,resource))
+        db.execute('INSERT INTO outbox(event) VALUES(?)',(event,))
+
+    def budget(self,db,k):
+        return db.execute('SELECT * FROM budgets WHERE id=?',(k,)).fetchone()
+
+    def adjust(self,db,box,held,spent,period):
+        t=db.execute('SELECT * FROM tasks WHERE id=?',(box['task'],)).fetchone()
+        org=t['org']
+        keys=['box/'+box['id'],'task/'+t['id'],'project/'+t['project'],'agent/'+t['agent'],'org/'+org,'wallet/'+org]
+        for p in (period,period[:7]):
+            k='period/'+org+'/'+p
+            db.execute('INSERT INTO budgets(id,cap) VALUES(?,?) ON CONFLICT DO NOTHING',(k,self.budget(db,'org/'+org)['cap']))
+            keys.append(k)
+        for k in sorted(keys):
+            row=self.budget(db,k)
+            need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')
+            db.execute('UPDATE budgets SET held=held+?,spent=spent+? WHERE id=?',(held,spent,k))
+
+    def reserve(self,db,box,period):
+        need(not box['hold_day'],409,'ACTIVE_HOLD')
+        self.adjust(db,box,self.hold,0,period)
+        db.execute('UPDATE boxes SET hold_day=? WHERE id=?',(period,box['id']))
+
+    def release(self,db,box):
+        if box['hold_day']:
+            self.adjust(db,box,-self.hold,0,box['hold_day'])
+            db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(box['id'],))
+
+    def periods(self,db,bid):
+        return self.grouped(db,'box=?',(bid,)).get(bid,[])
+
+    def grouped(self,db,clause,args):
+        result={}
+        for row in db.execute('SELECT box,day,sum(cpu) c,sum(ram) r,sum(debit) d FROM journal WHERE '+clause+' GROUP BY box,day ORDER BY box,day',args):
+            cpu,ram,total=map(int,(row['c'],row['r'],row['d']))
+            gross,residual=divmod(self.units(cpu,ram),DEN)
+            result.setdefault(row['box'],[]).append(dict(utc_day=row['day'],gross_u=gross,refund_u=gross-total,
+                               residual=residual,absorbed_u=0,cpu_us=cpu,ram_mib_us=ram,stored_mib_us=0))
+        return result
+
+    def settle(self,db,box,event,period):
+        # Synthetic 1s quantum, 0.5 CPU-s. No host or guest samples are billed.
+        bid=box['id']
+        need(box['hold_day']==period,409,'RENEW_REQUIRED')
+        before=sum(x['residual'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
+        cpu,ram=500000,4096000000
+        amount=(before+self.units(cpu,ram))//DEN
+        need(amount<=self.hold,503,'METER')
+        self.adjust(db,box,-self.hold,amount,period)
+        db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(event,bid,period,cpu,ram,amount,'simulated'))
+        db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(bid,))
+
+    def refund(self,db,bid,period,amount,reference):
+        need(type(amount) is int and amount>0)
+        key='refund/'+reference
+        old=db.execute('SELECT * FROM journal WHERE id=?',(key,)).fetchone()
+        if old:
+            need((old['box'],old['day'],old['debit'])==(bid,period,-amount),409,'CONFLICT')
+            return
+        available=sum(x['gross_u']-x['refund_u'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
+        need(amount<=available,422,'EXCESS_REFUND')
+        db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(key,bid,period,0,0,-amount,'refund'))
+        self.audit(db,'operator','refund',bid)
+
+class Pg:
+    def __init__(self,db):
+        self.db=db
+    def execute(self,sql,args=()):
+        return self.db.execute(sql.replace('?','%s'),args)

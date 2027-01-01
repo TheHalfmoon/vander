@@ -1,0 +1,11 @@
+# Local checkpoint and idle policy • W07 / W12
+
+Run `python -B -m unittest -v snapshots.test_store` at repository root. The tests use temporary local SQLite databases and synthetic bytes. No guest or host path is opened for file entries.
+
+Use one Store per thread on the same trusted local database. A trusted caller supplies tenant identity and wall time. Create a workspace with a seed and profile, then write relative file keys. A checkpoint seals a new immutable reference set. Fork requires the same profile, validates every blob and the manifest, and creates independent mutable references. Bytes are shared only within a tenant. Changing one key replaces its reference. Each workspace holds up to 256 files of 64 KiB each.
+
+The caller should renew protect while a workload is busy. A lease lasts up to 300 seconds and blocks checkpoint and idle pause. Poll idle to warn after 120 seconds and call pause_idle with the observed revision after 150 seconds of inactivity measured from the later of last activity and lease end. Reads, writes and renewals invalidate stale observations. Resume checks profile and integrity and returns the original seed. The workspace lifetime of 30 to 3600 seconds overrides leases and survives resume. A checkpoint has separate retention of one day by default, at most seven days. Forks get independent lifetimes.
+
+Call sweep periodically to remove expired nodes and reclaim only unreferenced bytes. On failed integrity checks stop reclamation and investigate the database from a verified backup. Wall time regression below the stored maximum blocks service until corrected. Successful commits and ordinary refused requests advance that maximum. Database failures can prevent progress.
+
+This fixture assumes a trusted writer and clock. Hashes detect accidental damage. They do not authenticate a database or guarantee replay of program execution. No VM memory, mount, credentials, remote storage, external scheduler, billing, secure erase or tenant authentication is involved. Before deployment qualify quiescence, clock integrity, distributed fencing, aggregate quotas, encrypted storage, deletion receipts, backup recovery, scale and crash durability independently.

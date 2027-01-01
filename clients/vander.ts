@@ -1,0 +1,131 @@
+/** Dependency-free Node 24 SDK for the loopback v1 service. */
+export interface Operation {
+  id: string
+  resource: string
+  status: 'pending'|'succeeded'|'failed'
+  error: string|null
+}
+export interface Create {task:string; budget_u:number; template:string; ttl_s:number}
+export interface Frame {seq:number; channel:'stdout'|'stderr'|'exit'|'timeout'|'cancelled'; data:string; exit_code:number|null}
+export interface Usage {cpu_us:number; ram_mib_us:number; stored_mib_us:number; held_u:number; spent_u:number; final:boolean}
+export class HTTPError extends Error {
+  status: number
+  detail: Record<string,unknown>
+  key?: string
+  constructor(status:number,detail:Record<string,unknown>,key?:string){
+    super('Vander HTTP '+status)
+    this.status=status
+    this.detail=detail
+    this.key=key
+  }
+}
+function id(s:string){
+  if(typeof s!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(s))throw new Error('Invalid ID')
+  return s
+}
+export class Client {
+  #key:string
+  #base:string
+  constructor(key:string, base='http://127.0.0.1:8787'){
+    if(!key || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base)) throw new Error('Key and loopback origin required')
+    this.#key=key
+    this.#base=base+'/v1'
+  }
+  async #open(method:string,path:string,body?:unknown,key?:string,revision?:number){
+    const headers:Record<string,string>={Authorization:'Bearer '+this.#key}
+    if(method!=='GET')headers['Idempotency-Key']=key??crypto.randomUUID()
+    if(revision!==undefined)headers['If-Match']='"'+revision+'"'
+    if(body!==undefined)headers['Content-Type']='application/json'
+    for(let n=0;n<3;n++){
+      const res=await fetch(this.#base+path,{method,headers,body:JSON.stringify(body),
+        redirect:'error',signal:AbortSignal.timeout(30000)})
+      if(res.ok)return res
+      const detail=await res.json().catch(()=>({}))
+      const retry=Number(res.headers.get('Retry-After')??'0.2')
+      if(![429,503].includes(res.status)||!Number.isFinite(retry)||retry>5||retry<0||n===2)
+        throw new HTTPError(res.status,detail,headers['Idempotency-Key'])
+      await new Promise(done=>setTimeout(done,retry*1000))
+    }
+    throw new Error('Unreachable')
+  }
+  async #json(method:string,path:string,body?:unknown,key?:string,revision?:number){
+    const r=await this.#open(method,path,body,key,revision)
+    return r.status===204?undefined:r.json()
+  }
+  issue(project:string,task:string,key:string,scopes=['read','files','run','stop']){
+    return this.#json('POST','/keys',{project,task,scopes,ttl_s:900},key)
+  }
+  revoke(k:string){return this.#json('DELETE','/keys/'+id(k))}
+  create(opts:Create,key:string):Promise<Operation>{return this.#json('POST','/sandboxes',opts,key)}
+  poll(op:string):Promise<Operation>{return this.#json('GET','/operations/'+id(op))}
+  cancel(op:string){return this.#json('POST','/operations/'+id(op)+'/cancel')}
+  async wait(op:Operation){
+    const deadline=Date.now()+30000
+    const {resource,id:expected}=op
+    while(op.status==='pending'){
+      if(Date.now()>deadline)throw new Error('Poll '+expected)
+      await new Promise(done=>setTimeout(done,100))
+      op=await this.poll(expected)
+      if(op.id!==expected||op.resource!==resource)throw new Error('Operation mismatch')
+    }
+    if(op.status!=='succeeded')throw new Error('Operation failed '+expected)
+    return op
+  }
+  async inspect(box:string){
+    const state=await this.#json('GET','/sandboxes/'+id(box))
+    if(state.id!==box)throw new Error('Resource mismatch')
+    return state
+  }
+  async mutate(box:string,action:'files'|'commands'|'pause'|'resume'|'fork'|'preview',body?:unknown,key?:string){
+    if(!['files','commands','pause','resume','fork','preview'].includes(action))throw new Error('Unsupported action')
+    const {revision}=await this.inspect(box)
+    const op=await this.#json(action==='files'?'PUT':'POST','/sandboxes/'+id(box)+'/'+action,body,key,revision)
+    if(!['preview','fork'].includes(action)&&op.resource!==box)throw new Error('Resource mismatch')
+    return op
+  }
+  async write(box:string,path:string,text:string){return this.wait(await this.mutate(box,'files',{path,text}))}
+  async read(box:string,path:string){
+    return (await this.#json('GET','/sandboxes/'+id(box)+'/files?path='+encodeURIComponent(path))).text
+  }
+  async *events(op:string,after=0):AsyncGenerator<Frame>{
+    const r=await this.#open('GET','/operations/'+id(op)+'/events?after='+after)
+    if(!r.body)throw new Error('Missing stream')
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer=''
+    try{
+      while(true){
+        const chunk=await reader.read()
+        if(chunk.done)throw new Error('Missing terminal event')
+        buffer+=chunk.value
+        while(buffer.includes('\n')){
+          const line=buffer.slice(0,buffer.indexOf('\n'))
+          buffer=buffer.slice(line.length+1)
+          if(!line.startsWith('data:'))continue
+          const frame:Frame=JSON.parse(line.slice(5))
+          if(frame.seq<=after)continue
+          if(frame.seq!==++after)throw new Error('Stream gap')
+          yield frame
+          if(['exit','timeout','cancelled'].includes(frame.channel))return
+        }
+      }
+    }finally{await reader.cancel()}
+  }
+  async *run(box:string,argv:string[],timeout_s=30){
+    const op=await this.mutate(box,'commands',{argv,timeout_s})
+    yield* this.events(op.id)
+  }
+  usage(box:string):Promise<Usage>{return this.#json('GET','/sandboxes/'+id(box)+'/usage')}
+  receipt(task:string){return this.#json('GET','/tasks/'+id(task)+'/receipt')}
+  async pause(box:string){return this.wait(await this.mutate(box,'pause'))}
+  async resume(box:string){return this.wait(await this.mutate(box,'resume'))}
+  async stop(box:string,key?:string){
+    const op=await this.#json('DELETE','/sandboxes/'+id(box),undefined,key)
+    if(op.resource!==box)throw new Error('Resource mismatch')
+    return this.wait(op)
+  }
+  async sandbox<T>(opts:Create,key:string,worker:(box:string)=>Promise<T>){
+    const op=await this.create(opts,key)
+    try{await this.wait(op);return await worker(op.resource)}
+    finally{await this.stop(op.resource)}
+  }
+}
