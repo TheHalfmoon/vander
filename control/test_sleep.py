@@ -37,6 +37,75 @@ class Sleep(unittest.TestCase):
         finally:
             service.close()
 
+    def test_registration_loss(self):
+        from . import incidents
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.path,self.owner = root/"controller",uid()
+        with self.controller() as (vm,endpoint):
+            c = Client(Client(self.owner,endpoint).issue("demo","demo-task")["token"],endpoint)
+            box = c.wait(c.create("demo-task",1000))["resource"]
+            register = vm.vault.register
+            captured = []
+            def lost(sid,key,binding,expires,size):
+                register(sid,key,binding,expires,size)
+                captured.append((sid,binding))
+                case = incidents.report(vm,self.owner,"task","demo-task","emergency")
+                incidents.suspend(vm,self.owner,case)
+                captured.append(case)
+                raise RuntimeError("lost registration acknowledgement")
+            with patch.object(vm.vault,"register",side_effect=lost), self.assertRaises(APIError):
+                c.pause(box)
+            (sid,binding),case = captured
+            deadline = time.monotonic()+10
+            while time.monotonic()<deadline:
+                with vm.tx() as db:
+                    if db.execute("SELECT state FROM boxes WHERE id=?",(box,)).fetchone()[0]=="TERMINATED":
+                        break
+                time.sleep(.05)
+            incidents.confirm(vm,self.owner,case)
+            self.assertFalse((vm.directory/(sid+".sleep")).exists())
+            with self.assertRaises(PermissionError):
+                vm.vault.authorize(sid,binding,int(vm.clock()))
+
+    def test_incident(self):
+        from . import incidents
+        from .store import Problem
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.path,self.owner = root/"controller",uid()
+        with self.controller() as (vm,endpoint):
+            c = Client(Client(self.owner,endpoint).issue("demo","demo-task")["token"],endpoint)
+            box = c.wait(c.create("demo-task",1000))["resource"]
+            c.pause(box)
+            with vm.tx() as db:
+                sid = db.execute("SELECT sid FROM frozen WHERE box=?",(box,)).fetchone()[0]
+            case = incidents.report(vm,self.owner,"task","demo-task","emergency")
+            reviewer = Ed25519PrivateKey.generate()
+            incidents.configure_reviewer(vm,reviewer.public_key().public_bytes_raw())
+            request = incidents.escalation_request(vm,self.owner,case)
+            issued = json.loads(request)["issued"]
+            with self.assertRaises(Problem):
+                incidents.suspend(vm,self.owner,case,escalation=(issued,reviewer.sign(request+b"!")))
+            incidents.suspend(vm,self.owner,case,escalation=(issued,reviewer.sign(request)))
+            self.assertEqual(incidents.inspect(vm,self.owner,case)["history"][1]["action"],"incident-escalated")
+            with self.assertRaises(APIError):
+                c.resume(box)
+        with self.controller() as (vm,endpoint):
+            vm.sweep()
+            incidents.confirm(vm,self.owner,case)
+            self.assertFalse((vm.directory/(sid+".sleep")).exists())
+            self.assertEqual(incidents.inspect(vm,self.owner,case)["sessions"][0]["proof"],"guardian")
+            key = Ed25519PrivateKey.generate()
+            incidents.configure_reviewer(vm,key.public_key().public_bytes_raw())
+            with self.assertRaises(Problem):
+                incidents.reinstate(vm,self.owner,case)
+            proof = key.sign(incidents.appeal_request(vm,self.owner,case))
+            incidents.reinstate(vm,self.owner,case,proof)
+            c = Client(c._key,endpoint)
+            self.assertEqual(c.usage(box)["held_u"],0)
+            fresh = c.wait(c.create("demo-task",1000))["resource"]
+            c.stop(fresh)
+
     def test_split_restart(self):
         from .custody import enroll
         from .sleep import DurableVM

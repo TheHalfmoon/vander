@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from lab import portable
-from . import jobs
+from . import jobs, incidents
 from .microvm import BOOT, MicroVM, latest, record
 from .store import Problem, need, uid
 from .vault import Vault
@@ -63,6 +63,8 @@ class DurableVM(MicroVM):
         db.execute("""CREATE TABLE IF NOT EXISTS activity(
             box text PRIMARY KEY REFERENCES boxes, until_s integer NOT NULL)""")
 
+        db.execute("""CREATE TABLE IF NOT EXISTS pending_sleep(
+            box TEXT PRIMARY KEY REFERENCES boxes, sid TEXT UNIQUE NOT NULL, binding TEXT NOT NULL)""")
         self.vault.reconcile({row["sid"] for row in db.execute("SELECT sid FROM frozen")})
 
     def protect(self, owner, task, bid, seconds):
@@ -96,15 +98,28 @@ class DurableVM(MicroVM):
         try:
             size = portable.save(self.directory, sid, key, reply["checkpoint"],
                                  self.template.initrd_sha256, binding=binding)
+            with self.tx() as db:
+                db.execute("INSERT INTO pending_sleep VALUES(?,?,?)",(bid,sid,binding))
             self.vault.register(sid, key, binding, b["expires"], size)
         except FileExistsError:
             raise
         except (OSError, sqlite3.OperationalError):
+            with self.tx() as db:
+                self._discard_pending(db,bid)
             portable.remove(self.directory, sid)
             return dict(channel.call("resume", None, timeout), refusal="SNAPSHOT_SPACE")
         return dict(reply, detach=True, snapshot_bytes=size, frozen=(bid,sid,binding,saved,size))
 
+    def _discard_pending(self, db, bid):
+        row = db.execute("SELECT * FROM pending_sleep WHERE box=?", (bid,)).fetchone()
+        if row:
+            self.vault.discard_pending(row["sid"],row["binding"])
+            db.execute("DELETE FROM pending_sleep WHERE box=?", (bid,))
+            self.audit(db,"vault","discarded/"+row["sid"],bid)
+
     def paused(self, db, b, reply):
+        need(db.execute("DELETE FROM pending_sleep WHERE box=? AND sid=? AND binding=?",
+                        reply["frozen"][:3]).rowcount==1,503,"PENDING_SLEEP")
         db.execute("INSERT INTO frozen(box,sid,binding,saved_us,size) VALUES(?,?,?,?,?)", reply["frozen"])
         db.execute("DELETE FROM activity WHERE box=?", (b["id"],))
 
@@ -115,6 +130,7 @@ class DurableVM(MicroVM):
         self.audit(db, "vault", "removed/"+row["sid"], row["box"])
 
     def seal(self, db, bid):
+        self._discard_pending(db,bid)
         row = db.execute("SELECT * FROM frozen WHERE box=?", (bid,)).fetchone()
         if row:
             reason = "expired" if int(self.clock()) >= json.loads(row["binding"])[-1] else "stopped"
@@ -153,7 +169,7 @@ class DurableVM(MicroVM):
                                 (j["id"],)).fetchone()
         valid = db.execute("SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
                            (v["owner"], now)).fetchone()
-        if not stop and valid and b["expires"] > now:
+        if not stop and valid and not incidents.blocked(db,b["task"]) and b["expires"] > now:
             if row["consuming"]:
                 # A guest was never authorized to execute a command until the
                 # wake transaction committed. The replacement scope is fenced.
@@ -209,7 +225,7 @@ class DurableVM(MicroVM):
                 v = db.execute("SELECT * FROM vm_sessions WHERE box=?", (bid,)).fetchone()
                 j = jobs.active(db,bid)
                 now = int(self.clock())
-                need(row and b["state"]=="PAUSED" and b["expires"]>now and self.fenced(db,v)
+                need(row and not incidents.blocked(db,b["task"]) and b["state"]=="PAUSED" and b["expires"]>now and self.fenced(db,v)
                      and j and j["state"]=="queued" and jobs.valid(db,j,now),409,"FENCED")
                 need(row["binding"] == metadata(db,b,b["revision"]),409,"STALE")
                 op = db.execute("SELECT action FROM operations WHERE id=?", (j["id"],)).fetchone()["action"]
@@ -224,14 +240,14 @@ class DurableVM(MicroVM):
                 with self.tx() as db:
                     current = jobs.active(db,bid)
                     now = int(self.clock())
-                    need(current and current["id"]==j["id"] and current["state"]=="queued"
+                    need(current and not incidents.blocked(db,b["task"]) and current["id"]==j["id"] and current["state"]=="queued"
                          and jobs.valid(db,current,now) and b["expires"]>now and db.execute(
                          "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
                          (v["owner"],now)).fetchone(),409,"FENCED")
                 reply = channel.call("boot",ref,15)
             with self.tx() as db:
                 current = jobs.active(db,bid)
-                need(current and current["id"]==j["id"] and current["state"]=="queued"
+                need(current and not incidents.blocked(db,b["task"]) and current["id"]==j["id"] and current["state"]=="queued"
                      and jobs.valid(db,current,int(self.clock())),409,"FENCED")
                 # Retain ciphertext until boot acknowledgement. The final
                 # interval includes both allocated RAM and snapshot storage.

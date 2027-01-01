@@ -17,7 +17,7 @@ GROUPS = {
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
-    "control": "guest_terminal.py terminal.py test_terminal.py incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "control": "guest_terminal.py terminal.py test_terminal.py ledger_scan.py test_ledger_scan.py incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "terminal.test.ts test_terminal.py README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "edge": "__init__.py stream.py test_stream.py netns.py netns_probe.py test_netns.py gateway.py test_gateway.py test_vm_gateway.py policy.py preboot.md test_policy.py",
     "enterprise": "__init__.py pg_identity.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
@@ -238,6 +238,9 @@ def validate_db(db, legacy=False, vm=False):
             fixture.executescript(SCHEMA)
             for action in ("UPDATE", "DELETE"):
                 fixture.execute(f"CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
+            if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ledger_scan'").fetchone():
+                from control.ledger_scan import install
+                install(fixture)
         terminal = not legacy and db.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='terminal_inputs'").fetchone()
         if terminal:
