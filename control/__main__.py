@@ -1,5 +1,6 @@
 """Loopback engineering server. Optional fixed Linux fixture."""
 import argparse
+import select
 import re
 import secrets
 import json
@@ -43,10 +44,13 @@ class Handler(BaseHTTPRequestHandler):
             service=self.server.service
             need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
             need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
-            return 200,json.dumps(export(service,statement[1],self.server.statement_key)).encode(),'application/json'
+            result=export(service,statement[1],self.server.statement_key)
+            wire.check_response(self,200,result)
+            return 200,json.dumps(result).encode(),'application/json'
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
             query)
+        wire.check_response(self,status,out)
         if u.path.endswith('/events') and self.server.service.mode in ('linux-dev','firecracker-dev'):
             return status,self.stream(u,auth[7:],out),'text/event-stream'
         if u.path.endswith('/events'):
@@ -57,6 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         cursor=int(dict(parse_qsl(u.query)).get('after',0))
         deadline=time.monotonic()+self.server.service.limits.queue_seconds+self.server.service.limits.seconds+4
         while time.monotonic()<deadline:
+            wire.check_response(self,200,frames)
             for frame in frames:
                 yield ('data: '+json.dumps(frame)+'\n\n').encode()
                 cursor=frame['seq']
@@ -69,7 +74,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not frames:
                         return
                     continue
-            time.sleep(.04)
+            # No HTTP pipelining. Stop tailing as soon as the reader disconnects.
+            # Transport closure never constitutes authorization to cancel a job.
+            if select.select([self.connection],[],[],.04)[0]:
+                return
             _,frames=self.server.service.request('GET',u.path,token,query={'after':cursor})
 
     def dispatch(self):
@@ -82,6 +90,10 @@ class Handler(BaseHTTPRequestHandler):
                 err=Problem(400,'INVALID')
             else:
                 err=Problem(503,'UNAVAILABLE')
+            try:
+                wire.check_response(self,err.status,err.body)
+            except Problem as invalid:
+                err=invalid
             status,payload,mime=err.status,json.dumps(err.body).encode(),'application/json'
         self.send_response(status)
         self.send_header('Content-Type',mime+'; charset=utf-8')
@@ -110,6 +122,7 @@ class Server(ThreadingHTTPServer):
         self.service=service
         spec=wire.document(service)
         self.openapi=json.dumps(spec,separators=(',',':')).encode()
+        self.schemas=spec['components']['schemas']
         self.routes=wire.routes(spec)
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()

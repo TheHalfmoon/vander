@@ -2,15 +2,21 @@
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
+import time
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from types import SimpleNamespace
 import unittest
 
 from jsonschema import Draft202012Validator
 
-from .__main__ import Server
+from .__main__ import Handler, Server
+from . import jobs
+from .store import Problem
 from .service import Service
 from .store import uid
 from .wire import document
@@ -200,6 +206,35 @@ class Wire(unittest.TestCase):
             self.assertTrue(self.valid(self.spec['components']['schemas']['Error'], json.loads(data)))
         self.assertEqual(len(self.call('sandboxes', 200)['items']), 1)
 
+    def test_bad_backend_output(self):
+        from unittest.mock import patch
+        self.start()
+        for value in [dict(secret='hidden'), dict(retryable=True), None]:
+            with patch.object(self.service, 'read', return_value=value):
+                error = self.call('system', 503)
+                self.assertEqual(error['code'], 'INVALID_RESPONSE')
+                self.assertNotIn('secret', error)
+        with patch.object(self.service, 'read', side_effect=Problem(403, 'SCOPE', token='secret')):
+            self.assertEqual(self.call('system', 503)['code'], 'INVALID_RESPONSE')
+        with patch.object(self.service, 'read', return_value=[dict(seq=1, channel='stdout')]):
+            self.assertEqual(self.call('events', 503, op=uid())['code'], 'INVALID_RESPONSE')
+
+    def test_input_bounds(self):
+        self.start()
+        self.call('system', 400, query='?unknown=')
+        self.call('system', 400, query='?foo=&foo=')
+        self.call('events', 400, op=uid(), query='?after=')
+        self.call('events', 400, op=uid(), query='?after=1&after=')
+        self.call('create', 400, dict(CREATE, budget_u=True))
+        self.call('exec', 400, dict(argv=['pwd'], timeout_s=0))
+        self.call('exec', 400, dict(argv=['pwd'], timeout_s=1, extra=True))
+        self.call('create', 400, CREATE, key='key with spaces')
+        self.call('create', 400)
+        self.call('write', 422, dict(path='../other', text='denied'))
+        self.call('events', 400, op=uid(), query='?after=9007199254740992')
+        self.assertEqual(self.call('tree', 200)['files'], [])
+        self.assertEqual(len(self.call('sandboxes', 200)['items']), 1)
+
     def test_profiles(self):
         for backend in ('simulation', 'linux-fixture', 'linux-dev', 'firecracker-dev'):
             profile = SimpleNamespace(mode=backend, linux=False, limits=Limits(), hold=140)
@@ -214,3 +249,159 @@ class Wire(unittest.TestCase):
             self.assertNotIn('Preview', schemas)
             self.assertEqual(vm, 'QUARANTINE' in schemas['Box']['properties']['state']['enum'])
             self.assertEqual(vm, 'meter' in schemas['Statement']['properties']['data']['required'])
+
+
+class Interrupted(Handler):
+    """Damage only the outbound transport, after the real mutation has committed."""
+    def handle_api(self):
+        if self.path.endswith('/commands') or self.path == '/v1/keys':
+            key = self.headers['Idempotency-Key'], self.headers['If-Match']
+            try:
+                status, payload, mime = super().handle_api()
+            except Problem as exc:
+                self.server.attempts.append((*key, exc.status, None))
+                raise
+            self.server.attempts.append((*key, status, json.loads(payload)['id']))
+            if len(self.server.attempts) == 1:
+                self.truncate = True
+                return status, payload[:1], mime
+            return status, payload, mime
+        return super().handle_api()
+
+    def send_header(self, name, value):
+        if name == 'Content-Length' and getattr(self, 'truncate', False):
+            value = '100'
+        super().send_header(name, value)
+
+    def stream(self, *args):
+        try:
+            yield from super().stream(*args)
+        finally:
+            self.server.closed.set()
+
+
+class Transport(unittest.TestCase):
+    start = Wire.start
+    http = Wire.http
+    valid = Wire.valid
+    call = Wire.call
+
+    def setUp(self):
+        from clients.vander import Client
+        self.start('linux-dev')
+        self.server.RequestHandlerClass = Interrupted
+        self.server.closed = Event()
+        self.server.attempts = []
+        self.url = f'http://127.0.0.1:{self.server.server_port}'
+        self.client = Client(self.token, self.url, deadline_ms=500)
+        self.env = dict(os.environ, VANDER_KEY=self.token, VANDER_URL=self.url,
+                        VANDER_BOX=self.box, VANDER_DEADLINE_MS='500')
+
+    def test_poll_deadline(self):
+        ticket = self.client.start(self.box, ['pwd'])
+        started = time.monotonic()
+        with self.assertRaisesRegex(TimeoutError, 'deadline|Poll'):
+            self.client.wait(ticket, timeout_s=.12, poll_s=1)
+        self.assertLess(time.monotonic() - started, .45)
+        self.assertEqual(self.client.poll(ticket['id']), ticket)
+        self.client.cancel(ticket['id'])
+
+    def test_lost_secret(self):
+        from clients.vander import APIError, Client
+        owner = Client(self.owner, self.url)
+        key = uid()
+        with self.assertRaises(APIError) as exc:
+            owner.issue(**ISSUE, key=key)
+        self.assertEqual(exc.exception.code, 'KEY_ALREADY_ISSUED')
+        self.assertEqual(exc.exception.key_id, self.server.attempts[0][3])
+        self.assertEqual(self.server.attempts[1], (key, None, 409, None))
+        owner.revoke(exc.exception.key_id)
+
+    def exercise(self, kind, action, op=None, after=0):
+        if kind == 'python':
+            if action == 'start':
+                return self.client.start(self.box, ['pwd'])
+            if action == 'cancel':
+                return self.client.cancel(op)
+            if not after:
+                stream = self.client.events(op)
+                first = next(stream)
+                with self.assertRaisesRegex(TimeoutError, 'deadline.*after=1'):
+                    next(stream)
+                return [first]
+            return list(self.client.events(op, after))
+        if kind == 'typescript':
+            cmd = ['node', '--experimental-strip-types', '--input-type=module', '-e', """
+                import {Client} from './clients/vander.ts'
+                const env=process.env
+                const c=new Client(env.VANDER_KEY,env.VANDER_URL,Number(env.VANDER_DEADLINE_MS))
+                const [,action,op,after]=process.argv
+                if(action==='start')console.log(JSON.stringify(await c.start(env.VANDER_BOX,['pwd'])))
+                else if(action==='cancel')console.log(JSON.stringify(await c.cancel(op)))
+                else{
+                  const frames=[]
+                  try{
+                    for await(const frame of c.events(op,Number(after)))frames.push(frame)
+                    if(after==='0')throw new Error('missing deadline')
+                  }catch(err){
+                    if(after!=='0'||!/Stream deadline.*after=1/.test(err.message))throw err
+                  }
+                  console.log(JSON.stringify(frames))
+                }
+                """, action, op or '', str(after)]
+            return json.loads(subprocess.check_output(cmd, env=self.env, timeout=8))
+        timed = action == 'events' and not after
+        if kind == 'cli':
+            args = ['start', self.box, 'pwd'] if action == 'start' else [action, op]
+            if action == 'events':
+                args.extend(['--after', str(after)])
+            child = subprocess.run([sys.executable, '-B', 'clients/vander.py', *args],
+                                   env=self.env, capture_output=True, timeout=8)
+            self.assertEqual(child.returncode, (124 if timed else 130) if action == 'events' else 0,
+                             child.stderr)
+            if timed:
+                self.assertEqual(json.loads(child.stderr)['code'], 'DEADLINE')
+                self.assertIn(b'after=1', child.stderr)
+            value = json.loads(child.stdout)
+            return [value] if action == 'events' else value
+        args = dict(command='pwd') if action == 'start' else dict(operation=op)
+        if action == 'events':
+            args.update(after=after)
+        request = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(
+            name=action, arguments=args, _meta=dict(progressToken='wire')))
+        raw = subprocess.check_output([sys.executable, '-B', 'clients/mcp_stdio.py'], env=self.env,
+                                      input=(json.dumps(request)+'\n').encode(), timeout=8)
+        *progress, reply = map(json.loads, raw.splitlines())
+        value = json.loads(reply['result']['content'][0]['text'])
+        if timed:
+            self.assertTrue(reply['result']['isError'])
+            self.assertEqual(value['code'], 'DEADLINE')
+            self.assertIn('after=1', value['error'])
+            self.assertEqual(value['partial'], [json.loads(event['params']['message']) for event in progress])
+            return value['partial']
+        return value
+
+    def test_lost_ack_and_stream_deadline(self):
+        for kind in ('python', 'typescript', 'cli', 'mcp'):
+            with self.subTest(client=kind):
+                self.server.attempts.clear()
+                self.server.closed.clear()
+                op = self.exercise(kind, 'start')['id']
+                first, second = self.server.attempts
+                self.assertEqual(first, second)
+                self.assertEqual(first[1:], ('"1"', 202, op))
+                with self.service.tx() as db:
+                    self.assertEqual(db.execute("SELECT count(*) n FROM jobs WHERE state='queued'").fetchone()['n'], 1)
+                    jobs.append(db, op, 'stdout', 'partial')
+                started = time.monotonic()
+                frames = self.exercise(kind, 'events', op)
+                self.assertGreaterEqual(time.monotonic() - started, .45)
+                self.assertLess(time.monotonic() - started, 4)
+                self.assertEqual([(f['seq'], f['data']) for f in frames], [(1, 'partial')])
+                self.assertTrue(self.server.closed.wait(1), 'server still tailing disconnected stream')
+                self.assertEqual(self.client.poll(op)['status'], 'pending')
+                result = self.exercise(kind, 'cancel', op)
+                self.assertEqual(result['error'], 'CANCELLED')
+                self.assertEqual(self.client.poll(op), result)
+                resumed = self.exercise(kind, 'events', op, after=1)
+                self.assertEqual([(f['seq'], f['channel']) for f in resumed], [(2, 'cancelled')])

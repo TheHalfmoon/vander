@@ -16,13 +16,23 @@ class Clients(unittest.TestCase):
         c.stop.assert_called_once_with("b")
 
     def test_frames(self):
-        lines = [b"data: " + json.dumps(dict(seq=i, channel=channel)).encode()
+        lines = [b"data: " + json.dumps(dict(seq=i, channel=channel, data="", exit_code=0 if i == 2 else None)).encode()
                  for i, channel in [(1, "stdout"), (1, "stdout"), (2, "exit")]]
+        lines = [line for item in lines for line in (item + b"\n", b"\n")]
         self.assertEqual(len(list(frames(lines))), 2)
+        with self.assertRaisesRegex(RuntimeError, "Missing terminal event"):
+            list(frames(lines[:-1]))
         with self.assertRaises(RuntimeError):
-            list(frames(lines[2:]))
+            list(frames(lines[4:]))
         with self.assertRaises(RuntimeError):
             list(frames(lines[:1]))
+
+    def test_bad_frame(self):
+        for item in (dict(seq=1, channel='exit', exit_code=None, data=''),
+                     dict(seq=1, channel='bogus', exit_code=0, data=''),
+                     dict(seq=True, channel='exit', exit_code=0, data='')):
+            with self.assertRaisesRegex(RuntimeError, 'Invalid stream frame'):
+                list(frames([b'data: ' + json.dumps(item).encode() + b'\n', b'\n']))
 
     def test_compatibility(self):
         for provider, field in (("e2b", "template"), ("daytona", "snapshot")):
@@ -61,6 +71,31 @@ class Clients(unittest.TestCase):
         for name in ("tree", "samples"):
             invoke(c, "b", name, {})
             getattr(c, name).assert_called_once_with("b")
+
+    def test_mcp_replay_and_interruption(self):
+        c = Mock()
+        start = dict(command="pwd", key="stable", revision=3)
+        invoke(c, "b", "start", start)
+        c.start.assert_called_once_with("b", ["pwd"], timeout_s=5, key="stable", revision=3)
+        for bad in (dict(command="pwd", key="abc"), dict(start, key=""), dict(start, revision=True)):
+            with self.assertRaises(ValueError):
+                invoke(c, "b", "start", bad)
+        c.poll.return_value = dict(id="op", resource="b")
+        invoke(c, "b", "cancel", dict(operation="op", key="cancel"))
+        c.cancel.assert_called_once_with("op", key="cancel")
+        invoke(c, "b", "stop", dict(key="stop"))
+        c.stop.assert_called_once_with("b", key="stop")
+        frame = dict(seq=1, channel="stdout", data="before disconnect", exit_code=None)
+
+        def broken():
+            yield frame
+            raise TimeoutError("Stream deadline, operation=op after=1")
+
+        for name, args in (("events", dict(operation="op", after=0)), ("run", dict(command="pwd"))):
+            getattr(c, name).return_value = broken()
+            reply = dispatch(c, "b", dict(method="tools/call", params=dict(name=name, arguments=args)))
+            self.assertTrue(reply["isError"])
+            self.assertEqual(json.loads(reply["content"][0]["text"])["partial"], [frame])
 
     def test_operation_failure(self):
         c = Client("fixture")
@@ -137,6 +172,18 @@ class Retry(unittest.TestCase):
             with self.assertRaisesRegex(TimeoutError,'deadline'):
                 Client('test').system()
             self.assertEqual(factory.call_count,1)
+
+    def test_invalid_delay(self):
+        from unittest.mock import patch
+        from vander import APIError
+        response = Mock(status=429)
+        response.getheader.return_value = '0.1'
+        response.read.return_value = b'{"code":"RATE_LIMIT"}'
+        with patch('vander.http.client.HTTPConnection') as factory:
+            factory.return_value.getresponse.return_value = response
+            with self.assertRaisesRegex(APIError, '429 RATE_LIMIT'):
+                Client('test').system()
+            self.assertEqual(factory.call_count, 1)
 
     def test_retry(self):
         from unittest.mock import patch

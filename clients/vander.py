@@ -30,10 +30,25 @@ def identifier(value):
 
 
 def frames(lines, after=0):
+    pending = None
     for line in lines:
-        if not line.startswith(b"data:"):
+        if len(line) > 1_048_576:
+            raise RuntimeError("Oversized stream frame")
+        if line.startswith(b"data:"):
+            if pending is not None:
+                raise RuntimeError("Invalid stream envelope")
+            pending = line[5:]
             continue
-        item = json.loads(line[5:])
+        if line not in (b"\n", b"\r\n") or pending is None:
+            continue
+        item = json.loads(pending)
+        pending = None
+        if (type(item) is not dict or set(item) != {"seq", "channel", "data", "exit_code"}
+                or type(item["seq"]) is not int or not 1 <= item["seq"] <= 2**53 - 1
+                or item["channel"] not in ("stdout", "stderr", "exit", "timeout", "cancelled")
+                or type(item["data"]) is not str or type(item["exit_code"]) not in (int, type(None))
+                or item["channel"] == "exit" and item["exit_code"] is None):
+            raise RuntimeError("Invalid stream frame")
         if item["seq"] <= after:
             continue
         if item["seq"] != after + 1:
@@ -59,7 +74,12 @@ def translate(provider, params, *, task, budget_u):
 
 
 class Client:
-    def __init__(self, key=None, endpoint=None):
+    def __init__(self, key=None, endpoint=None, *, deadline_ms=None):
+        if deadline_ms is None:
+            deadline_ms = int(os.getenv("VANDER_DEADLINE_MS", "30000"))
+        if type(deadline_ms) is not int or not 1 <= deadline_ms <= 2**31 - 1:
+            raise ValueError("Invalid transport deadline")
+        self.deadline_s = deadline_ms / 1000
         self._key = key or os.environ["VANDER_KEY"]
         url = urlsplit(endpoint or os.getenv("VANDER_URL", "http://127.0.0.1:8787"))
         if (url.scheme != "http" or url.hostname != "127.0.0.1" or url.username is not None
@@ -68,7 +88,7 @@ class Client:
         self.port = url.port or 80
 
     @contextmanager
-    def _open(self, method, path, body=None, key=None, revision=None):
+    def _open(self, method, path, body=None, key=None, revision=None, deadline=None):
         headers = {"Authorization": "Bearer " + self._key}
         if method != "GET":
             key = key or uuid.uuid4().hex
@@ -79,7 +99,8 @@ class Client:
         if body is not None:
             payload = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
-        deadline = time.monotonic() + 30
+        if deadline is None:
+            deadline = time.monotonic() + self.deadline_s
         for attempt in range(3):
             left = deadline - time.monotonic()
             if left <= 0:
@@ -103,6 +124,8 @@ class Client:
                 response = conn.getresponse()
                 if 200 <= response.status < 300:
                     if method == "GET" and path.partition("?")[0].endswith("/events"):
+                        if response.headers.get_content_type() != "text/event-stream":
+                            raise RuntimeError("Invalid stream media type")
                         value = response
                     else:
                         value = None if response.status == 204 else json.loads(response.read())
@@ -111,18 +134,22 @@ class Client:
                     sent = True
                     yield value
                     return
-                retry = response.getheader("Retry-After", "")
+                retry = response.getheader("Retry-After")
                 if (response.status not in (429, 503) or attempt == 2 or
-                        retry and (not retry.isascii() or not retry.isdigit() or len(retry)>2 or int(retry)>5)):
+                        retry is not None and (not retry.isascii() or not retry.isdigit() or len(retry)>2 or int(retry)>5)):
                     try:
                         detail = json.loads(response.read(65536))
                     except ValueError:
                         detail = {}
+                    if time.monotonic() >= deadline:
+                        break
                     raise APIError(response.status, detail if isinstance(detail, dict) else {}, key)
                 delay = float(retry or .2)
             except (OSError, http.client.HTTPException) as exc:
                 if sent:
                     raise
+                if time.monotonic() >= deadline:
+                    break
                 if attempt == 2:
                     raise ConnectionError(f"Ambiguous response, replay key={key}") from exc
             finally:
@@ -166,14 +193,15 @@ class Client:
         if poll_s is not None and not .025 <= poll_s <= 1:
             raise ValueError("Polling interval must be 25–1000 ms")
         started = time.monotonic()
-        deadline = started + timeout_s
+        deadline = started + min(timeout_s, self.deadline_s)
         original = op["id"], op["resource"]
         while op["status"] == "pending":
             if time.monotonic() >= deadline:
                 raise TimeoutError("Poll " + original[0])
             elapsed = time.monotonic() - started
-            time.sleep(poll_s or (.025 if elapsed < .075 else .075 if elapsed < 1 else .15))
-            op = self.poll(original[0])
+            delay = poll_s or (.025 if elapsed < .075 else .075 if elapsed < 1 else .15)
+            time.sleep(min(delay, max(0, deadline - time.monotonic())))
+            op = self.request("GET", "/operations/" + identifier(original[0]), deadline=deadline)
             if original != (op["id"], op["resource"]):
                 raise RuntimeError("Operation identity changed")
         if op["status"] != "succeeded":
@@ -236,8 +264,21 @@ class Client:
         if type(after) is not int or not 0 <= after <= 2**53 - 1:
             raise ValueError("Invalid stream cursor")
         path = f"/operations/{identifier(operation)}/events?after={int(after)}"
-        with self._open("GET", path) as response:
-            yield from frames(response, after)
+        deadline = time.monotonic() + self.deadline_s
+        try:
+            with self._open("GET", path, deadline=deadline) as response:
+                for frame in frames(iter(lambda: response.readline(1_048_577), b""), after):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError
+                    after = frame["seq"]
+                    yield frame
+        except APIError:
+            raise
+        except (RuntimeError, OSError, http.client.HTTPException, ValueError) as exc:
+            resume = f"operation={operation} after={after}"
+            if isinstance(exc, TimeoutError) or time.monotonic() >= deadline:
+                raise TimeoutError("Stream deadline, " + resume) from exc
+            raise ConnectionError("Stream interrupted, " + resume) from exc
 
     def start(self, box, argv, timeout_s=30, key=None, revision=None):
         """Submit once and retain the operation ID for streaming, replay and cancellation."""
@@ -278,6 +319,8 @@ def main():
             cmd.add_argument("path")
         if name == "write":
             cmd.add_argument("text")
+        if name == "stop":
+            cmd.add_argument("--key", help="Original idempotency ID for replay")
         if name in ("write", "start"):
             cmd.add_argument("--key", help="Original idempotency ID for replay")
             cmd.add_argument("--revision", type=int, help="Original sandbox revision")
@@ -288,6 +331,8 @@ def main():
     for name in ("poll", "cancel", "events"):
         cmd = sub.add_parser(name)
         cmd.add_argument("operation")
+        if name == "cancel":
+            cmd.add_argument("--key", help="Original idempotency ID for replay")
         if name == "events":
             cmd.add_argument("--after", type=int, default=0)
     options = vars(parser.parse_args())
@@ -323,6 +368,9 @@ if __name__ == "__main__":
         print(json.dumps(dict(status=exc.status, code=exc.code, request_id=exc.request_id,
                               idempotency_key=exc.idempotency_key)), file=sys.stderr)
         raise SystemExit(1)
+    except TimeoutError as exc:
+        print(json.dumps(dict(code="DEADLINE", error=str(exc))), file=sys.stderr)
+        raise SystemExit(124)
     except (RuntimeError, OSError, ValueError, KeyError, http.client.HTTPException) as exc:
         print(json.dumps(dict(error=str(exc))), file=sys.stderr)
         raise SystemExit(1)
