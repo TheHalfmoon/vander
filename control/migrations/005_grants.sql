@@ -25,6 +25,6 @@ UPDATE public.profile SET backend='pg-prepaid-v1/linux-dev' WHERE id=1;
 CREATE TABLE vander_prepaid.completions (
     id text PRIMARY KEY REFERENCES public.jobs(id), lease text NOT NULL,
     period text NOT NULL, cpu bigint NOT NULL, wall bigint NOT NULL,
-    peak bigint NOT NULL, stored bigint NOT NULL, code integer NOT NULL
+    peak bigint NOT NULL, stored bigint NOT NULL, code integer NOT NULL, stopping boolean NOT NULL
 );
 GRANT INSERT,SELECT ON vander_prepaid.completions TO vander_service;

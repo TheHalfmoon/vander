@@ -195,7 +195,7 @@ def execute(s, *, claimed=None, runner=None):
             # A delayed worker cannot attest its own disappearance after lease loss.
             if not j or j['state']=='quarantine' or not bound(db):
                 return True
-            if measured and j['state']=='launched':
+            if measured and j['state'] in ('launched','stopping'):
                 db.execute("UPDATE jobs SET state='quarantine',reason='MEASUREMENT_UNCONFIRMED' WHERE id=?",(oid,))
                 s.audit(db,'controller','measurement-unconfirmed',oid)
                 return True

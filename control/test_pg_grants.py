@@ -234,7 +234,23 @@ Crash(dsn,owner).request('POST',url+'/renew',token,None,key,'"1"')
         jobs.execute(self.service,runner=cancel)
         self.assertEqual(observed,[False,True])
         self.peer.sweep()
-        self.check(2,0,0)
+        self.check(2,0,1)
+        with self.service.tx() as db:
+            self.assertGreater(self.service.budget(db,'box/'+self.box)['spent'],0)
+
+    def test_revoke_before_recording(self):
+        from unittest.mock import patch
+        self.start()
+        oid = self.submit()
+        record = self.service.record_completion
+        def revoke(*args):
+            self.peer.request('DELETE','/v1/keys/'+self.actor['id'],self.owner,key=uid())
+            record(*args)
+        with patch.object(self.service,'record_completion',side_effect=revoke):
+            jobs.execute(self.service)
+        self.assertFalse(self.peer.post_completion(oid))
+        self.peer.sweep()
+        self.check(2,0,1)
 
     def test_stale_claim_never_launches(self):
         self.start()

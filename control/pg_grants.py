@@ -131,20 +131,23 @@ class PgRenewableService(RenewableService):
     def record_completion(self, oid, lease, stats, stored):
         """Commit measured work before attempting the financial transaction."""
         with self.job_tx(oid) as db:
-            j = db.execute("SELECT * FROM jobs WHERE id=? AND lease=? AND state='launched'",
+            j = db.execute("SELECT * FROM jobs WHERE id=? AND lease=? AND state IN ('launched','stopping')",
                            (oid,lease)).fetchone()
             now = int(self.clock())
-            need(jobs.valid(db,j,now),409,'FENCED')
+            # A revoked lease cannot authorize more execution. We must still
+            # retain completed usage for the command admitted under that lease.
+            need(j and now < j['deadline'],409,'FENCED')
             b = db.execute("SELECT * FROM boxes WHERE id=?",(j['box'],)).fetchone()
-            self.grant_deadline(db,b,j['actor'],now)
-            need(b['state']=='READY' and b['hold_day']==day(now),409,'EXPIRED')
+            grant = db.execute('SELECT * FROM active_grants WHERE box=?',(b['id'],)).fetchone()
+            need(grant and grant['actor']==j['actor'] and grant['issued']<=now<grant['deadline']
+                 and b['state'] in ('READY','STOPPING') and b['hold_day']==day(now),409,'EXPIRED')
             cpu,wall,peak,code = (stats[k] for k in ('cpu_us','wall_us','peak_kib','exit_code'))
             need(all(type(v) is int and 0<=v<=10**9 for v in (cpu,wall,peak,stored))
                  and wall and peak and type(code) is int and code in (0,65,124),503,'METER')
             need((self.units(cpu,((peak+1023)//1024)*wall)+DEN-1)//DEN<=self.hold,
                  503,'GRANT_EXCEEDED')
-            db.execute("INSERT INTO vander_prepaid.completions VALUES(?,?,?,?,?,?,?,?)",
-                       (oid,lease,b['hold_day'],cpu,wall,peak,stored,code))
+            db.execute("INSERT INTO vander_prepaid.completions VALUES(?,?,?,?,?,?,?,?,?)",
+                       (oid,lease,b['hold_day'],cpu,wall,peak,stored,code,j['state']=='stopping'))
             db.execute("UPDATE jobs SET state='quarantine',reason='SETTLEMENT_PENDING' WHERE id=?",(oid,))
             self.audit(db,'worker','measurement-recorded',oid)
 
@@ -168,7 +171,7 @@ class PgRenewableService(RenewableService):
             self.settle(db,b,oid,row['period'],row['cpu'],((row['peak']+1023)//1024)*row['wall'],'linux-dev')
             db.execute("UPDATE jobs SET state='succeeded',reason=NULL WHERE id=?",(oid,))
             jobs.append(db,oid,'timeout' if row['code']==124 else 'exit','',row['code'])
-            if (b['state']=='READY' and grant['issued']<=now<grant['deadline']
+            if (not row['stopping'] and b['state']=='READY' and grant['issued']<=now<grant['deadline']
                     and day(now)==row['period'] and jobs.valid(db,j,now)):
                 self.renew(db,b['id'],now)
                 db.execute("UPDATE boxes SET touched=? WHERE id=?",(now,b['id']))
