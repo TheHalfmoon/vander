@@ -101,5 +101,18 @@
     "remaining": "Qualify separate fence authority and resolve host trust boundary. Maintain quarantine without evidence.",
     "external_dependency": "Independent authority, physical host and external security review",
     "review_sha": "e689880ccd4278f91a3a79f11ca0c58d9b33034b"
+  },
+  "R031": {
+    "sha": "f99353ca7d34368d3d8b409e6f284c6866f699a1",
+    "evidence": "engineering/v7/native/matrix/README.md",
+    "review_evidence": "engineering/v7/native-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "A",
+    "remaining": "none",
+    "external_dependency": "none",
+    "review_sha": "a5af2af12ad2110d556d1c0270945099420995ce"
   }
 }
