@@ -27,7 +27,7 @@ GROUPS = {
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
-    "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
+    "runtime": "jailer.py jailer_test.py contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
     "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
@@ -90,9 +90,21 @@ def tracked():
     return files
 
 
+# These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
+ORIGINS = {
+    "runtime/upstream_LICENSE": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
+    "supply/firecracker/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "supply/firecracker/NOTICE": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2",
+    "supply/firecracker/contract.json": "6ff0bcf9766435728d60400ca1c30a8ba2429c55881b2bf63aa84f2f2dc9d868",
+    "supply/components.lock.json": "bd777c3ba6395983e3b56c2da5339c25280f9a168f89af97c75bd76d5de9fe09",
+    "lab/kernel.json": "b88663c79b24c1526e0086c1ab2884e829b7fcf79ff39faeb23992201a9533ef",
+}
+
+
 def validate(files):
     check(REQUIRED <= set(files) <= ALLOWED, "Missing or unexpected package member")
-    check(files["runtime/upstream_LICENSE"].strip(), "Empty upstream license")
+    for name, pin in ORIGINS.items():
+        check(hashlib.sha256(files.get(name, b"")).hexdigest() == pin, "Origin mismatch " + name)
     check(sum(map(len, files.values())) <= 16 << 20, "Oversized source package")
 
 
@@ -111,7 +123,7 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def install(package, dest, expected):
+def members(package, expected):
     with package.open("rb") as stream:
         data = stream.read(20 << 20)
     check(len(data) < 20 << 20 and hashlib.sha256(data).hexdigest() == expected, "Package digest mismatch")
@@ -121,6 +133,33 @@ def install(package, dest, expected):
         check(sum(e.file_size for e in z.infolist()) <= 16 << 20, "Size limit")
         files = {name: z.read(name) for name in names}
     validate(files)
+    return files
+
+
+def inventory(package, expected):
+    """Deterministic CycloneDX file inventory of a digest-verified development release."""
+    files = members(package, expected)
+    def hashes(value):
+        return [{"alg": "SHA-256", "content": value}]
+    components = []
+    for path, data in sorted(files.items()):
+        item = {"type": "file", "name": path, "bom-ref": "file:" + path,
+                "hashes": hashes(hashlib.sha256(data).hexdigest())}
+        if path.startswith("supply/firecracker/") and path != "supply/firecracker/README.md":
+            item["externalReferences"] = [{"type": "vcs", "url":
+                "https://github.com/firecracker-microvm/firecracker/tree/2877ca690fcb45557ec9322bd5cca36a5883d941"}]
+        if path in ("runtime/upstream_memory.py", "runtime/upstream_memory_test.py", "runtime/upstream_LICENSE"):
+            item["externalReferences"] = [{"type": "vcs", "url":
+                "https://github.com/e2b-dev/runtime/tree/c775685f83091842c5887ef5a14116efda6a157b"}]
+        components.append(item)
+    product = {"type": "application", "name": "Vander development cell",
+               "bom-ref": "sha256:" + expected, "version": expected, "hashes": hashes(expected)}
+    return {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+            "metadata": {"component": product}, "components": components}
+
+
+def install(package, dest, expected):
+    files = members(package, expected)
     dest.mkdir(mode=0o700)
     for name, data in files.items():
         path = dest / name
@@ -253,7 +292,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     cmd = parser.add_subparsers(dest="action", required=True)
     cmd.add_parser("bundle").add_argument("dest", type=Path)
-    for name in ["install", "backup", "restore"]:
+    for name in ["install", "backup", "restore", "inventory"]:
         p = cmd.add_parser(name)
         p.add_argument("source", type=Path)
         p.add_argument("dest", type=Path)
@@ -262,6 +301,12 @@ if __name__ == "__main__":
     a = parser.parse_args()
     if a.action == "bundle":
         bundle(tracked(), a.dest)
+    elif a.action == "inventory":
+        import json
+        report = inventory(a.source, a.digest)
+        with a.dest.open("x", encoding="utf8", newline="\n") as output:
+            json.dump(report, output, indent=2)
+            output.write("\n")
     elif a.action == "install":
         install(a.source, a.dest, a.digest)
     else:
