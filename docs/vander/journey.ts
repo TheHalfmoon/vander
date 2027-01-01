@@ -9,10 +9,11 @@ function run(fail=false) {
     assert.deepEqual([name,body],[action,expected])
     return response
   }
-  const key=call('issue',{project:'demo',scopes:['run','files','read','stop'],ttl_s:900})
+  const key=call('issue',{project:'demo',task:'demo-task',scopes:['run','files','read','stop'],ttl_s:900})
   assert(key.token)
   const spec={task:'demo-task',template:'python-v1',budget_u:50000,ttl_s:600}
   const op=call('create',spec)
+  let final
   try {
     assert.equal(call('poll').id,op.id)
     assert.equal(call('inspect').state,'READY')
@@ -20,8 +21,8 @@ function run(fail=false) {
     call('exec',{argv:['pip','install','--no-index','--find-links=/wheels','idna==3.10'],timeout_s:30})
     call('exec',{argv:['python','hello.py'],timeout_s:10})
     if (fail) {
-      rows.splice(0,rows.length-2)
-      rows[1][2]=JSON.parse(readFileSync(join(__dirname,'failure.json'),'utf8'))
+      rows.splice(0,rows.length-3)
+      rows[2][2]=JSON.parse(readFileSync(join(__dirname,'failure.json'),'utf8'))
       throw new Error('injected')
     }
     console.log(call('events').data.trim())
@@ -32,29 +33,42 @@ function run(fail=false) {
     call('resume')
     assert.equal(call('inspect').state,'READY')
   } finally {
-    const closed=new Map()
-    function stop(k='') {
-      if(!closed.has(k)) closed.set(k,call('terminate'))
-      return closed.get(k)
+    const requests=Array()
+    function mockDelete(k='') {
+      requests.push(k)
+      return call('terminate')
     }
-    stop('stop-b')
-    assert.equal(stop('stop-b').resource,op.resource)
-    assert.equal(closed.size,1)
+    const lost=mockDelete('stop-b')
+    const replay=mockDelete('stop-b')
+    assert.deepEqual(requests,['stop-b','stop-b'])
+    assert.deepEqual(lost,replay)
+    assert.equal(replay.resource,op.resource)
+    assert.equal(replay.status,'succeeded')
     const receipt=call('usage')
     assert(!rows.length && receipt.final && !receipt.held_u && receipt.spent_u<=spec.budget_u)
     assert.equal(receipt.spent_u,fail?28:114)
     assert(!fail || receipt.stored_mib_us===0)
+    final=receipt
     console.log('closed',receipt.spent_u)
   }
+  return final
 }
-run()
+const final=run()
 assert.throws(()=>run(true),/^Error: injected$/)
 console.log('injected failure cleaned')
 
 
 const bill=JSON.parse(readFileSync(join(__dirname,'receipt.json'),'utf8'))
+assert.equal(bill.task,'demo-task')
+assert.deepEqual(bill.attempts.map((a=Object())=>a.sandbox).sort(),['a','b'])
+const lines=bill.attempts.find((a=Object())=>a.sandbox==='b').periods
+for (const k of ['cpu_us','ram_mib_us','stored_mib_us','gross_u']) {
+  assert.equal(lines.reduce((t=0,x=Object())=>t+x[k],0),final[k==='gross_u'?'spent_u':k])
+}
+for(const a of bill.attempts) assert.equal(new Set(a.periods.map((x=Object())=>x.utc_day)).size,a.periods.length)
 let net=0,gross=0
-for(const x of bill.attempts) {
+assert.equal(new Set(bill.attempts[0].periods.map((x=Object())=>x.utc_day)).size,2)
+for(const attempt of bill.attempts) for(const x of attempt.periods) {
   const n=BigInt(x.cpu_us)*1024n*BigInt(bill.cpu_u_per_hour)+BigInt(x.ram_mib_us)*BigInt(bill.ram_u_per_gib_hour)
     +BigInt(x.stored_mib_us)*BigInt(bill.stored_u_per_gib_hour)
   assert.equal(n/3686400000000n,BigInt(x.gross_u+x.absorbed_u))
@@ -63,4 +77,4 @@ for(const x of bill.attempts) {
   gross+=x.gross_u
   net+=x.gross_u-x.refund_u
 }
-assert(net===bill.net_u && net===114 && gross<=bill.cap_u)
+assert(net===bill.net_u && net===114 && gross===170 && gross<=bill.cap_u)

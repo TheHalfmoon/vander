@@ -1,4 +1,4 @@
-"""Run offline with normal Python 3.11+ and Node 24. Fails without a runtime."""
+"""Run offline with normal Python 3.11+ and Node 22.18 LTS or Node 24+. Fails without a runtime."""
 import re,sys,subprocess,shutil
 from pathlib import Path
 from html.parser import HTMLParser
@@ -27,6 +27,12 @@ def validate_orders(w,r):
     assert ids=={x['order'] for x in r}
     assert {x['stage'] for x in w}=={'V'+str(i) for i in range(10)}
     assert all(isinstance(x['depends'],list) and set(x['depends'])<=ids for x in w)
+    list(TopologicalSorter({x['id']:x['depends'] for x in w}).static_order())
+    for order in w:
+        for package in re.findall(r'go test (.*?)(?= -run)',order['command']):
+            for token in package.split():
+                assert any(Path(f).parent.as_posix()==token.removeprefix('./') and f.endswith('_test.go')
+                           for f in order['paths']),(order['id'],token)
     by={o['id']:o for o in w}
     assert {'W01','W02','W08'}<=set(by['W04']['depends'])
     def span(k,upper):
@@ -34,7 +40,6 @@ def validate_orders(w,r):
         return float(o['effort'].split('–')[upper])+max((span(v,upper) for v in o['depends']),default=0)
     assert [[span(k,z) for z in (0,1)] for k in ['W06','W17','W10']]==[[23.5,38],[36.5,61],[41.5,69]]
     assert 'W17' in by['W10']['depends'] and 'W15' not in by['W18']['depends']
-    list(TopologicalSorter({x['id']:x['depends'] for x in w}).static_order())
     assert len({x['requirement'] for x in r})==len(r)
     for a in r:
         assert a['state'] in {'recorded','gate','planned','deferred'}
@@ -84,18 +89,24 @@ def wire():
                 assert any(p['name']=='Idempotency-Key' and p['required'] for p in op['parameters'])
             assert 'default' in op['responses']
             for b in [*op['responses'].values()]+([op['requestBody']] if 'requestBody' in op else []):
-                for obj in b['content'].values():
+                for obj in b.get('content',{}).values():
                     resolve(obj['schema'])
             ops[k]=op
     assert len(ops)==17
-    check(load('receipt'),defs['Receipt'])
+    bill=load('receipt')
+    check(bill,defs['Receipt'])
+    assert bill['task']==load('journey')[1][1]['task']==load('journey')[0][1]['task']
+    assert 'preview' not in defs['IssueKey']['properties']['scopes']['items']['enum']
+    assert len({x['sandbox'] for x in bill['attempts']})==len(bill['attempts'])
+    assert set(ops['revoke']['responses'])=={'204','default'}
+    assert defs['Create']['properties']['budget_u']['minimum']==140
     check(load('failure'),defs['Usage'])
     fail=load('failure')
     assert fail['spent_u']==int(charge(fail['cpu_us'],fail['ram_mib_us'],fail['stored_mib_us']))==28
     ttl=defs['Create']['properties']['ttl_s']['maximum']
     assert 1800<=ttl==3600<28800
     assert next(x for x in load('requirements') if x['id']=='R067')['order']=='W18'
-    assert ops['issue']['security']==ops['revoke']['security']==[{'ownerSession':[]}]
+    assert ops['issue']['security']==ops['grant']['security']==ops['revoke']['security']==[{'ownerSession':[]}]
     for k,body,out in load('journey'):
         op=ops[k]
         if body is not None:

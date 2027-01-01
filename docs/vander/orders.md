@@ -2,9 +2,9 @@
 
 Each order inherits the contract below. Estimates are engineer-days. V labels group features, dependencies determine order. All paths and commands are proposed except W00, W02 preflight and W16. Run from repository root.
 
-1. Check predecessor evidence and prerequisites. Reuse the [source decision](sources.md) for each dependency, no third-party import before W01. New control surfaces implement [wire](api.json) and [state and storage](architecture.md) contracts. No schema change unless named in the steps.
+1. Check predecessor evidence and prerequisites. Reuse the [source decision](sources.md) for each dependency, no third-party import before W01. New control surfaces implement [wire](api.json) and [state and storage](architecture.md) contracts. Schema changes are limited to named steps and listed migration files.
 2. Add the specified fixture first, observe the expected failure before implementing the sequence, then run the named check and W00. Use synthetic tenants, offline inputs, zero incremental spend, no secrets or external messages. Real infrastructure and customer steps require separate release authorization.
-3. Done means the owner files the tested SHA, profile, commands, raw fixture output, telemetry, cost, rollback rehearsal and independent sign-off against every mapped check. A blocked prerequisite leaves the order blocked. A successful W00 verifies planning artifacts only.
+3. Done means the owner files the tested SHA, profile, commands, raw fixture output, telemetry, cost, rollback rehearsal and independent sign-off against every mapped check. A blocked prerequisite leaves the order blocked. W00 checks the planning package only. Its delivery and review rows record release obligations, never prerequisites for local replay. A later engineering order must attach the corresponding implementation evidence. For each proposed Go check create the named Test function in the listed _test.go file of every selected package. Run with -v -count=1, require RUN and PASS for the named test in each package and reject skipped, cached, empty and no-test results. Inject the specified defect, observe failure, remove the mutation and rerun. For Node require a nonzero passing test count and the same negative control. For Python fixtures require explicit assertions. Apply numbered migrations only when their prerequisites are present. Keep parallel DDL independent and test a clean ordered install and forward recovery before integration.
 
 ## Dependency graph
 
@@ -137,8 +137,8 @@ Depends on [W00](#w00). Separate hardware evidence from estimates.
 Depends on [W00](#w00). Prevent cross-project and duplicate execution.
 
 - Start with api.json, Go standard library for mocks. Driver integration after W01.
-- Paths `go.mod`, `control/operations.go`, `control/operations_test.go`, `control/migrations/001_identity.sql`, `control/testdata/tenant.sql`
-- Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results.
+- Paths `go.mod`, `control/operations.go`, `control/operations_test.go`, `control/migrations/001_identity.sql`, `control/testdata/tenant.sql`, `go.sum`, `control/tenant.go`
+- Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results and synchronous owner revocation without a scoped key. Add go.sum only after dependency clearance.
 - Run `go test ./control -run TestOperation`
 - Duplicate → one ID, foreign task → 404, changed body → 409, non-owner key issuance → 403, lost key response → no secret replay.
 - Capture dedupe and scope denials.
@@ -158,7 +158,7 @@ Depends on [W00](#w00). Prevent cross-project and duplicate execution.
 Depends on [W01](#w01), [W02](#w02), [W03](#w03), [W08](#w08). Own one VM per authorized lifecycle.
 
 - Start with approved cell and signed template.
-- Paths `runtime/adapter.go`
+- Paths `runtime/adapter.go`, `runtime/lifecycle_test.go`, `control/migrations/002_lease.sql`
 - Bind Create/Inspect/Stop to lease and host rows, add prelaunch gate using synthetic grants, validate no-op, fence after lost ack.
 - Run `go test ./runtime -run TestLifecycle`
 - Lost ACK with VM running, claim crash and delayed start → recover launch_id once or fence without duplicate.
@@ -177,10 +177,10 @@ Depends on [W01](#w01), [W02](#w02), [W03](#w03), [W08](#w08). Own one VM per au
 Depends on [W03](#w03). Preserve the customer ceiling under contention.
 
 - Start with isolated PG18, race.sql.
-- Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`
+- Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`, `control/migrations/003_ledger.sql`
 - Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once.
 - Run `go test ./ledger -run TestCap`
-- 64 concurrent requests, duplicate event and period rollover → cap holds at all scopes.
+- Mixed 200/240 sandbox ceilings on shared 250 task → one 140 hold. Test subminimum, changed key, closed replay, UTC rollover, refund and denial.
 - Capture held, charged, waived, gap count.
 - Deadlock → retry bounded, disable admission on invariant failure, never roll back journal.
 
@@ -197,7 +197,7 @@ Depends on [W03](#w03). Preserve the customer ceiling under contention.
 Depends on [W04](#w04), [W05](#w05). Limit loss when control or clocks fail.
 
 - Start with dedicated cgroup and separate stop agent.
-- Paths `supervisor/watchdog.go`
+- Paths `supervisor/watchdog.go`, `supervisor/watchdog_test.go`
 - Persist highest grant, read counters and fsync WAL, enforce expiry independently, reconcile by boot and sequence.
 - Run `go test ./supervisor -run TestGrantExpiry`
 - Lost renewal and delayed spool → fenced by deadline, no extra customer debit.
@@ -216,7 +216,7 @@ Depends on [W04](#w04), [W05](#w05). Limit loss when control or clocks fail.
 Depends on [W06](#w06). Release memory without losing process state.
 
 - Start with sealed storage, nonce process.
-- Paths `runtime/sleep.go`
+- Paths `runtime/sleep.go`, `runtime/sleep_test.go`, `control/migrations/004_snapshot.sql`
 - Add snapshot and deletion rows, protect active jobs, freeze and persist, verify release, resume under new identity.
 - Run `go test ./runtime -run TestSleep`
 - Background lease, full disk and nonce restore → no premature sleep, no data loss on refusal, nonce retained.
@@ -235,7 +235,7 @@ Depends on [W06](#w06). Release memory without losing process state.
 Depends on [W01](#w01), [W02](#w02), [W03](#w03). Prevent access outside the task boundary.
 
 - Start with approved host, private lab networks, mock origin, go.mod from W03 day-one bootstrap. Use local policy fixtures only until W04.
-- Paths `edge/policy.go`, `edge/policy_test.go`, `edge/preboot.md`
+- Paths `edge/policy.go`, `edge/policy_test.go`, `edge/preboot.md`, `control/migrations/005_audit.sql`
 - Before first boot attest jail, deny rules, isolated listeners and no route to direct backend. Mock preview grants. W17 binds and qualifies preview with actual runtime.
 - Run `go test ./edge -run TestDeny`
 - Missing jail, private bind or deny evidence → no boot. Mock private target or stale preview → denied.
@@ -256,8 +256,8 @@ Depends on [W01](#w01), [W02](#w02), [W03](#w03). Prevent access outside the tas
 Depends on [W03](#w03). Minimize time to first verified outcome.
 
 - Start with journey.json and mock service.
-- Paths `clients/python/vander.py`, `clients/ts/index.ts`, `cmd/vander/main.go`, `console/src/App.tsx`
-- Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI and five views against mock. Keep later V4 features disabled.
+- Paths `clients/python/vander.py`, `clients/ts/index.ts`, `cmd/vander/main.go`, `console/src/App.tsx`, `clients/journey_test.go`, `clients/testdata/journey.json`
+- Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI and five views against mock. Keep later V4 features disabled and create Go black-box harness that runs both clients with journey fixtures.
 - Run `go test ./clients -run TestJourney`
 - Exit, timeout, expired cursor → equivalent error mapping and eventual receipt.
 - Capture first echo and cleanups.
@@ -277,7 +277,7 @@ Depends on [W03](#w03). Minimize time to first verified outcome.
 Depends on [W07](#w07), [W08](#w08), [W09](#w09), [W16](#w16), [W17](#w17). Measure repeated value within fixed exposure.
 
 - Start with release gates signed and new approval.
-- Paths `pilot/protocol.md`
+- Paths `pilot/protocol.md`, `pilot/rehearsal_test.go`
 - Enable only W17-qualified Python profile. Verify consent and simulated credit, rehearse shutdown, invite five only if approved, record repeat use.
 - Run `go test ./pilot -run TestRehearsal`
 - Synthetic declined card, disputed debit and two projects → suspended fairly, no paid effects.
@@ -296,7 +296,7 @@ Depends on [W07](#w07), [W08](#w08), [W09](#w09), [W16](#w16), [W17](#w17). Meas
 Depends on [W07](#w07), [W08](#w08), [W09](#w09). Delay sensitive capture until consent controls work.
 
 - Start with consent review and separate VM.
-- Paths `interactive/session.ts`
+- Paths `interactive/session.ts`, `interactive/session.test.ts`
 - Wrap Playwright, screenshot and stream with session grant. Add consented viewer takeover and audit controls.
 - Run `node --test interactive/session.test.ts`
 - Revoked or expired viewer → no input or playback.
@@ -315,7 +315,7 @@ Depends on [W07](#w07), [W08](#w08), [W09](#w09). Delay sensitive capture until 
 Depends on [W07](#w07), [W08](#w08). Prevent branch contamination and orphan charges.
 
 - Start with secret-free sealed snapshot.
-- Paths `runtime/fork.go`
+- Paths `runtime/fork.go`, `runtime/fork_test.go`, `control/migrations/006_edge.sql`
 - Add edge/ref rows, reserve each child, create private overlays, replay fixed seed, sweep unreachable children.
 - Run `go test ./runtime -run TestForkGC`
 - Parent cancellation and divergent sibling files → neither leaks nor corrupts surviving branch.
@@ -333,7 +333,7 @@ Depends on [W07](#w07), [W08](#w08). Prevent branch contamination and orphan cha
 Depends on [W07](#w07), [W08](#w08). Keep image risk away from the control plane.
 
 - Start with disposable builder and approved mirror.
-- Paths `build/attest.go`, `storage/volumes.go`
+- Paths `build/attest.go`, `storage/volumes.go`, `build/isolation_test.go`, `storage/isolation_test.go`, `control/migrations/007_volume.sql`
 - Build signed OCI manifest, scan dependencies, add volume lease, attach one writer and export on detach.
 - Run `go test ./build ./storage -run TestIsolation`
 - Unsigned layer and second mount → refused before access.
@@ -351,7 +351,7 @@ Depends on [W07](#w07), [W08](#w08). Keep image risk away from the control plane
 Depends on [W07](#w07), [W08](#w08), [W16](#w16). Avoid buying capacity before measured demand.
 
 - Start with measured capacity, three eligible cells and funding decision.
-- Paths `fleet/cells.go`
+- Paths `fleet/cells.go`, `fleet/drain_test.go`
 - Register profiles, fair queue, CAS leases, drain, test lost cell and restore sealed copies.
 - Run `go test ./fleet -run TestDrain`
 - One lost host during rolling update → no double placement or over-admission.
@@ -370,7 +370,7 @@ Depends on [W07](#w07), [W08](#w08), [W16](#w16). Avoid buying capacity before m
 Depends on [W08](#w08), [W09](#w09), [W13](#w13). Require a supportable disconnected recovery path.
 
 - Start with rights cleared, customer key policy, disconnected lab.
-- Paths `distribution/offline.go`
+- Paths `distribution/offline.go`, `distribution/offline_test.go`
 - Add policy bundle, SSO role mapping and audit export, private routes, BYOC bootstrap, signed offline patch and restore drill.
 - Run `go test ./distribution -run TestDisconnected`
 - Expired signature, lost key and deleted record → fail closed, no resurrected data.
@@ -433,7 +433,7 @@ Depends on [W07](#w07), [W08](#w08), [W09](#w09). Prevent simulator results bein
 Depends on [W10](#w10), [W14](#w14), [W17](#w17). Require a legal, economic and operational case for each market.
 
 - Start with signed hosted recovery and common gates, new explicit authorization and pilot evidence. W15 only for private or offline offerings and mature R067 before launch.
-- Paths `release/decision.md`
+- Paths `release/decision.md`, `release/region_test.go`
 - Verify cohort economics and comparators, qualify each enabled V5–V7 path, obtain legal and operational sign-off, schedule reversible canary.
 - Run `go test ./release -run TestRegion`
 - Foreign support route or missing processor reconciliation → regional hold.
@@ -454,7 +454,7 @@ Depends on [W10](#w10), [W14](#w14), [W17](#w17). Require a legal, economic and 
 Depends on [W09](#w09), [W01](#w01). Avoid implying behavioral equivalence from matching names.
 
 - Start with approved SDK versions and wire recordings.
-- Paths `clients/compat/matrix.json`
+- Paths `clients/compat/matrix.json`, `clients/compat/golden_test.go`
 - Map versions, reject unsupported actions, compare errors and cancellation in controlled mocks, publish limitations.
 - Run `go test ./clients/compat -run TestGolden`
 - Unsupported stop mapping and public preview → explicit unsupported response, no charge.

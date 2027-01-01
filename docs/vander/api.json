@@ -760,8 +760,8 @@
     "/v1/sandboxes/{box}/preview": {
       "post": {
         "operationId": "grant",
-        "summary": "grant · preview",
-        "x-scope": "preview",
+        "summary": "Issue viewer grant for the authenticated project owner only",
+        "x-scope": "owner",
         "parameters": [
           {
             "name": "box",
@@ -822,7 +822,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
       }
     },
     "/v1/keys/{key}": {
@@ -854,16 +859,6 @@
           }
         ],
         "responses": {
-          "202": {
-            "description": "Operation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Operation"
-                }
-              }
-            }
-          },
           "default": {
             "description": "Error",
             "content": {
@@ -873,9 +868,13 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "Revoked synchronously across admission points. Replay returns 204 after fresh owner authorization. No operation polling."
           }
         },
-        "x-scope": "owner"
+        "x-scope": "owner",
+        "summary": "Revoke project key after owner MFA, fail closed on uncertain propagation"
       }
     },
     "/v1/tasks/{task}/receipt": {
@@ -936,7 +935,6 @@
                 "files",
                 "read",
                 "stop",
-                "preview",
                 "fork"
               ]
             },
@@ -947,12 +945,18 @@
             "type": "integer",
             "minimum": 60,
             "maximum": 86400
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing task in the project. The server derives the only allowed agent from its immutable parent."
           }
         },
         "required": [
           "project",
           "scopes",
-          "ttl_s"
+          "ttl_s",
+          "task"
         ],
         "additionalProperties": false
       },
@@ -990,7 +994,9 @@
           },
           "budget_u": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 140,
+            "maximum": 1000000,
+            "description": "Immutable per-sandbox micro-USD ceiling. Must fit the provisioned task limit. Authorize first 140 only at pilot tariff. Never changes the task cap."
           },
           "ttl_s": {
             "type": "integer",
@@ -1280,44 +1286,63 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "cpu_us": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "ram_mib_us": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "stored_mib_us": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "gross_u": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "refund_u": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "absorbed_u": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "residual": {
-                  "type": "integer",
-                  "minimum": 0
+                "periods": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "cpu_us": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ram_mib_us": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "stored_mib_us": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "gross_u": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "refund_u": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "absorbed_u": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "residual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "utc_day": {
+                        "type": "string",
+                        "format": "date",
+                        "minLength": 10
+                      }
+                    },
+                    "required": [
+                      "cpu_us",
+                      "ram_mib_us",
+                      "stored_mib_us",
+                      "gross_u",
+                      "refund_u",
+                      "absorbed_u",
+                      "residual",
+                      "utc_day"
+                    ]
+                  },
+                  "minItems": 1
                 }
               },
               "required": [
                 "sandbox",
-                "cpu_us",
-                "ram_mib_us",
-                "stored_mib_us",
-                "gross_u",
-                "refund_u",
-                "absorbed_u",
-                "residual"
+                "periods"
               ],
               "additionalProperties": false
             },
@@ -1329,7 +1354,8 @@
           },
           "cap_u": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Server-issued task ceiling. Never the sum of sandbox ceilings."
           }
         },
         "required": [

@@ -33,3 +33,19 @@ All four identified stock Firecracker plus jailer as the strongest rival. Retain
 ## Evidence boundaries
 
 Recorded checks include a real isolated PostgreSQL 18 race, eight Python tests, two offline client replays, a self-test of latency statistics, OpenAPI 3.1 schema (2025-09-15), offline Edge at widths 1280/390/320 in both languages and eight negative validation mutations. No live service, VM performance, production settlement, independent security certification, presale evidence or customer tests. Risks remain the pinned VMM, measured watchdog and side channels, provider policy, regional privacy, failover and negative unit economics. Planning and engineering conditional on review. Pilot and commercial HOLD.
+
+
+## Round two
+
+[Candidate 48e798d](https://github.com/TheHalfmoon/vander/commit/48e798d94b89993a73975c35c56ae4af884cbf76) · 34 tracked text files. Four new independent contexts with the same assignments, standards and criteria. All completed. F ran W00 from a new GitHub clone and reported a clean tree. Principal repeated W00 from a separate readback on Windows and Linux. All ten additional panel findings were Major and accepted. Reviewed changes follow.
+
+|ID and scope|Failure in candidate|Correction and retest|
+|---|---|---|
+|P-2-1, R-2-3 · R028/029|api.json 828–864. Lost first key made polling revocation impossible.|Owner MFA and synchronous 204, deny until confirmed. W03 lost-first-key sequence, no scoped token.|
+|P-2-2, F-2-2 · R033/044|product.md 66, journey.py 32–66. Cross-day rounding, weak identity checks and local-only retry.|One line per UTC day per sandbox. Two DELETE fixture exchanges. Validate unique identities and final usage. Both clients reject wrong task, duplicate sandbox, duplicate day, changed gross and mismatched replay ID.|
+|R-2-1, F-2-3 · R004/030/036/044/047|orders.md 161–280. Named checks could pass with no tests.|Explicit test and migration paths, package harnesses, require per-package named test events and failing negative control. Offline validator checks Go fixture destinations.|
+|R-2-2, F-2-1 · R027/029/032/033|api.json 991–1005, handoff.md 21. Ambiguous task vs sandbox cap.|Separate immutable task and sandbox limits. W03 and W05 use 140 µUSD initial hold, 250 shared contention case and changed-key conflict.|
+|T-2-1 · R028/029|api.json 923–958. No key to agent binding.|Issue against a task, derive agent, test same-project sibling denial on replay and receipts.|
+|T-2-2 · R041|api.json 760–825. Preview scope contradicted owner-only policy.|Remove delegated preview, require owner MFA and bound one-use viewer challenge. W17 must test revocation.|
+
+The principal also moved cycle detection ahead of recursive timing estimates so a mutated cycle produces a graph diagnostic. Static contract checks cannot prove future service behavior. No open panel finding is considered closed solely because a command is named.

@@ -27,7 +27,7 @@ button:focus,select:focus,input:focus{outline:3px solid #379781}section,.box{bor
 <script>
 const $=k=>document.getElementById(k),D=JSON.parse($('data').textContent),d=D.decision
 let ar=false
-const t=(a,b)=>ar?b:a, money=v=>'<bdi dir="ltr">$'+(v/1e6).toFixed(3)+'</bdi>'
+const t=(a,b)=>ar?b:a, money=v=>'<bdi dir="ltr">'+(v<0?'−$':'$')+(Math.abs(v)/1e6).toFixed(3)+'</bdi>'
 const link=(url,label)=>'<a href="'+url+'">'+label+'</a>'
 const labels={recorded:['Documented','موثّق'],gate:['Evidence gate','يتطلب إثباتاً'],planned:['Planned','مخطط'],deferred:['Deferred','مؤجل']}
 function draw(){
