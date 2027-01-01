@@ -67,8 +67,10 @@ def populate(cache,fetch):
     with tarfile.open(cache/"source.tar.gz") as archive:
         member = archive.getmember("firecracker-"+LOCK["commit"]+"/Cargo.lock")
         ensure(member.isfile() and member.size < 1<<20,"lock format")
-        obtain(cache/"Cargo.lock",lock["checksums"][0]["checksumValue"],1<<20,
-               (lambda:io.BytesIO(archive.extractfile(member).read())) if fetch else None)
+        data = archive.extractfile(member).read()
+        expected = lock["checksums"][0]["checksumValue"]
+        ensure(hashlib.sha256(data).hexdigest()==expected,"source lock drift")
+        obtain(cache/"Cargo.lock",expected,1<<20,(lambda:io.BytesIO(data)) if fetch else None)
     crates = set()
     for package in packages:
         url = package["downloadLocation"]
