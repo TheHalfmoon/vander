@@ -229,6 +229,11 @@ class CellStream(unittest.TestCase):
                         with closing(g.db):
                             with self.assertRaises(PermissionError):
                                 g.enroll(vm.owner, box, peer["id"])
+                            for bad in (-1,26,False,1.0,"1",None):
+                                with self.assertRaises(ValueError):
+                                    stream(bad)
+                                self.assertFalse(g.sessions or g.tokens)
+                                g.select(g.operation)
                             with self.assertRaises(PermissionError), stream(2):
                                 self.fail()
                             with stream() as flow:
@@ -267,10 +272,19 @@ class CellStream(unittest.TestCase):
                                 with self.assertRaises(PermissionError):
                                     next(flow)
                                 self.assertEqual(flow.cursor, 1)
+                            with g.db:
+                                g.db.execute("UPDATE transfers SET used=0")
                             with stream() as flow:
+                                self.assertEqual(next(flow), b"tty ready\n")
+                                self.assertGreaterEqual(len(g._seen),2)
+                                used = g.db.execute("SELECT used FROM transfers").fetchone()[0]
+                                self.assertLess(used+FRAME,LIMIT)
                                 g.revoke(flow.w)
                                 with self.assertRaises(PermissionError):
                                     next(flow)
+                                self.assertEqual(flow.cursor,1)
+                                self.assertEqual(g.db.execute("SELECT used FROM transfers").fetchone()[0],used)
+                            self.assertFalse(g.sessions or g.tokens)
                             c.cancel(g.operation)
                             self.assertEqual(list(c.events(g.operation))[-1]["channel"], "cancelled")
                 finally:

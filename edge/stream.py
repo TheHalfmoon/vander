@@ -277,6 +277,14 @@ class TerminalPreview(Preview):
 
     def __init__(self, gateway, workload, viewer, *, after=0):
         if type(after) is not int or not 0 <= after <= 25:
+            principal = digest(viewer)
+            with gateway.lock:
+                registered = gateway.sessions.get(principal)
+                if registered and registered[0] == workload:
+                    gateway.sessions.pop(principal)
+                    gateway.tokens = {k:v for k,v in gateway.tokens.items() if v[1] != principal}
+                    with gateway.db:
+                        gateway._audit(workload, "invalid-cursor", False)
             raise ValueError("invalid cursor")
         super().__init__(gateway, workload, viewer, gateway.operation)
         self.cursor = after
