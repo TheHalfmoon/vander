@@ -1,4 +1,4 @@
-# R056 Â· Recovering a drained VM cell
+# R056 Ã‚Â· Recovering a drained VM cell
 
 The supported deletion target is the SHA-256 lookup digest of a revoked
 firecracker-dev credential. The controller stores a unique non-authenticating
@@ -69,3 +69,5 @@ credential erasure, an unrelated credential and a historical receipt check.
 The setup-only variant skips the populated guest journey.
 
 The signed local development drill with two sibling writes and two credential records passed on the Linux filesystem. The rehearsal archive 123df19d898778ecd3fd26ce4bac9e7c206684d02e36d6e671a1a8f5ae55f708 produced 27 samples, 15 micro-USD before restore, four terminated boxes after new work, a signed return to compatible code and clean removal. This was a precommit rehearsal.
+
+The initial development ledger format was never released. Rebuild fixtures with a labeled genesis digest. Historical backups are unaffected. The current anchor must be kept outside the recovery domain. An empty ledger initialized with a later checkpoint value is rejected.

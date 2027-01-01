@@ -76,6 +76,16 @@ class Recovery(unittest.TestCase):
             self.restore(head)
         self.assertFalse(self.dest.exists())
 
+    def test_empty_authority_cannot_stand_in_for_later_checkpoint(self):
+        head = deletion.erase(self.db, self.ledger, self.seed, "target")
+        self.ledger = self.root / "empty"
+        deletion.initialize(self.ledger)
+        with closing(sqlite3.connect(self.ledger)) as db, db:
+            db.execute("INSERT OR REPLACE INTO origin VALUES(1,?)", (head,))
+        with self.assertRaisesRegex(ValueError, "head mismatch"):
+            self.restore(head)
+        self.assertFalse(self.dest.exists())
+
     def test_transaction_failure_and_active_credential(self):
         with patch.object(deletion, "_audit", side_effect=OSError):
             with self.assertRaises(OSError):

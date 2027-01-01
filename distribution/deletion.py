@@ -31,11 +31,18 @@ def initialize(path):
                 db.execute(f"""CREATE TRIGGER lock_{table}_{action} BEFORE {action} ON {table}
                                BEGIN SELECT RAISE(ABORT,'immutable'); END""")
         db.execute("INSERT INTO origin VALUES(1,?)", (seed,))
-    return seed
+    return _origin(seed)
+
+
+def _origin(seed):
+    require(type(seed) is str and len(seed) == 64 and all(x in "0123456789abcdef" for x in seed),
+            "Invalid deletion seed")
+    return hashlib.sha256(b"vander-deletion-origin-v1:" + seed.encode("ascii")).hexdigest()
 
 
 def _head(db):
-    head, = db.execute("SELECT seed FROM authority.origin WHERE id=1").fetchone()
+    seed, = db.execute("SELECT seed FROM authority.origin WHERE id=1").fetchone()
+    head = _origin(seed)
     for i, row in enumerate(db.execute(
             "SELECT n,credential,happened FROM authority.tombstones ORDER BY n"), 1):
         require(row[0] == i, "Deletion sequence gap")
