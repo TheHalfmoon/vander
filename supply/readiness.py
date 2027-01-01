@@ -52,7 +52,11 @@ def audit(fleet, incident_db, *, advisory, component, due_ns, now_ns):
     current, target, draining = db.execute("SELECT stable,target,draining FROM rollout").fetchone()
     states = dict(incident_db.execute("SELECT state,count(*) FROM incidents GROUP BY state"))
     holds = []
-    if target or draining or db.execute("SELECT 1 FROM versions WHERE digest<>?", (current,)).fetchone():
+    workers = set(db.execute("SELECT name,boot FROM workers WHERE draining=0"))
+    versions = list(db.execute("SELECT host,boot,owner,digest FROM versions"))
+    if (target or draining or not workers or workers != set(fleet.hosts)
+            or workers != {(host, boot) for host, boot, _, _ in versions}
+            or any(owner != op.owner or version != current for _, _, owner, version in versions)):
         holds.append("rollout")
     if not states or set(states) != {"reinstated"}:
         holds.append("incident-review")

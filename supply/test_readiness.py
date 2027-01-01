@@ -38,6 +38,13 @@ class PatchDrill(unittest.TestCase):
                 verify(record, bytes(64), public, checkpoint)
             with self.assertRaises(PermissionError):
                 verify(dict(record, production="go"), sig, public, checkpoint)
+            for sql in ("DELETE FROM versions WHERE host='b'", "DELETE FROM versions",
+                        "UPDATE versions SET owner='other'", "UPDATE versions SET boot='other' WHERE host='a'"):
+                fixture.d.db.execute("SAVEPOINT missing")
+                fixture.d.db.execute(sql)
+                self.assertIn("rollout", inspect()["rehearsal_holds"])
+                fixture.d.db.execute("ROLLBACK TO missing")
+                fixture.d.db.execute("RELEASE missing")
             fixture.d.db.execute("DELETE FROM fleet_events WHERE revision=3")
             with self.assertRaises(PermissionError):
                 inspect()
