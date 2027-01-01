@@ -222,7 +222,7 @@ class Cell:
                     pids=pids, result=result, timing_us=self.timings)
 
 
-def serve(assets, prebuilt=None):
+def serve(assets, prebuilt=None, announce=False):
     smoke.require(os.uname().machine == "x86_64" and os.getuid() != 0, "unprivileged x86_64 required")
     smoke.bounded_unit()
     smoke.require(shutil.disk_usage("/tmp").free > 768 * smoke.MIB, "disk space")
@@ -237,6 +237,8 @@ def serve(assets, prebuilt=None):
         prepare_us = smoke.elapsed(start)
         with smoke.sampling(scope, {}), ExitStack() as instances:
             cell = Cell(scope, root, instances)
+            if announce:
+                print('{"prepared":true}', flush=True)
             while True:
                 frame = sys.stdin.buffer.readline(8193)
                 if not frame:
@@ -263,8 +265,8 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, deadline)
     signal.alarm(53)
     try:
-        if len(sys.argv) == 3 + len(IMAGES) and sys.argv[1] == "--sealed":
-            serve(None, (sys.argv[2], tuple(map(int, sys.argv[3:]))))
+        if len(sys.argv) == 3 + len(IMAGES) and sys.argv[1] in ("--sealed", "--pre-stage"):
+            serve(None, (sys.argv[2], tuple(map(int, sys.argv[3:]))), sys.argv[1] == "--pre-stage")
         elif len(sys.argv) == 2:
             serve(Path(sys.argv[1]).resolve(strict=True))
         else:

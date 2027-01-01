@@ -46,14 +46,17 @@ def gone(boot,group):
         return False
 
 class Channel:
-    def __init__(self,assets):
+    def __init__(self,assets,*,announce=False):
+        if isinstance(assets,subprocess.Popen):
+            self.process=assets
+            return
         env={k:os.environ[k] for k in ('HOME','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS') if k in os.environ}
         env.update(PATH='/usr/bin:/bin',LANG='C.UTF-8')
         if isinstance(assets, Path):
             arguments, descriptors = [str(assets)], ()
         else:
             descriptors = tuple(assets.fds)
-            arguments = ['--sealed', assets.initrd_sha256, *map(str, descriptors)]
+            arguments = ['--pre-stage' if announce else '--sealed', assets.initrd_sha256, *map(str, descriptors)]
         self.process=subprocess.Popen(['/usr/bin/systemd-run','--quiet','--user','--scope',
             '-p','Delegate=yes','-p','RuntimeMaxSec=60s','-p','TimeoutStopSec=2s',
             '/usr/bin/python3','-B','-m','lab.cell',*arguments],env=env,cwd=ROOT,pass_fds=descriptors,
@@ -130,6 +133,7 @@ class MicroVM(Service):
         self.threads={}
         self.checkpoints={}
         self.guard=threading.Lock()
+        self.staged=None
         self.owner_fd=os.open(Path(path).resolve(),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
         try:
             fcntl.flock(self.owner_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -153,11 +157,56 @@ class MicroVM(Service):
     def close(self):
         self.shutdown.set()
         with self.guard:
+            self.discard_staged()
             active=list(self.threads.values())
         for thread in active:
             thread.join()
         self.template.close()
         os.close(self.owner_fd)
+
+    def discard_staged(self):
+        # Caller holds guard. No VM can exist until worker commits the binding.
+        if self.staged:
+            channel, _, timer = self.staged
+            self.staged = None
+            timer.cancel()
+            channel.close()
+
+    def pre_stage(self):
+        """Operator-only, one empty sidecar. No pre-boot, identity or guest bytes."""
+        with self.guard:
+            need(not self.shutdown.is_set() and self.staged is None and
+                 len(self.threads)<self.limits.workers,409,'STAGE_BUSY')
+            deadline = time.monotonic()+3
+            channel = Channel(self.template, announce=True)
+            try:
+                output = channel.process.stdout
+                need(select.select([output],[],[],3)[0] and
+                     output.readline(64)==b'{"prepared":true}\n',503,'STAGE_FAILED')
+                def expire():
+                    with self.guard:
+                        if self.staged and self.staged[0] is channel:
+                            self.discard_staged()
+                remaining = deadline-time.monotonic()
+                need(remaining>0 and not self.shutdown.is_set(),503,'STAGE_EXPIRED')
+                timer = threading.Timer(remaining,expire)
+                self.staged = channel, deadline, timer
+                timer.start()
+            except BaseException:
+                self.staged = None
+                channel.close()
+                raise
+
+    def next_channel(self):
+        with self.guard:
+            if self.staged:
+                channel, deadline, timer = self.staged
+                if time.monotonic()<deadline and channel.process.poll() is None:
+                    self.staged = None
+                    timer.cancel()
+                    return Channel(channel.process)
+                self.discard_staged()
+        return Channel(self.template)
 
     def grouped(self,db,clause,args):
         result=super().grouped(db,clause,args)
@@ -336,7 +385,7 @@ class MicroVM(Service):
     def worker(self,bid):
         channel=None
         try:
-            channel=Channel(self.template)
+            channel=self.next_channel()
             group=channel.bind()
             with self.tx() as db:
                 need(db.execute("UPDATE vm_sessions SET scope=? WHERE box=? AND scope IS NULL",(group,bid)).rowcount==1,409,'ALREADY_CLAIMED')

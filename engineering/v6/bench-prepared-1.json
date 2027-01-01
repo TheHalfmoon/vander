@@ -1,0 +1,856 @@
+{
+  "start": "2027-01-01T17:32:28.476314+00:00",
+  "mode": "prepared",
+  "requested": 6,
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "python": "3.14.4",
+  "cpus": 12,
+  "samples": [
+    {
+      "create_submit_us": 6218,
+      "boot_rpc_us": 1058496,
+      "boot_process_api_us": 29633,
+      "boot_configure_start_us": 127978,
+      "boot_kernel_to_ready_us": 496567,
+      "boot_tick_us": 51720,
+      "boot_ping_us": 3220,
+      "boot_prepare_us": 162987,
+      "boot_copy_us": 73765,
+      "boot_artifact_verify_us": 89167,
+      "create_wait_us": 1185721,
+      "create_ready_us": 1192003,
+      "write_us": 6636,
+      "first_submit_us": 5414,
+      "first_rpc_us": 4848,
+      "first_import_us": 1334,
+      "first_vsock_us": 2130,
+      "first_wait_us": 27947,
+      "first_stream_us": 2712,
+      "to_output_us": 1234778,
+      "pause_rpc_us": 546793,
+      "pause_quiesce_us": 1152,
+      "pause_save_us": 215854,
+      "pause_reap_us": 64553,
+      "pause_hash_us": 264383,
+      "pause_us": 643868,
+      "resume_rpc_us": 314008,
+      "resume_process_api_us": 23367,
+      "resume_verify_us": 247765,
+      "resume_load_us": 5253,
+      "resume_unpause_us": 1648,
+      "resume_tick_us": 30968,
+      "resume_discard_us": 48,
+      "resume_ping_us": 4120,
+      "resume_us": 402894,
+      "last_submit_us": 8280,
+      "last_rpc_us": 3591,
+      "last_import_us": 15,
+      "last_vsock_us": 2180,
+      "last_wait_us": 57609,
+      "last_stream_us": 3710,
+      "rewrite_us": 6579,
+      "second_submit_us": 7777,
+      "second_rpc_us": 8521,
+      "second_import_us": 13,
+      "second_vsock_us": 6983,
+      "second_wait_us": 64736,
+      "second_stream_us": 7292,
+      "stop_rpc_us": 125783,
+      "stop_reap_us": 64768,
+      "stop_us": 173046,
+      "usage_us": 3880,
+      "receipt_us": 3999,
+      "task_us": 2618650,
+      "client_thread_cpu_us": 61135,
+      "controller_and_client_cpu_us": 218126,
+      "http_calls": 63,
+      "http_us": 230294,
+      "request_us": 92115,
+      "sdk_transport_us": 138179,
+      "outside_http_us": 2388356,
+      "transactions": 89,
+      "open_lock_us": 30424,
+      "transaction_body_us": 76235,
+      "commit_close_us": 12387,
+      "vmm_cpu_us": 956553,
+      "peak_kib": 361548,
+      "snapshot_bytes": 268449007,
+      "spent_u": 7,
+      "ram_mib_us": 439389952,
+      "stored_mib_us": 107383852,
+      "boot_to_ping_us": 709118,
+      "resume_to_ping_us": 313169
+    },
+    {
+      "create_submit_us": 8451,
+      "boot_rpc_us": 830987,
+      "boot_process_api_us": 20984,
+      "boot_configure_start_us": 78189,
+      "boot_kernel_to_ready_us": 411711,
+      "boot_tick_us": 52909,
+      "boot_ping_us": 2593,
+      "boot_prepare_us": 99406,
+      "boot_copy_us": 30282,
+      "boot_artifact_verify_us": 69076,
+      "create_wait_us": 876822,
+      "create_ready_us": 885337,
+      "write_us": 6914,
+      "first_submit_us": 6985,
+      "first_rpc_us": 5943,
+      "first_import_us": 1963,
+      "first_vsock_us": 2181,
+      "first_wait_us": 65274,
+      "first_stream_us": 4423,
+      "to_output_us": 969018,
+      "pause_rpc_us": 571875,
+      "pause_quiesce_us": 3495,
+      "pause_save_us": 228111,
+      "pause_reap_us": 32903,
+      "pause_hash_us": 305982,
+      "pause_us": 642366,
+      "resume_rpc_us": 335251,
+      "resume_process_api_us": 21253,
+      "resume_verify_us": 267236,
+      "resume_load_us": 6002,
+      "resume_unpause_us": 1981,
+      "resume_tick_us": 31083,
+      "resume_discard_us": 42,
+      "resume_ping_us": 6724,
+      "resume_us": 409946,
+      "last_submit_us": 6571,
+      "last_rpc_us": 3668,
+      "last_import_us": 16,
+      "last_vsock_us": 2211,
+      "last_wait_us": 58223,
+      "last_stream_us": 3645,
+      "rewrite_us": 8189,
+      "second_submit_us": 6657,
+      "second_rpc_us": 14475,
+      "second_import_us": 16,
+      "second_vsock_us": 10431,
+      "second_wait_us": 62767,
+      "second_stream_us": 2958,
+      "stop_rpc_us": 171953,
+      "stop_reap_us": 114828,
+      "stop_us": 248998,
+      "usage_us": 3999,
+      "receipt_us": 3230,
+      "task_us": 2426738,
+      "client_thread_cpu_us": 66937,
+      "controller_and_client_cpu_us": 241443,
+      "http_calls": 62,
+      "http_us": 238113,
+      "request_us": 92263,
+      "sdk_transport_us": 145850,
+      "outside_http_us": 2188625,
+      "transactions": 87,
+      "open_lock_us": 34239,
+      "transaction_body_us": 81257,
+      "commit_close_us": 13715,
+      "vmm_cpu_us": 827092,
+      "peak_kib": 361528,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 412192256,
+      "stored_mib_us": 100956539,
+      "boot_to_ping_us": 566386,
+      "resume_to_ping_us": 334321
+    },
+    {
+      "create_submit_us": 6608,
+      "boot_rpc_us": 917927,
+      "boot_process_api_us": 31777,
+      "boot_configure_start_us": 39561,
+      "boot_kernel_to_ready_us": 494435,
+      "boot_tick_us": 51620,
+      "boot_ping_us": 1208,
+      "boot_prepare_us": 149256,
+      "boot_copy_us": 49616,
+      "boot_artifact_verify_us": 99591,
+      "create_wait_us": 1026218,
+      "create_ready_us": 1032885,
+      "write_us": 9832,
+      "first_submit_us": 10547,
+      "first_rpc_us": 7524,
+      "first_import_us": 2141,
+      "first_vsock_us": 3406,
+      "first_wait_us": 30565,
+      "first_stream_us": 4993,
+      "to_output_us": 1088944,
+      "pause_rpc_us": 637066,
+      "pause_quiesce_us": 3253,
+      "pause_save_us": 318269,
+      "pause_reap_us": 64688,
+      "pause_hash_us": 249451,
+      "pause_us": 731702,
+      "resume_rpc_us": 307403,
+      "resume_process_api_us": 29287,
+      "resume_verify_us": 231723,
+      "resume_load_us": 4716,
+      "resume_unpause_us": 2446,
+      "resume_tick_us": 31223,
+      "resume_discard_us": 70,
+      "resume_ping_us": 6551,
+      "resume_us": 405943,
+      "last_submit_us": 6772,
+      "last_rpc_us": 3314,
+      "last_import_us": 16,
+      "last_vsock_us": 2271,
+      "last_wait_us": 28609,
+      "last_stream_us": 4180,
+      "rewrite_us": 40039,
+      "second_submit_us": 8742,
+      "second_rpc_us": 5836,
+      "second_import_us": 10,
+      "second_vsock_us": 4538,
+      "second_wait_us": 58758,
+      "second_stream_us": 4022,
+      "stop_rpc_us": 126734,
+      "stop_reap_us": 64558,
+      "stop_us": 167986,
+      "usage_us": 3110,
+      "receipt_us": 2652,
+      "task_us": 2551615,
+      "client_thread_cpu_us": 97952,
+      "controller_and_client_cpu_us": 299524,
+      "http_calls": 62,
+      "http_us": 262839,
+      "request_us": 91689,
+      "sdk_transport_us": 171150,
+      "outside_http_us": 2288776,
+      "transactions": 88,
+      "open_lock_us": 33087,
+      "transaction_body_us": 79446,
+      "commit_close_us": 13201,
+      "vmm_cpu_us": 968482,
+      "peak_kib": 361272,
+      "snapshot_bytes": 268449007,
+      "spent_u": 7,
+      "ram_mib_us": 439922944,
+      "stored_mib_us": 106362020,
+      "boot_to_ping_us": 618601,
+      "resume_to_ping_us": 306016
+    },
+    {
+      "create_submit_us": 6814,
+      "boot_rpc_us": 940573,
+      "boot_process_api_us": 72031,
+      "boot_configure_start_us": 50199,
+      "boot_kernel_to_ready_us": 463216,
+      "boot_tick_us": 51612,
+      "boot_ping_us": 1736,
+      "boot_prepare_us": 120596,
+      "boot_copy_us": 50741,
+      "boot_artifact_verify_us": 69760,
+      "create_wait_us": 1020400,
+      "create_ready_us": 1027254,
+      "write_us": 4235,
+      "first_submit_us": 4411,
+      "first_rpc_us": 3131,
+      "first_import_us": 942,
+      "first_vsock_us": 1432,
+      "first_wait_us": 55096,
+      "first_stream_us": 2288,
+      "to_output_us": 1093325,
+      "pause_rpc_us": 529622,
+      "pause_quiesce_us": 1388,
+      "pause_save_us": 229006,
+      "pause_reap_us": 32448,
+      "pause_hash_us": 265702,
+      "pause_us": 634685,
+      "resume_rpc_us": 318221,
+      "resume_process_api_us": 23404,
+      "resume_verify_us": 239207,
+      "resume_load_us": 6562,
+      "resume_unpause_us": 2469,
+      "resume_tick_us": 41304,
+      "resume_discard_us": 40,
+      "resume_ping_us": 4086,
+      "resume_us": 407597,
+      "last_submit_us": 8972,
+      "last_rpc_us": 6532,
+      "last_import_us": 15,
+      "last_vsock_us": 3217,
+      "last_wait_us": 86724,
+      "last_stream_us": 4921,
+      "rewrite_us": 14469,
+      "second_submit_us": 19137,
+      "second_rpc_us": 4858,
+      "second_import_us": 9,
+      "second_vsock_us": 4046,
+      "second_wait_us": 55000,
+      "second_stream_us": 3187,
+      "stop_rpc_us": 166084,
+      "stop_reap_us": 64629,
+      "stop_us": 247681,
+      "usage_us": 5046,
+      "receipt_us": 4838,
+      "task_us": 2585806,
+      "client_thread_cpu_us": 62126,
+      "controller_and_client_cpu_us": 229591,
+      "http_calls": 65,
+      "http_us": 223961,
+      "request_us": 87105,
+      "sdk_transport_us": 136856,
+      "outside_http_us": 2361845,
+      "transactions": 93,
+      "open_lock_us": 34011,
+      "transaction_body_us": 78945,
+      "commit_close_us": 15135,
+      "vmm_cpu_us": 876746,
+      "peak_kib": 361532,
+      "snapshot_bytes": 268449007,
+      "spent_u": 7,
+      "ram_mib_us": 430779648,
+      "stored_mib_us": 109437796,
+      "boot_to_ping_us": 638794,
+      "resume_to_ping_us": 317072
+    },
+    {
+      "create_submit_us": 8041,
+      "boot_rpc_us": 979431,
+      "boot_process_api_us": 21341,
+      "boot_configure_start_us": 69129,
+      "boot_kernel_to_ready_us": 519888,
+      "boot_tick_us": 51569,
+      "boot_ping_us": 1512,
+      "boot_prepare_us": 179867,
+      "boot_copy_us": 56988,
+      "boot_artifact_verify_us": 122798,
+      "create_wait_us": 1030945,
+      "create_ready_us": 1039053,
+      "write_us": 6722,
+      "first_submit_us": 5519,
+      "first_rpc_us": 4964,
+      "first_import_us": 1560,
+      "first_vsock_us": 1990,
+      "first_wait_us": 54805,
+      "first_stream_us": 2506,
+      "to_output_us": 1108661,
+      "pause_rpc_us": 486179,
+      "pause_quiesce_us": 1481,
+      "pause_save_us": 208697,
+      "pause_reap_us": 32054,
+      "pause_hash_us": 243033,
+      "pause_us": 552900,
+      "resume_rpc_us": 321423,
+      "resume_process_api_us": 25721,
+      "resume_verify_us": 243816,
+      "resume_load_us": 4152,
+      "resume_unpause_us": 1121,
+      "resume_tick_us": 40959,
+      "resume_discard_us": 34,
+      "resume_ping_us": 4846,
+      "resume_us": 395611,
+      "last_submit_us": 3738,
+      "last_rpc_us": 2222,
+      "last_import_us": 10,
+      "last_vsock_us": 1448,
+      "last_wait_us": 54483,
+      "last_stream_us": 2046,
+      "rewrite_us": 3883,
+      "second_submit_us": 4673,
+      "second_rpc_us": 6793,
+      "second_import_us": 8,
+      "second_vsock_us": 5311,
+      "second_wait_us": 55425,
+      "second_stream_us": 2083,
+      "stop_rpc_us": 94437,
+      "stop_reap_us": 64102,
+      "stop_us": 164854,
+      "usage_us": 1866,
+      "receipt_us": 1981,
+      "task_us": 2352301,
+      "client_thread_cpu_us": 49919,
+      "controller_and_client_cpu_us": 180452,
+      "http_calls": 62,
+      "http_us": 167570,
+      "request_us": 63018,
+      "sdk_transport_us": 104552,
+      "outside_http_us": 2184731,
+      "transactions": 86,
+      "open_lock_us": 18334,
+      "transaction_body_us": 55386,
+      "commit_close_us": 8777,
+      "vmm_cpu_us": 864541,
+      "peak_kib": 361272,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 395644672,
+      "stored_mib_us": 96182507,
+      "boot_to_ping_us": 663439,
+      "resume_to_ping_us": 320649
+    },
+    {
+      "create_submit_us": 3464,
+      "boot_rpc_us": 860679,
+      "boot_process_api_us": 29418,
+      "boot_configure_start_us": 37710,
+      "boot_kernel_to_ready_us": 496981,
+      "boot_tick_us": 52030,
+      "boot_ping_us": 1920,
+      "boot_prepare_us": 102911,
+      "boot_copy_us": 34052,
+      "boot_artifact_verify_us": 68815,
+      "create_wait_us": 949592,
+      "create_ready_us": 953091,
+      "write_us": 6270,
+      "first_submit_us": 6436,
+      "first_rpc_us": 3893,
+      "first_import_us": 905,
+      "first_vsock_us": 1918,
+      "first_wait_us": 56402,
+      "first_stream_us": 2384,
+      "to_output_us": 1024664,
+      "pause_rpc_us": 431918,
+      "pause_quiesce_us": 1641,
+      "pause_save_us": 140324,
+      "pause_reap_us": 64372,
+      "pause_hash_us": 224723,
+      "pause_us": 478837,
+      "resume_rpc_us": 335451,
+      "resume_process_api_us": 35614,
+      "resume_verify_us": 235420,
+      "resume_load_us": 9381,
+      "resume_unpause_us": 3548,
+      "resume_tick_us": 41502,
+      "resume_discard_us": 66,
+      "resume_ping_us": 8484,
+      "resume_us": 399899,
+      "last_submit_us": 3987,
+      "last_rpc_us": 2112,
+      "last_import_us": 9,
+      "last_vsock_us": 1306,
+      "last_wait_us": 27715,
+      "last_stream_us": 3913,
+      "rewrite_us": 10273,
+      "second_submit_us": 9480,
+      "second_rpc_us": 7269,
+      "second_import_us": 42,
+      "second_vsock_us": 5537,
+      "second_wait_us": 31212,
+      "second_stream_us": 3471,
+      "stop_rpc_us": 115567,
+      "stop_reap_us": 64772,
+      "stop_us": 165913,
+      "usage_us": 2977,
+      "receipt_us": 4066,
+      "task_us": 2166556,
+      "client_thread_cpu_us": 52917,
+      "controller_and_client_cpu_us": 191281,
+      "http_calls": 58,
+      "http_us": 181543,
+      "request_us": 67115,
+      "sdk_transport_us": 114428,
+      "outside_http_us": 1985013,
+      "transactions": 82,
+      "open_lock_us": 19840,
+      "transaction_body_us": 57642,
+      "commit_close_us": 9136,
+      "vmm_cpu_us": 772137,
+      "peak_kib": 362296,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 371103488,
+      "stored_mib_us": 99685931,
+      "boot_to_ping_us": 618059,
+      "resume_to_ping_us": 334015
+    }
+  ],
+  "source": {
+    "control/microvm.py": "ed1b915998b427c7ec1699b97da5fe76206d567da70bcfcbe68096d48d048a30",
+    "lab/cell.py": "4fe8ef478165c21f460159fdcd1917746135de95d5bddcf59a39a60cb804c00a",
+    "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+    "clients/vander.py": "44a379e6face5cf34522f09fe7a9a35b2ece6f5c1e22744d0a4db3872c520417",
+    "engineering/v4/bench.py": "1df4bbd26bdf76b5c9528171d3c1eaf82759b1d1071ba87e54a2be9fee4a35ed",
+    "engineering/v6/bench.py": "fa9862aab8043938a25e33eee9276b73999eacd3a9f1e11ac55500b3db04cf26"
+  },
+  "startup_us": 1308218,
+  "template_us": 1260503,
+  "build_us": 1168896,
+  "initrd_sha256": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940",
+  "sealed_bytes": 78301800,
+  "summary": {
+    "create_submit_us": {
+      "p50": 6608,
+      "p95": 8451,
+      "p99": 8451
+    },
+    "boot_rpc_us": {
+      "p50": 917927,
+      "p95": 1058496,
+      "p99": 1058496
+    },
+    "boot_process_api_us": {
+      "p50": 29418,
+      "p95": 72031,
+      "p99": 72031
+    },
+    "boot_configure_start_us": {
+      "p50": 50199,
+      "p95": 127978,
+      "p99": 127978
+    },
+    "boot_kernel_to_ready_us": {
+      "p50": 494435,
+      "p95": 519888,
+      "p99": 519888
+    },
+    "boot_tick_us": {
+      "p50": 51620,
+      "p95": 52909,
+      "p99": 52909
+    },
+    "boot_ping_us": {
+      "p50": 1736,
+      "p95": 3220,
+      "p99": 3220
+    },
+    "boot_prepare_us": {
+      "p50": 120596,
+      "p95": 179867,
+      "p99": 179867
+    },
+    "boot_copy_us": {
+      "p50": 49616,
+      "p95": 73765,
+      "p99": 73765
+    },
+    "boot_artifact_verify_us": {
+      "p50": 69760,
+      "p95": 122798,
+      "p99": 122798
+    },
+    "create_wait_us": {
+      "p50": 1020400,
+      "p95": 1185721,
+      "p99": 1185721
+    },
+    "create_ready_us": {
+      "p50": 1027254,
+      "p95": 1192003,
+      "p99": 1192003
+    },
+    "write_us": {
+      "p50": 6636,
+      "p95": 9832,
+      "p99": 9832
+    },
+    "first_submit_us": {
+      "p50": 5519,
+      "p95": 10547,
+      "p99": 10547
+    },
+    "first_rpc_us": {
+      "p50": 4848,
+      "p95": 7524,
+      "p99": 7524
+    },
+    "first_import_us": {
+      "p50": 1334,
+      "p95": 2141,
+      "p99": 2141
+    },
+    "first_vsock_us": {
+      "p50": 1990,
+      "p95": 3406,
+      "p99": 3406
+    },
+    "first_wait_us": {
+      "p50": 54805,
+      "p95": 65274,
+      "p99": 65274
+    },
+    "first_stream_us": {
+      "p50": 2506,
+      "p95": 4993,
+      "p99": 4993
+    },
+    "to_output_us": {
+      "p50": 1088944,
+      "p95": 1234778,
+      "p99": 1234778
+    },
+    "pause_rpc_us": {
+      "p50": 529622,
+      "p95": 637066,
+      "p99": 637066
+    },
+    "pause_quiesce_us": {
+      "p50": 1481,
+      "p95": 3495,
+      "p99": 3495
+    },
+    "pause_save_us": {
+      "p50": 215854,
+      "p95": 318269,
+      "p99": 318269
+    },
+    "pause_reap_us": {
+      "p50": 32903,
+      "p95": 64688,
+      "p99": 64688
+    },
+    "pause_hash_us": {
+      "p50": 249451,
+      "p95": 305982,
+      "p99": 305982
+    },
+    "pause_us": {
+      "p50": 634685,
+      "p95": 731702,
+      "p99": 731702
+    },
+    "resume_rpc_us": {
+      "p50": 318221,
+      "p95": 335451,
+      "p99": 335451
+    },
+    "resume_process_api_us": {
+      "p50": 23404,
+      "p95": 35614,
+      "p99": 35614
+    },
+    "resume_verify_us": {
+      "p50": 239207,
+      "p95": 267236,
+      "p99": 267236
+    },
+    "resume_load_us": {
+      "p50": 5253,
+      "p95": 9381,
+      "p99": 9381
+    },
+    "resume_unpause_us": {
+      "p50": 1981,
+      "p95": 3548,
+      "p99": 3548
+    },
+    "resume_tick_us": {
+      "p50": 31223,
+      "p95": 41502,
+      "p99": 41502
+    },
+    "resume_discard_us": {
+      "p50": 42,
+      "p95": 70,
+      "p99": 70
+    },
+    "resume_ping_us": {
+      "p50": 4846,
+      "p95": 8484,
+      "p99": 8484
+    },
+    "resume_us": {
+      "p50": 402894,
+      "p95": 409946,
+      "p99": 409946
+    },
+    "last_submit_us": {
+      "p50": 6571,
+      "p95": 8972,
+      "p99": 8972
+    },
+    "last_rpc_us": {
+      "p50": 3314,
+      "p95": 6532,
+      "p99": 6532
+    },
+    "last_import_us": {
+      "p50": 15,
+      "p95": 16,
+      "p99": 16
+    },
+    "last_vsock_us": {
+      "p50": 2180,
+      "p95": 3217,
+      "p99": 3217
+    },
+    "last_wait_us": {
+      "p50": 54483,
+      "p95": 86724,
+      "p99": 86724
+    },
+    "last_stream_us": {
+      "p50": 3710,
+      "p95": 4921,
+      "p99": 4921
+    },
+    "rewrite_us": {
+      "p50": 8189,
+      "p95": 40039,
+      "p99": 40039
+    },
+    "second_submit_us": {
+      "p50": 7777,
+      "p95": 19137,
+      "p99": 19137
+    },
+    "second_rpc_us": {
+      "p50": 6793,
+      "p95": 14475,
+      "p99": 14475
+    },
+    "second_import_us": {
+      "p50": 10,
+      "p95": 42,
+      "p99": 42
+    },
+    "second_vsock_us": {
+      "p50": 5311,
+      "p95": 10431,
+      "p99": 10431
+    },
+    "second_wait_us": {
+      "p50": 55425,
+      "p95": 64736,
+      "p99": 64736
+    },
+    "second_stream_us": {
+      "p50": 3187,
+      "p95": 7292,
+      "p99": 7292
+    },
+    "stop_rpc_us": {
+      "p50": 125783,
+      "p95": 171953,
+      "p99": 171953
+    },
+    "stop_reap_us": {
+      "p50": 64629,
+      "p95": 114828,
+      "p99": 114828
+    },
+    "stop_us": {
+      "p50": 167986,
+      "p95": 248998,
+      "p99": 248998
+    },
+    "usage_us": {
+      "p50": 3110,
+      "p95": 5046,
+      "p99": 5046
+    },
+    "receipt_us": {
+      "p50": 3230,
+      "p95": 4838,
+      "p99": 4838
+    },
+    "task_us": {
+      "p50": 2426738,
+      "p95": 2618650,
+      "p99": 2618650
+    },
+    "client_thread_cpu_us": {
+      "p50": 61135,
+      "p95": 97952,
+      "p99": 97952
+    },
+    "controller_and_client_cpu_us": {
+      "p50": 218126,
+      "p95": 299524,
+      "p99": 299524
+    },
+    "http_calls": {
+      "p50": 62,
+      "p95": 65,
+      "p99": 65
+    },
+    "http_us": {
+      "p50": 223961,
+      "p95": 262839,
+      "p99": 262839
+    },
+    "request_us": {
+      "p50": 87105,
+      "p95": 92263,
+      "p99": 92263
+    },
+    "sdk_transport_us": {
+      "p50": 136856,
+      "p95": 171150,
+      "p99": 171150
+    },
+    "outside_http_us": {
+      "p50": 2188625,
+      "p95": 2388356,
+      "p99": 2388356
+    },
+    "transactions": {
+      "p50": 87,
+      "p95": 93,
+      "p99": 93
+    },
+    "open_lock_us": {
+      "p50": 30424,
+      "p95": 34239,
+      "p99": 34239
+    },
+    "transaction_body_us": {
+      "p50": 76235,
+      "p95": 81257,
+      "p99": 81257
+    },
+    "commit_close_us": {
+      "p50": 12387,
+      "p95": 15135,
+      "p99": 15135
+    },
+    "vmm_cpu_us": {
+      "p50": 864541,
+      "p95": 968482,
+      "p99": 968482
+    },
+    "peak_kib": {
+      "p50": 361528,
+      "p95": 362296,
+      "p99": 362296
+    },
+    "snapshot_bytes": {
+      "p50": 268449007,
+      "p95": 268449007,
+      "p99": 268449007
+    },
+    "spent_u": {
+      "p50": 6,
+      "p95": 7,
+      "p99": 7
+    },
+    "ram_mib_us": {
+      "p50": 412192256,
+      "p95": 439922944,
+      "p99": 439922944
+    },
+    "stored_mib_us": {
+      "p50": 100956539,
+      "p95": 109437796,
+      "p99": 109437796
+    },
+    "boot_to_ping_us": {
+      "p50": 618601,
+      "p95": 709118,
+      "p99": 709118
+    },
+    "resume_to_ping_us": {
+      "p50": 317072,
+      "p95": 334321,
+      "p99": 334321
+    }
+  },
+  "wall_us": 14724135,
+  "pacing_us": 0,
+  "tasks_per_min": 24.45,
+  "failures": 0,
+  "controller_sdk": {
+    "peak_rss_kib": 37600,
+    "cpu_s": 1.694523,
+    "input_blocks": 0,
+    "output_blocks": 0
+  },
+  "children": {
+    "peak_rss_kib": 99416,
+    "cpu_s": 10.877112,
+    "input_blocks": 152038,
+    "output_blocks": 0
+  }
+}
