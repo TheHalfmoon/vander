@@ -10,8 +10,17 @@ Use [V6 bootstrap](../v6/resume.md) and [PG18](../v6/pg.md) for local dependenci
 
 ## Active work
 
-Verified remote implementation checkpoint 9a29c9cc6fd2ec169fd792af1f517d2d2e794842. Current queue position follows R046. Next decision is R048. Outstanding decisions include R048 R049 R050 R051 R052 R053 R054 R055 R056 R066 R069 R071. Earlier partial work stays open in [the queue](closure.csv). Only W00 accepted. W03 engineering passed with external conditions.
+Verified implementation checkpoint 22d5419471e6e83bb59a9ecdee31001b2ad25246 on codex/vander-v7-sequential-closure. R071 is the last of 30 recorded decisions at 997dd74. R028 and R031 are accepted. R027 R029 R024 R030 R033 R069 need external qualification. W00 accepted and W03 conditional. The following engineering rows remain partial.
 
-R048 is implemented at this checkpoint. Run python -B -m unittest commercial.test_adapter commercial.test_webhook commercial.test_handoff and independently confirm refund replay against the provider statement before recording the decision. R049 follows.
+R023 R032 R036 R037 R038 R039 R040 R041 R042 R045 R046 R048 R049 R050 R051 R052 R053 R054 R055 R056 R066 R071
 
-Rebuild pinned inputs as described in [provenance](provenance.md). Use Node 24 and ordinary Ubuntu with user scopes. Review [installation](self-hosted.md), [results](acceptance.md), [independent findings](review.md) and [remaining dependencies](blockers.md). Re-run the affected fixture and its negative controls, commit implementation and review separately, update decisions.json and regenerate with python -B engineering/v7/check.py --build. Run the checker without --build before publishing. Preserve earlier [performance measurements](performance.md) separately.
+Read [installation](self-hosted.md), [results](acceptance.md), [reviews](review.md), [dependencies](blockers.md) and [next work](integration.md). The [queue](closure.csv) specifies implementation, review and external dependencies separately. Use the [pinned inputs](provenance.md) on ordinary Linux with user systemd scopes. Prefer Linux-native private storage to a mounted Windows tree. Do not change the production eligibility checks.
+
+The integration pass starts with R045, R065 and R071. Implement an explicit capability in the service and web console, connect the existing terminal transport and verify resize and cancel in both languages. Extend the isolated SDK bridge to real trusted guests with explicit semantic translations. Exercise the W17 evidence runner against missing and changed inputs. Then run from a new clone
+
+    export VANDER_CELL_ASSETS=$(realpath ../dev-assets)
+    python3 -B -m unittest -v control.test_microvm.Journey.test_restore_loss distribution.test_deletion supply.test_readiness
+    python3 -B distribution/accept_vm.py --assets "$VANDER_CELL_ASSETS" --desktop
+    python3 -B engineering/v7/check.py
+
+Use Node 24 for TypeScript. Run the affected negative and recovery tests and request focused independent review. Commit source and review evidence separately. Run python -B engineering/v7/check.py --build after updating decisions.json. Recheck the generated files without --build before publishing. Never infer qualification from the [pre-guardian timing cohort](performance.md).
