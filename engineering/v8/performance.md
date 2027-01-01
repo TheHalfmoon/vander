@@ -1,0 +1,3 @@
+# Measurement limits
+
+The [HTTP meter](meter.md) observed 739,426 microseconds of CPU with zero difference from the stop sample. The booked 5 micro-USD and shadow 6 differ by 20% relative to the booked amount. One rounded example cannot support billing equivalence or margin forecasts. [Delegation](jailer.md) recorded approximately 9 MB peak for each synthetic throttle process, not a guest memory estimate. The [wake tests](wake.md) measure correctness. Their suite duration is not a restoration latency. Preserve the [V7 baseline](../v7/performance.md) separately. No improved production latency or density target is certified.

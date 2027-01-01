@@ -76,5 +76,44 @@
     "classification": "C",
     "tests": "29 tests and live delegated denials with throttle and removal.",
     "remaining": "Implement and exercise the independent privileged guardian with two principals and delegated IO on an authorized host."
+  },
+  "R040": {
+    "sha": "37cb306c36ca3084e5fec87d942042506b913c7f",
+    "evidence": "engineering/v8/network.md",
+    "review_sha": "37cb306c36ca3084e5fec87d942042506b913c7f",
+    "review_evidence": "engineering/v8/review40.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "Four live network lease tests including audit failure and revocation.",
+    "remaining": "Guest data path, preboot proof and cross-tenant enforcement."
+  },
+  "R041": {
+    "sha": "33e4ca8836f39a4d567544d8aa12f038d51b7c6f",
+    "evidence": "engineering/v8/stream.md",
+    "review_sha": "33e4ca8836f39a4d567544d8aa12f038d51b7c6f",
+    "review_evidence": "engineering/v8/review41.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "11 stream tests and actual guest synthetic spent grant proof with four denials.",
+    "remaining": "Usable application secrets and snapshot controls, general ingress and production transport."
+  },
+  "R042": {
+    "sha": "ca01fedc273cef916f091008cd14cfe792d3df93",
+    "evidence": "engineering/v8/incidents.md",
+    "review_sha": "ca01fedc273cef916f091008cd14cfe792d3df93",
+    "review_evidence": "engineering/v8/review42.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "tests": "Large ledger interruption, mutation and restart. Real suspended sleeper, independent escalation, signed appeal and lost registration.",
+    "remaining": "Prove bounded convergence under sustained concurrent writes, broaden operational escalation coverage and validate large incident cohorts."
   }
 }
