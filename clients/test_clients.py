@@ -163,6 +163,15 @@ class QueueIntegration(unittest.TestCase):
                     thread.join()
 
 class Retry(unittest.TestCase):
+    def test_early_timer(self):
+        from unittest.mock import patch
+        from vander import _interrupt_at
+        with patch('vander.time.monotonic',side_effect=[1.75,1.875,2.0]), \
+                patch('vander.time.sleep') as sleep, patch('vander.socket.socket') as socket:
+            _interrupt_at(socket,2.0)
+            self.assertEqual([c.args for c in sleep.call_args_list],[(.25,),(.125,)])
+            socket.shutdown.assert_called_once()
+
     def test_deadline(self):
         from unittest.mock import patch
         response = Mock(status=503)

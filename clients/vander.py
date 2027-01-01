@@ -73,6 +73,17 @@ def translate(provider, params, *, task, budget_u):
     return dict(task=task, template=params[field], ttl_s=ttl, budget_u=budget_u)
 
 
+def _interrupt_at(sock, deadline):
+    # A platform timer may wake a clock tick early. Never turn our own deadline
+    # into an apparent peer disconnect with a different retry policy.
+    while (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(remaining)
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 class Client:
     def __init__(self, key=None, endpoint=None, *, deadline_ms=None):
         if deadline_ms is None:
@@ -112,12 +123,8 @@ class Client:
             try:
                 conn.connect()
                 # A peer sending a slow trickle must not reset the request deadline.
-                def interrupt(sock=conn.sock):
-                    try:
-                        sock.shutdown(socket.SHUT_RDWR)
-                    except OSError:
-                        pass
-                timer = threading.Timer(max(0, deadline - time.monotonic()), interrupt)
+                timer = threading.Timer(max(0, deadline - time.monotonic()), _interrupt_at,
+                                        args=(conn.sock, deadline))
                 timer.daemon = True
                 timer.start()
                 conn.request(method, "/v1" + path, payload, headers)
