@@ -128,7 +128,7 @@ def record(s,db,bid,action,r):
         need(cpu>=prev['cpu'] and elapsed>prev['elapsed'],503,'REGRESSION')
         interval=elapsed-prev['elapsed']
         need(interval<=15000000,503,'GAP')
-        ram=prev['ram']+(256*interval if prev['pids'] else 0)
+        ram=prev['ram']+(256*interval if prev['pids'] or action=='restart' else 0)
         storage=prev['storage']+((prev['size']+1048575)//1048576)*interval
     else:
         need(action=='boot' and pids>0,503,'NO_BASELINE')

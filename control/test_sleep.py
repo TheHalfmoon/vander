@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from clients.vander import Client
+from clients.vander import APIError, Client
 from .__main__ import Server
 from .store import uid
 from .evidence import archive
@@ -44,10 +44,16 @@ class Sleep(unittest.TestCase):
                 key = Client(self.owner,endpoint).issue("demo",task)["token"]
                 c = Client(key,endpoint)
                 box = c.wait(c.create(task,1000))["resource"]
-                s.protect(self.owner,task,box,7)
+                second = int(time.time())
+                with patch.object(s, 'clock', return_value=second+.99):
+                    self.assertEqual(s.protect(self.owner,task,box,1), second+2)
+                s.protect(self.owner,task,box,10)
                 c.write(box,"data.json","[20,-5]")
                 before = json.loads(list(c.run(box,["json-summary","data.json"]))[0]["data"])
                 with patch("lab.portable.fits",return_value=False), self.assertRaisesRegex(RuntimeError,"SNAPSHOT_SPACE"):
+                    c.pause(box)
+                with patch("lab.portable.save",side_effect=OSError(28,"disk full")), self.assertRaisesRegex(
+                        RuntimeError,"SNAPSHOT_SPACE"):
                     c.pause(box)
                 time.sleep(3)
                 self.assertEqual(c.inspect(box)["state"],"READY")
@@ -68,15 +74,27 @@ class Sleep(unittest.TestCase):
             with self.controller() as (s,endpoint):
                 c = Client(key,endpoint)
                 self.assertEqual(c.inspect(box)["state"],"PAUSED")
-                replay = uid()
+                # Lose the first wake after a durable claim. Preserve the same
+                # generation for an authorized retry only after fencing.
+                with patch("lab.portable.restore",side_effect=OSError("interrupted")):
+                    with self.assertRaisesRegex(RuntimeError,"WAKE_FAILED"):
+                        c.wait(c.start(box,["last-result"],2))
+                until = time.monotonic()+6
+                while box in s.threads and time.monotonic()<until:
+                    time.sleep(.05)
+                self.assertTrue(path.exists())
                 rev = c.inspect(box)["revision"]
-                def command(_):
-                    return Client(key,endpoint).request("POST","/sandboxes/"+box+"/commands",
-                        body=dict(argv=["last-result"],timeout_s=2),key=replay,revision=rev)
-                with ThreadPoolExecutor(3) as pool:
-                    ops = list(pool.map(command,range(3)))
-                self.assertEqual(ops,[ops[0]]*3)
-                c.wait(ops[0])
+                def competing(_):
+                    try:
+                        return Client(key,endpoint).request("POST","/sandboxes/"+box+"/commands",
+                            body=dict(argv=["last-result"],timeout_s=2),key=uid(),revision=rev)
+                    except APIError as error:
+                        self.assertIn(error.status,(409,412))
+                with ThreadPoolExecutor(4) as pool:
+                    ops = list(pool.map(competing,range(4)))
+                winners = [op for op in ops if op]
+                self.assertEqual(len(winners),1)
+                c.wait(winners[0])
                 after = json.loads(list(c.run(box,["last-result"]))[0]["data"])
                 self.assertEqual(before,after)
                 self.assertFalse(path.exists())
@@ -85,6 +103,13 @@ class Sleep(unittest.TestCase):
                 c.stop(box)
                 with s.tx() as db:
                     self.assertEqual(db.execute("SELECT count(*) FROM audit WHERE action='restored'").fetchone()[0],1)
+                    rows = db.execute("SELECT * FROM vm_samples ORDER BY n").fetchall()
+                    idx = next(i for i,r in enumerate(rows) if r["action"]=="restart")
+                    a,b = rows[idx-1:idx+1]
+                    dt = b["elapsed"]-a["elapsed"]
+                    self.assertEqual(b["ram"]-a["ram"],256*dt)
+                    self.assertEqual(b["storage"]-a["storage"],((row["size"]+1048575)//1048576)*dt)
+                    self.assertEqual(rows[-1]["storage"],b["storage"])
                 report = c.usage(box)
                 self.assertEqual(report["held_u"],0)
                 self.assertGreater(report["stored_mib_us"],0)

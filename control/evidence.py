@@ -52,7 +52,9 @@ def verify(statement,task,key):
         if prev:
             dt=sample['elapsed']-prev['elapsed']
             need(0<dt<=15000000 and sample['cpu']>=prev['cpu'] and sample['n']==prev['n']+1)
-            need(sample['ram']==prev['ram']+dt*(256 if prev['pids'] else 0))
+            if sample['action']=='restart':
+                need(not prev['pids'] and prev['size']>0 and sample['pids']>0 and sample['size']==0)
+            need(sample['ram']==prev['ram']+dt*(256 if prev['pids'] or sample['action']=='restart' else 0))
             need(sample['storage']==prev['storage']+dt*((prev['size']+1048575)//1048576))
             need(prev['action']!='stop')
         else:

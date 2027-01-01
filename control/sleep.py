@@ -1,5 +1,6 @@
 """Opt-in local persistent sleep. One private vault per locked development cell."""
 import hmac
+import math
 import json
 import os
 import sqlite3
@@ -56,7 +57,8 @@ class DurableVM(MicroVM):
         with self.tx() as db:
             b = self.getbox(db, bid, task)
             need(b["state"] == "READY" and not jobs.active(db, bid), 409, "BUSY")
-            until = min(b["expires"], int(self.clock()) + seconds)
+            now = self.clock()
+            until = min(b["expires"], math.ceil(now + seconds) if seconds else int(now))
             db.execute("INSERT OR REPLACE INTO activity VALUES(?,?)", (bid, until))
             self.audit(db, "scheduler", "activity/"+str(until), bid)
             return until
@@ -105,12 +107,12 @@ class DurableVM(MicroVM):
         db.execute("DELETE FROM activity WHERE box=?", (bid,))
         super().seal(db, bid)
 
-    def _advance(self, db, b, row, stop):
+    def _advance(self, db, b, row, stop, boot_us=0):
         # Bill logical encrypted bytes until wake or TTL. Never infer CPU during sleep.
         prev = latest(db, b["id"])
         need(prev["pids"] == 0 and prev["size"] == row["size"], 503, "SLEEP_METER")
         end = min(time.time_ns()//1000, b["expires"]*1000000)
-        delta = end-row["saved_us"]
+        delta = end-row["saved_us"]-boot_us
         need(0 <= delta <= 60_000_000, 503, "SLEEP_CLOCK")
         delta = max(1, delta)
         while delta > 0:
@@ -125,7 +127,7 @@ class DurableVM(MicroVM):
     def recover(self, db, b):
         bid = b["id"]
         row = db.execute("SELECT * FROM frozen WHERE box=?", (bid,)).fetchone()
-        if not row or row["consuming"] or b["state"] != "PAUSED":
+        if not row or b["state"] != "PAUSED":
             return super().recover(db, b)
         v = db.execute("SELECT * FROM vm_sessions WHERE box=?", (bid,)).fetchone()
         if not self.fenced(db, v):
@@ -137,6 +139,13 @@ class DurableVM(MicroVM):
         valid = db.execute("SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
                            (v["owner"], now)).fetchone()
         if not stop and valid and b["expires"] > now:
+            if row["consuming"]:
+                # A guest was never authorized to execute a command until the
+                # wake transaction committed. The replacement scope is fenced.
+                if j:
+                    jobs.fail(self,db,j,"WAKE_INTERRUPTED")
+                db.execute("UPDATE frozen SET consuming=0 WHERE box=?", (bid,))
+                self.audit(db,"supervisor","wake-recovered",bid)
             return
         if j:
             if stop:
@@ -197,21 +206,22 @@ class DurableVM(MicroVM):
             with portable.restore(self.directory,row["sid"],secret,self.template.initrd_sha256,
                                   binding=row["binding"]) as ref:
                 with self.tx() as db:
-                    self._forget(db,row,"consumed")
-                    prior = self._advance(db,b,row,False)
                     current = jobs.active(db,bid)
                     now = int(self.clock())
                     need(current and current["id"]==j["id"] and current["state"]=="queued"
                          and jobs.valid(db,current,now) and b["expires"]>now and db.execute(
                          "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
                          (v["owner"],now)).fetchone(),409,"FENCED")
-                continued = Continued(channel,prior)
-                reply = continued.call("boot",ref,15)
+                reply = channel.call("boot",ref,15)
             with self.tx() as db:
                 current = jobs.active(db,bid)
                 need(current and current["id"]==j["id"] and current["state"]=="queued"
                      and jobs.valid(db,current,int(self.clock())),409,"FENCED")
-                record(self,db,bid,"resume",reply)
+                # Retain ciphertext until boot acknowledgement. The final
+                # interval includes both allocated RAM and snapshot storage.
+                prior = self._advance(db,b,row,False,reply["elapsed_us"])
+                continued = Continued(channel,prior)
+                record(self,db,bid,"restart",continued.adjust(reply))
                 db.execute("UPDATE boxes SET state='READY', revision=revision+1,touched=? WHERE id=?",
                            (int(self.clock()),bid))
                 db.execute("DELETE FROM sleepers WHERE box=?", (bid,))
@@ -219,6 +229,8 @@ class DurableVM(MicroVM):
                     jobs.append(db,j["id"],"exit","",0)
                     db.execute("UPDATE jobs SET state='succeeded',payload=NULL WHERE id=?", (j["id"],))
                 self.audit(db,"supervisor","restored",bid)
+            with self.tx() as db:
+                self._forget(db,row,"consumed")
             self.drive(bid,continued)
         except Exception as error:
             with self.tx() as db:
