@@ -26,6 +26,17 @@ class Delivery(unittest.TestCase):
         self.owner = secrets.token_hex(32)
         self.service = Service(self.db, self.owner)
 
+    def test_drained_terminal_script(self):
+        from control.terminal import install
+        with self.service.tx() as db:
+            install(db)
+            db.execute("UPDATE profile SET backend='linux-dev'")
+        backup = self.d / "terminal-backup"
+        subprocess.run([sys.executable, "-IB", str(manage.ROOT / "distribution/manage.py"),
+                        "backup", self.db, backup], cwd=self.d, check=True, stdout=subprocess.PIPE)
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(db.execute("SELECT * FROM terminal_inputs").fetchall(), [])
+
     def test_required_members_are_packaged(self):
         self.assertFalse(manage.REQUIRED - manage.ALLOWED)
         self.assertIn("lab/guardian.py", manage.REQUIRED)

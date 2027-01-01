@@ -319,6 +319,8 @@ def snapshot(source, dest, expected=None, *, migrate_v2=False, vm=False):
 
 
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(ROOT))
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     cmd = parser.add_subparsers(dest="action", required=True)

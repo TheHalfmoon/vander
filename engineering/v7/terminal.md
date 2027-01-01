@@ -67,3 +67,4 @@ the kernel PTY, rejection of malformed and excess input, same-task credential
 isolation, cancellation, revocation, deadline enforcement, cursor replay,
 retention and release of the sandbox hold. Run `python3 -B -m unittest
 runner.test_worker` for scripted worker regression coverage.
+Run python3 -B engineering/v7/terminal.py with Node 24 on PATH. MCP opened the PTY, CLI read output, Python resized and TypeScript wrote and resumed. Four inputs, one retry and ten ordered frames passed. Review exposed a broken journey fixture signature and missing backup import. The fixed six journey outcomes and standalone backup passed.
