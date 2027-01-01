@@ -122,6 +122,10 @@ class Journey(unittest.TestCase):
         try:
             c.wait(requests[0])
             self.assertEqual(c.usage(box)['held_u'],600)
+            with self.assertRaisesRegex(Problem,'SCOPE_UNVERIFIED'), self.s.tx() as db:
+                db.execute("UPDATE vm_sessions SET scope=NULL WHERE box=?",(box,))
+                self.s.recover(db,self.s.getbox(db,box,'lab'))
+            self.assertEqual(c.usage(box)['held_u'],600)
             with self.assertRaises(APIError):
                 foreign.inspect(box)
             with self.assertRaises(APIError):
@@ -159,6 +163,25 @@ class Journey(unittest.TestCase):
         proof['mac']=signature(secret,proof['data'])
         with self.assertRaises(Problem):
             verify(proof,'lab',secret)
+        from distribution.cell import export
+        with self.s.tx() as db:
+            day=db.execute("SELECT day FROM journal WHERE box=? AND debit>0",(box,)).fetchone()['day']
+            self.s.refund(db,box,day,1,uid())
+        corrected=archive(self.s,'lab',secret)
+        self.assertEqual(corrected['net_u'],invoice['net_u']-1)
+        dest=self.path.parent/'statement.jsonl'
+        export(self.s,dest)
+        rows={}
+        for line in dest.read_text().splitlines():
+            item=json.loads(line)
+            rows.setdefault(item['table'],[]).append(item['row'])
+        self.assertEqual(sum(x['amount'] for x in rows['credits']),1)
+        self.assertEqual(sum(x['delta_hold'] for x in rows['movements']),0)
+        self.assertEqual(sum(x['amount'] for x in rows['postings'] if x['account']=='usage'),corrected['net_u'])
+        saved=next(x for x in rows['statements'] if x['version']==corrected['version'])
+        signed=json.loads(saved['document'])
+        self.assertEqual(sorted(rows['vm_samples'],key=lambda r:r['n']),signed['data']['meter'])
+        self.assertEqual(verify(signed,'lab',secret),corrected['net_u'])
         self.owner.revoke(k)
         with self.assertRaises(APIError):
             c.inspect(box)

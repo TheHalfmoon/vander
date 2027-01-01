@@ -139,7 +139,11 @@ def diagnostics(home, cfg, live):
 
 def export(service, dest):
     with service.tx() as db, dest.open("x", encoding="utf8") as out:
-        for table in ("tasks", "members", "budgets", "journal", "audit", "samples", "settings", "boxes"):
+        tables = ("tasks", "members", "budgets", "journal", "audit", "samples", "settings", "boxes",
+                  "credits", "movements", "postings", "statements")
+        if service.mode == VM:
+            tables += ("vm_samples",)
+        for table in tables:
             for row in db.execute(f"SELECT * FROM {table}"):
                 print(json.dumps(dict(table=table, row=dict(row))), file=out)
 
