@@ -109,7 +109,14 @@ def wire():
     assert 1800<=ttl==3600<28800
     assert next(x for x in load('requirements') if x['id']=='R067')['order']=='W18'
     assert ops['issue']['security']==ops['grant']['security']==ops['revoke']['security']==[{'ownerSession':[]}]
-    for k,body,out in load('journey'):
+    trace=load('journey')
+    interim,final=[x for k,_,x in trace if k=='usage']
+    sandbox=trace[1][2]['resource']
+    assert [x for x in bill['attempts'] if x['sandbox']==sandbox]
+    prior=sum(p['gross_u'] for a in bill['attempts'] if a['sandbox']!=sandbox for p in a['periods'])
+    assert prior+interim['spent_u']+interim['held_u']<=bill['cap_u']
+    assert all(interim[k]<=final[k] for k in ('spent_u','cpu_us','ram_mib_us','stored_mib_us'))
+    for k,body,out in trace:
         op=ops[k]
         if body is not None:
             check(body,op['requestBody']['content']['application/json']['schema'])

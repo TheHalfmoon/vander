@@ -53,12 +53,12 @@ def run(fail=False):
         assert receipt['spent_u']==(28 if fail else 114)
         assert not fail or receipt['stored_mib_us']==0
         print('closed',receipt['spent_u'])
-    return receipt,spec,op['resource']
+    return receipt,spec,op['resource'],interim
 
 if __name__=='__main__':
     if not __debug__:
         raise SystemExit('Use normal Python mode')
-    final,spec,created=run()
+    final,spec,created,interim=run()
     try:
         run(True)
     except TimeoutError:
@@ -78,6 +78,13 @@ if __name__=='__main__':
     matched=[a for a in bill['attempts'] if a['sandbox']==created]
     assert len(matched)==1
     completed=matched[0]['periods']
+    # Sequential fixture: every other attempt already closed. Refunds do not replenish the task cap.
+    prior=sum(line['gross_u'] for a in bill['attempts'] if a['sandbox']!=created for line in a['periods'])
+    assert prior+interim['spent_u']+interim['held_u']<=bill['cap_u']
+    for name in ('spent_u','cpu_us','ram_mib_us','stored_mib_us'):
+        assert 0<=interim[name]<=final[name]
+    assert interim['spent_u']==57 and interim['cpu_us']==3600000
+    assert interim['ram_mib_us']==14745600000 and interim['stored_mib_us']==0
     for k in ('ram_mib_us','cpu_us','stored_mib_us'):
         assert sum(line[k] for line in completed)==final[k]
     assert sum(line['gross_u'] for line in completed)==final['spent_u']

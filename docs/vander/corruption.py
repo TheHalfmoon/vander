@@ -24,13 +24,23 @@ with TemporaryDirectory(prefix='vander-replay-') as folder:
     clients(True)
     print('reversed attempts accepted by both')
     receipt.write_bytes(original)
-    for field in ['overspend','premature','task','sandbox','date','amount','replay','lifecycle','poll','inspect','mixed','refund','cap']:
-     f=d/('journey.json' if field in ['overspend','premature','replay','lifecycle','poll','inspect','mixed'] else 'receipt.json')
+    journey=d/'journey.json'
+    normal=journey.read_bytes()
+    exact=json.loads(normal)
+    next(r for k,_,r in exact if k=='usage')['held_u']=49887
+    journey.write_bytes(json.dumps(exact).encode())
+    clients(True)
+    print('exact shared cap accepted by both')
+    journey.write_bytes(normal)
+    for field in ['task_over','decreasing','overspend','premature','task','sandbox','date','amount','replay','lifecycle','poll','inspect','mixed','refund','cap']:
+     f=d/('journey.json' if field in ['task_over','decreasing','overspend','premature','replay','lifecycle','poll','inspect','mixed'] else 'receipt.json')
      data=f.read_bytes()
      a=json.loads(data)
-     if field in ('overspend','premature'):
+     if field in ('task_over','decreasing','overspend','premature'):
       current=next(r for name,_,r in a if name=='usage')
-      if field=='overspend':current['held_u']=50000
+      if field=='task_over':current['held_u']=49888
+      elif field=='decreasing':current.update(spent_u=171,cpu_us=10800000,ram_mib_us=44236800000)
+      elif field=='overspend':current['held_u']=50000
       else:current['final']=True
      if field=='task':a['task']='wrong'
      if field=='sandbox':a['attempts'][0]['sandbox']='b'

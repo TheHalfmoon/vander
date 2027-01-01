@@ -75,3 +75,13 @@ Run the extra client checks from repository root with `python -B docs/vander/cor
 - PT-4-2 · journey.py 85 and journey.ts 90, R033/044. Remove positional attempt assumption. Test a valid reversed list alongside thirteen rejected corruptions in each client.
 
 These retests verify acceptance of the plan and examples. Actual control service, adapter and PostgreSQL authorizers still require implementation.
+
+
+## Round five
+
+[Candidate 7b53b10](https://github.com/TheHalfmoon/vander/commit/7b53b10fe79a743aefaaab69a2fca75c0ab52839) · 35 files. Fresh Implementation Readiness reviewer reproduced W00 solely from the handoff in a clean GitHub checkout and reproduced the price, two losses, initial hold and all client checks. All round-four items closed. Fresh Design Critic found two further issues. Both accepted. This round did not count as clean. Continue bounded independent retests under the autonomous remediation mandate beyond the standard five rounds.
+
+- PT-5-1 · Major, R005/032/044, journey.py 33–36,85–94 and journey.ts 39–42,92–102. Shared headroom must include the first attempt's 56 gross. Preserve interim sample. Test 49,887 held accepted and 49,888 rejected at 57 spent against 50,000 total.
+- PT-5-2 · Nit, R005/044, same clients and verify.py. Compare cumulative units and gross across the two samples. Reject a consistent 171 interim debit followed by a 114 final.
+
+The full fixture test now has fifteen negative cases per client, plus baseline recovery, valid reordering and exact shared cap. No integration test uses these fixtures as proof of production ledger enforcement.

@@ -21,7 +21,7 @@ function run(fail=false) {
   const spec={task:'demo-task',template:'python-v1',budget_u:50000,ttl_s:600}
   const op=call('create',spec)
   const stopKey='stop-'+op.resource
-  let final
+  let final,interim
   try {
     assert(op.status==='pending' && op.error===null)
     assert.equal(call('poll').id,op.id)
@@ -36,7 +36,7 @@ function run(fail=false) {
     }
     console.log(call('events').data.trim())
     assert.equal(call('events').exit_code,0)
-    const interim=call('usage')
+    interim=call('usage')
     assert.equal(interim.final,false)
     assert(Math.min(interim.spent_u,interim.held_u)>=0)
     assert(interim.spent_u+interim.held_u<=spec.budget_u)
@@ -63,9 +63,9 @@ function run(fail=false) {
     final=receipt
     console.log('closed',receipt.spent_u)
   }
-  return {final,spec,created:op.resource}
+  return {final,spec,created:op.resource,interim}
 }
-const {final,spec,created}=run()
+const {final,spec,created,interim}=run()
 assert.throws(()=>run(true),/^Error: injected$/)
 console.log('injected failure cleaned')
 
@@ -85,6 +85,12 @@ assert.equal(bill.attempts.length,2)
 const matched=bill.attempts.filter((a=Object())=>a.sandbox===created)
 assert.equal(matched.length,1)
 const lines=matched[0].periods
+// Older attempts already closed in this sequential example. Count their gross before refunds.
+let prior=0
+for(const a of bill.attempts) if(a.sandbox!==created) for(const x of a.periods) prior+=x.gross_u
+assert(prior+interim.spent_u+interim.held_u<=bill.cap_u)
+for(const k of ['spent_u','cpu_us','ram_mib_us','stored_mib_us']) assert(0<=interim[k] && interim[k]<=final[k])
+assert.deepEqual([interim.spent_u,interim.cpu_us,interim.ram_mib_us,interim.stored_mib_us],[57,3600000,14745600000,0])
 for (const k of ['cpu_us','ram_mib_us','stored_mib_us','gross_u']) {
   assert.equal(lines.reduce((t=0,x=Object())=>t+x[k],0),final[k==='gross_u'?'spent_u':k])
 }
