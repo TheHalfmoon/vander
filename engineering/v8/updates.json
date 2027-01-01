@@ -13,17 +13,17 @@
     "remaining": "Verify publisher object selection, linked musl and device_tree 1.1.0 attribution. Check per-file terms and source offers."
   },
   "R032": {
-    "sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
+    "sha": "7db6af1fe26b0b11e0eb29470db7a1c1b9ca90e3",
     "evidence": "engineering/v8/pg-grants.md",
-    "review_sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
+    "review_sha": "7db6af1fe26b0b11e0eb29470db7a1c1b9ca90e3",
     "review_evidence": "engineering/v8/review32.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "21 PG18 cases including pilot refusal, persistent posting failure, cross-page retry, expiry and recovery.",
-    "remaining": "Enforce supervised cross-profile runtime grants and recover missing pre-commit measurements."
+    "tests": "21 PG18 tests, two interruption and revocation boundaries, ten Linux and PG18 recovery/witness checks. Missing measurements stay quarantined.",
+    "remaining": "Implement independent measurement recovery and supervised cross-profile runtime grants."
   },
   "R036": {
     "sha": "f1b4af73f9d42fa1798282d4be0b2b7c92c1d127",

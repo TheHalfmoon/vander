@@ -9,6 +9,10 @@ export VANDER_LINK_CACHE="$VANDER_SOURCE_CACHE" VANDER_LINK_ASSETS="$VANDER_CELL
 : "${VANDER_FLEET_PREVIOUS:?verified c9cef95 package}"
 : "${VANDER_SDK_CACHE:?pinned V7 SDK cache}"
 python3 -B engineering/v8/check.py
+python3 -B engineering/v8/packages.py
+python3 -B engineering/v8/performance.py
+pg_virtualenv -t -v 18 python3 -B -m unittest -v engineering.v8.test_meter_loss
+VANDER_RECOVERY_PG=18 VANDER_RECOVERY_LINUX=1 pg_virtualenv -t -v 18 python3 -B -m unittest control.test_recovery control.test_witness
 python3 -B -m unittest supply.test_notice_audit supply.test_ubuntu_archive supply.test_link_audit supply.test_provenance supply.test_readiness supply.origin_test distribution.test_release distribution.test_deletion
 pg_virtualenv -t -v 18 python3 -B -m unittest control.test_pg_grants
 python3 -B -m unittest control.test_grants control.test_wire runner.test_worker control.test_service
