@@ -142,6 +142,8 @@ class Inventory(unittest.TestCase):
             for path in manage.ORIGINS:
                 with self.subTest(path=path), self.assertRaises(ValueError):
                     manage.validate({**files, path: files[path] + b"!"})
+                with self.subTest(removed=path), self.assertRaises(ValueError):
+                    manage.validate({name: raw for name, raw in files.items() if name != path})
 
 
 if __name__ == "__main__":

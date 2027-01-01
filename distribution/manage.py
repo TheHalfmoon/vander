@@ -48,6 +48,8 @@ GROUPS["migration"] += " sdk_live.py test_sdk_live.py"
 GROUPS["runtime"] += " capabilities.py placement.py deploy.py test_capabilities.py test_placement.py test_deploy.py"
 GROUPS["byoc"] += " provider.py test_provider.py"
 GROUPS["supply"] += " readiness.py test_readiness.py"
+GROUPS["supply"] += " ubuntu_archive.py notice_audit.py link_audit.py test_link_audit.py test_notice_audit.py test_ubuntu_archive.py"
+GROUPS["supply"] += " link-proof.json notice-anes-LICENSE-APACHE.txt notice-anes-LICENSE-MIT.txt notice-crates.txt notice-register.json notice-vhost-LICENSE-BSD-3-Clause.txt notice-vhost-LICENSE.txt notice-winapi-LICENSE-APACHE.txt notice-winapi-LICENSE-MIT.txt ubuntu-proof.json"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
@@ -101,6 +103,16 @@ def tracked():
 
 # These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
 ORIGINS = {
+    "supply/link-proof.json": "4c1c7e9782fe85cad1edcf1b4f5d4ea75c86f0170d54c3c9ea670f940d14386f",
+    "supply/notice-anes-LICENSE-APACHE.txt": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+    "supply/notice-anes-LICENSE-MIT.txt": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "supply/notice-crates.txt": "d485350b5f7f2a49ef3ac40f1d04445f1b2364652349c764a60201c993325c5c",
+    "supply/notice-register.json": "2386b6472f36139808c02d8c4176e02a90325d1768f36091ed3c7b93ef65b5d2",
+    "supply/notice-vhost-LICENSE-BSD-3-Clause.txt": "384d909ea26750484e9b5f088aad6de12a900d62a3fe89b05d29768f639c028d",
+    "supply/notice-vhost-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "supply/notice-winapi-LICENSE-APACHE.txt": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "supply/notice-winapi-LICENSE-MIT.txt": "5b19674a1db628a475850a131956ed49521b744e3dda8f5a94141f9aba681219",
+    "supply/ubuntu-proof.json": "e4387d9f8b45a7c93591a03a67ea2c8104cd1f3da2c0cf01a66db3819f61b999",
     "supply/dev_modules.py": "a7e15b4ecc51a3938a8a3ef6ca79e26f3372c05b93ce7c29edb2a78a1f413c63",
     "supply/dev_assets.py": "7be8e2a7f6803dd478f8b5e28a81049bc62089341638438bb1d0a9b40073443f",
     "lab/guest.c": "3f710f9c5338dc3041a51fa0637e151cdd8611caeae198ac0ff0945d431ef5f5",

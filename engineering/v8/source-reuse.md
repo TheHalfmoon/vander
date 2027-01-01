@@ -1,0 +1,18 @@
+# R023 · Frozen runtime publication
+
+The release remains restricted to the trusted development profile. The Ubuntu archive signature authenticates the two exact descriptor bytes through its signed index. This establishes archive publication, not personal uploader certification or freshness of a moving update channel. Kernel image and modules are linked to source names, the reviewed version and binary package digests. The [proof](../../supply/ubuntu-proof.json) also records the three matching source objects.
+
+On the reviewed Ubuntu host, start with the [V7 cache](../v7/provenance.md). Extract Cargo.lock from the pinned Firecracker source root into that cache. Use private new output directories. Only the fetch and upstream comparison need the network.
+
+    python3 -B -m supply.ubuntu_archive ../publication ../cache --fetch
+    python3 -B -m supply.inventory ../cache ../dev-assets ../regenerated ../publication
+    cmp ../regenerated/runtime.spdx.json supply/runtime.spdx.json
+    cmp ../regenerated/notices.txt supply/notices.txt
+    python3 -B -m supply.link_audit ../dev-assets ../cache --check supply/link-proof.json
+    python3 -B -m supply.notice_audit --cache ../cache --upstream
+
+The generator now requires the publication directory. The Ubuntu archive keyring, gpgv, GNU binutils and compiler remain host dependencies. No trust root is downloaded alongside a release. The [link report](../../supply/link-proof.json) supplements the SPDX graph. GCC linker maps reproduced all three installed guest image digests. They identify selected object members, including sections that the linker can discard. The Firecracker and jailer analysis checks debug CRCs and matching ELF build IDs. Paths identify 25 and 5 registry versions respectively. Missing paths do not prove absence. The compiler recipe points to a patched musl 1.2.5. Only an authenticated build record or matching reproducible build can settle the exact publisher sysroot and final object selection.
+
+The [notice register](../../supply/notice-register.json) supplies six additional attribution records using the pinned registry archives and repository revisions. Preserve their original terms. The available device_tree repository revision describes 1.0.3. Its metadata cannot supply a missing notice for 1.1.0. Seek an authoritative version-specific attribution and redistribution review. Windows import archives also need separate qualification before distribution. Never derive a grant from an SPDX declaration.
+
+The installer and upgrade validator pin both reports, the notice register and seven notice files. A missing or edited member invalidates the package. Previous releases without those records cannot be selected by this bootstrap. Preserve the old bootstrap for offline recovery and test a second compatible generation before authorizing a return. No automatic downgrade is permitted. The added audits reuse existing archive, SPDX and guest construction code. Upstream application code has not been imported into the service.
