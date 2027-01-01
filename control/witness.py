@@ -97,7 +97,7 @@ def _drain(until):
             time.sleep(.02)
 
 
-def dispatch(service, key):
+def dispatch(service, key, meter=None):
     """Called only in a dedicated, single-threaded, one-shot process."""
     _subreaper()
     grant = jobs.claim(service)
@@ -120,6 +120,12 @@ def dispatch(service, key):
             with tempfile.TemporaryDirectory(dir="/tmp", prefix="vander-launch-") as scratch:
                 cmd = [sys.executable, "-I", "-S", "-B", "-c", _RUN,
                        str(Path(__file__).resolve().parents[1]), scratch]
+                if meter is not None:
+                    import resource
+                    from . import intervals
+                    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+                    started = time.time_ns()
+                    tick = time.monotonic_ns()
                 with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       env={"PATH": "/usr/bin"}, close_fds=True) as worker:
                     try:
@@ -138,6 +144,20 @@ def dispatch(service, key):
             evidence.update(exit=worker.returncode, adopted=adopted)
             need(worker.returncode in (0, 65) and
                  (worker.returncode == 65 or stats is not None), 503, "WORKER_DISAPPEARED")
+            if meter is not None and worker.returncode == 0:
+                # One supervisor, one launch. Include the isolated runner and all
+                # waited descendants. Ignore the worker's CPU, RSS and wall fields.
+                elapsed = (time.monotonic_ns() - tick) // 1000
+                ended = time.time_ns()
+                after = resource.getrusage(resource.RUSAGE_CHILDREN)
+                need(before.ru_maxrss == 0, 409, "SUPERVISOR_REUSED")
+                stats = dict(cpu_us=round(1e6 * (after.ru_utime + after.ru_stime
+                                                - before.ru_utime - before.ru_stime)),
+                             peak_kib=after.ru_maxrss, wall_us=elapsed, exit_code=stats["exit_code"])
+                storage = sum(len(text.encode()) for text in files.values())
+                path, root, signer = meter
+                evidence["checkpoint"] = intervals.append(path, root, signer, binding, stats, storage,
+                    started, ended, Path("/proc/sys/kernel/random/boot_id").read_text().strip())
         except Exception:
             if worker is None:
                 # Our launch transaction committed, but no runner was started.
@@ -220,7 +240,13 @@ def main():
     if "claimant" in config:
         from .dispatch import Dispatcher
         Dispatcher(service, config["claimant"])
-    print(json.dumps(dispatch(service, key)))
+    meter = None
+    if "meter" in config:
+        profile = config["meter"]
+        signer = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(profile["key"]))
+        need(signer.private_bytes_raw() != key.private_bytes_raw(), 403, "SEPARATE_KEY")
+        meter = profile["path"], bytes.fromhex(profile["root"]), signer
+    print(json.dumps(dispatch(service, key, meter)))
 
 
 if __name__ == "__main__":

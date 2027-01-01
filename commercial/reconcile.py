@@ -1,12 +1,40 @@
 """Read-only reconciliation of an archived statement against offline feeds."""
 from collections import defaultdict
 from datetime import date
+from copy import deepcopy
 import hashlib
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from control.evidence import body, history
-from control.store import DEN, need
+from control.store import DEN, need, day
+
+
+def interval_events(service, task, version, statement_key, signer, path, root, checkpoint):
+    """Trusted adapter for a dedicated task log ending at the archived revision."""
+    from control.intervals import verify
+    data = history(service, task, version, statement_key)["data"]
+    need(data["backend"] == "linux-dev", 409, "BACKEND")
+    samples = {row["id"]: row for row in data["samples"]}
+    events = []
+    with service.tx() as db:
+        for row in verify(path, root, checkpoint):
+            binding = row["binding"]
+            oid, stats = binding["operation"], row["stats"]
+            need(binding["task"] == task and oid in samples, 409, "UNMATCHED_INTERVAL")
+            job = db.execute("SELECT box,lease,state,deadline FROM jobs WHERE id=?", (oid,)).fetchone()
+            need(job and job["state"] == "succeeded" and all(
+                binding[k] == job[k] for k in ("box", "lease", "deadline")), 409, "BINDING")
+            need(samples.pop(oid) == dict(stats, id=oid, stored_bytes=row["storage"]),
+                 409, "INTERVAL_MISMATCH")
+            value = dict(id=oid, box=binding["box"], day=day(row["ended_ns"]//10**9),
+                         cpu=stats["cpu_us"], ram=((stats["peak_kib"]+1023)//1024)*stats["wall_us"],
+                         stored=0, backend="linux-dev")
+            record = dict(event=root.hex()+"/"+str(row["sequence"]), value=value)
+            events.append(("meter", dict(data=record, signature=signer.sign(
+                message("meter", task, version, record)))))
+    need(not samples, 409, "MISSING_INTERVAL")
+    return events
 
 ROLES = ("meter", "processor", "prices")
 
@@ -17,7 +45,7 @@ def message(role, task, version, record):
 
 def authenticate(keys, role, task, version, envelope):
     need(type(envelope) is dict and set(envelope) == {"data", "signature"}, 400, "FORMAT")
-    record = envelope["data"]
+    record = deepcopy(envelope["data"])
     need(type(record) is dict and type(envelope["signature"]) is bytes, 400, "FORMAT")
     try:
         Ed25519PublicKey.from_public_bytes(keys[role]).verify(
@@ -40,7 +68,12 @@ def reconcile(service, task, version, statement_key, keys, prices, events):
                                     "stored_u_per_gib_hour")}
     need(set(tariff) == {"from", "until", "rates"} and body(rates) == body(tariff["rates"]),
          409, "TARIFF")
-    start, end = (date.fromisoformat(tariff[k]) for k in ("from", "until"))
+    try:
+        start, end = (date.fromisoformat(tariff[k]) for k in ("from", "until"))
+    except (ValueError, TypeError):
+        need(False, 409, "TARIFF_DATE")
+    need((start.isoformat(), end.isoformat()) == (tariff["from"], tariff["until"]),
+         409, "TARIFF_DATE")
     need(start < end, 409, "TARIFF")
     stored = {s["box"]: s["storage"] for s in data.get("meter", []) if s["action"] == "stop"}
     credits = defaultdict(dict)

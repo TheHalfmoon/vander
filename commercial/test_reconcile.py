@@ -72,6 +72,25 @@ class Compare(unittest.TestCase):
         self.assertEqual((result["status"], result["gross_u"], result["settled_u"],
                           result["retries"], result["collectible"]), ("matched", 12, 10, 1, False))
 
+    def test_reused_event_dictionaries(self):
+        sample = self.event("2", self.meter, "meter")
+        sale = self.event("1", self.sale)
+        refund = self.event("3", self.refund)
+        expected = self.check(sample, sale, refund)
+
+        def stream():
+            yield sample
+            sample[1]["data"]["value"]["cpu"] = 0
+            yield sale
+            yield refund
+
+        actual = reconcile(self.s, self.task, self.version, self.secret, self.keys,
+                           self.sign("prices", self.prices), stream())
+        self.assertEqual(actual, expected)
+        self.prices["from"] = "2027-02-31"
+        with self.assertRaisesRegex(Problem, "TARIFF_DATE"):
+            self.check()
+
     def test_conflicts(self):
         sale = self.event("1", self.sale)
         for wrong in (dict(self.sale, amount=10), dict(self.sale, live=True),
