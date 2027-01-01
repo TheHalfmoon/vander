@@ -13,6 +13,7 @@ import tempfile
 
 from supply.origin import LOCK
 from .adapter import Launch
+from .firecracker import Journal
 from .trial import measure
 
 HELP_SHA256 = "b63240b7dddae506620d55a5314baf921591197c4a3d5a04e541e088a7acef7d"
@@ -20,6 +21,45 @@ TOOLS = Path("/opt/vander/v1.19.0")
 JAILS = Path("/srv/vander")
 CGROUP = Path("/sys/fs/cgroup")
 BOOT = Path("/proc/sys/kernel/random/boot_id")
+CONTROLLERS = {"cpu", "memory", "pids", "io"}
+CAPS = ("CapPrm", "CapEff", "CapInh", "CapAmb")
+
+
+def _trusted(path, kind):
+    info = path.lstat()
+    if not kind(info.st_mode) or info.st_uid or info.st_mode & 0o022:
+        raise PermissionError(f"unsafe owner, permissions or type: {path}")
+
+
+def _absent(path):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    raise PermissionError(f"unexpected residue: {path}")
+
+
+def _counters(path):
+    result = {}
+    for line in path.read_text("ascii").splitlines():
+        field, value = line.split()
+        if field in result or not value.isdecimal():
+            raise PermissionError("invalid cgroup counters")
+        result[field] = int(value)
+    return result
+
+
+def _hierarchy():
+    mounts = [line.split() for line in Path("/proc/self/mountinfo").read_text("ascii").splitlines()]
+    under = [m for m in mounts if m[4] == str(CGROUP) or m[4].startswith(str(CGROUP) + "/")]
+    if len(under) != 1 or under[0][3] != "/" or under[0][under[0].index("-")+1] != "cgroup2":
+        raise PermissionError("require one unified host mount without overlays")
+    for path in (CGROUP, CGROUP / "vander"):
+        _trusted(path, stat.S_ISDIR)
+        for field in ("cgroup.controllers", "cgroup.subtree_control"):
+            _trusted(path / field, stat.S_ISREG)
+            if not CONTROLLERS <= set((path / field).read_text("ascii").split()):
+                raise PermissionError(f"incomplete cgroup delegation at {path}")
 
 
 @dataclass(frozen=True)
@@ -82,12 +122,7 @@ class Plan:
                 info = item.lstat()
                 if not stat.S_ISDIR(info.st_mode) or info.st_uid or info.st_mode & 0o022:
                     raise PermissionError("unsafe tool or jail directory")
-        try:
-            self.root.parent.lstat()
-        except FileNotFoundError:
-            pass
-        else:
-            raise PermissionError("jail identity already used")
+        _absent(self.root.parent)
         for tool in ("jailer", "firecracker"):
             binary = TOOLS / tool
             info = binary.lstat()
@@ -95,6 +130,8 @@ class Plan:
                     or not info.st_mode & 0o100 or not 0 < info.st_size < 128*1024**2):
                 raise PermissionError("unsafe binary")
             with binary.open("rb") as stream:
+                if "security.capability" in os.listxattr(stream.fileno()):
+                    raise PermissionError("file capabilities")
                 if hashlib.file_digest(stream, "sha256").hexdigest() != LOCK["members"][tool+"-v1.19.0-x86_64"]:
                     raise PermissionError("incorrect release member")
         return dict(launch="HOLD", argv=self.argv(), limits=self.limits, execution=self.launch)
@@ -109,9 +146,13 @@ class Plan:
         """Check a pre-created, empty leaf or the actual post-exec peer. Grants remain external."""
         if BOOT.read_text("ascii").strip() != self.launch.boot:
             raise PermissionError("host reboot")
+        _hierarchy()
         scope = CGROUP / self.parent
-        if scope.resolve(strict=True) != scope or scope.stat().st_uid != 0:
-            raise PermissionError("unexpected scope")
+        _trusted(scope, stat.S_ISDIR)
+        for field in (*self.limits, "cgroup.procs", "cgroup.threads", "cgroup.subtree_control",
+                      "cgroup.type", "cgroup.freeze", "cgroup.events", "cgroup.stat", "cpu.stat"):
+            _trusted(scope / field, stat.S_ISREG)
+        self._leaf(scope, pid)
         self._limits(scope)
         if pid is None:
             if (scope / "cgroup.procs").read_text().strip():
@@ -120,13 +161,115 @@ class Plan:
         if type(pid) is not int or pid <= 1:
             raise PermissionError("bad peer pid")
         proc = Path("/proc") / str(pid)
-        fields = dict(line.split(":", 1) for line in (proc / "status").read_text().splitlines())
-        if (fields["Uid"].split() != [str(self.uid)] * 4 or fields["Gid"].split() != [str(self.gid)] * 4
-                or fields["Groups"].strip() or int(fields["CapEff"], 16)
-                or fields["Seccomp"].strip() != "2" or fields["NSpid"].split()[-1] != "1"
-                or (proc / "cgroup").read_text().strip() != "0::/" + self.parent):
-            raise PermissionError("peer isolation mismatch")
+        self._threads(proc, scope, pid)
         return measure(scope, pid)
+
+    def _leaf(self, scope, pid):
+        counts = _counters(scope / "cgroup.stat")
+        events = _counters(scope / "cgroup.events")
+        if (counts["nr_descendants"] or counts["nr_dying_descendants"] or events["frozen"]
+                or events["populated"] != int(pid is not None)
+                or (scope / "cgroup.freeze").read_text("ascii").strip() != "0"
+                or (scope / "cgroup.type").read_text("ascii").strip() != "domain"
+                or (scope / "cgroup.subtree_control").read_text("ascii").strip()):
+            raise PermissionError("not a dedicated active domain leaf")
+
+    def _threads(self, proc, scope, pid):
+        # Credentials, namespace PID and syscall filters are per task.
+        def members():
+            return set((scope / "cgroup.threads").read_text("ascii").split())
+
+        tids = members()
+        if str(pid) not in tids or len(tids) > 256:
+            raise PermissionError("invalid task membership")
+        for tid in tids:
+            if not re.fullmatch("[1-9][0-9]*", tid):
+                raise PermissionError("invalid tid")
+            task = proc / "task" / tid
+            fields = dict(line.split(":", 1) for line in (task / "status").read_text("ascii").splitlines())
+            ns = fields["NSpid"].split()
+            if (fields["Tgid"].strip() != str(pid) or len(ns) != 2 or ns[0] != tid
+                    or (tid == str(pid) and ns[1] != "1")
+                    or fields["Uid"].split() != [str(self.uid)] * 4
+                    or fields["Gid"].split() != [str(self.gid)] * 4
+                    or fields["Groups"].strip() or any(int(fields[k], 16) for k in CAPS)
+                    or fields["NoNewPrivs"].strip() != "1" or fields["Seccomp"].strip() != "2"
+                    or int(fields["Seccomp_filters"]) < 1
+                    or (task / "cgroup").read_text("ascii").strip() != "0::/" + self.parent):
+                raise PermissionError("peer isolation mismatch")
+        if members() != tids:
+            raise PermissionError("task membership changed")
+
+    def verify_removed(self):
+        """Additional observation after an independent fence. Never delete on uncertain identity."""
+        if BOOT.read_text("ascii").strip() != self.launch.boot:
+            raise PermissionError("host reboot")
+        _hierarchy()
+        for path in (JAILS, JAILS / "firecracker"):
+            _trusted(path, stat.S_ISDIR)
+        _absent(self.root.parent)
+        _absent(CGROUP / self.parent)
+
+
+class Reservations:
+    """One exclusive supervisor per host. Never recycle a possibly live principal."""
+    def __init__(self, path):
+        self._journal = Journal(path)
+        self.db = self._journal.db
+        self.db.execute("""CREATE TABLE IF NOT EXISTS principals(
+          id TEXT PRIMARY KEY, uid INTEGER UNIQUE NOT NULL, gid INTEGER UNIQUE NOT NULL,
+          limits TEXT NOT NULL)""")
+
+    def reserve(self, *plans):
+        if not plans or any(type(plan) is not Plan for plan in plans):
+            raise ValueError("isolation plans required")
+        with self.db:
+            self.db.executemany("INSERT INTO claims VALUES(?,?,?,'RESERVED')",
+                                [(p.launch.identity, p.launch.epoch, p.launch.boot) for p in plans])
+            self.db.executemany("INSERT INTO principals VALUES(?,?,?,?)",
+                                [(p.launch.identity, p.uid, p.gid, json.dumps(p.limits, sort_keys=True))
+                                 for p in plans])
+
+    def state(self, plan):
+        if type(plan) is not Plan:
+            raise ValueError("isolation plan required")
+        saved = self.db.execute("SELECT uid,gid,limits FROM principals WHERE id=?",
+                                (plan.launch.identity,)).fetchone()
+        if saved != (plan.uid, plan.gid, json.dumps(plan.limits, sort_keys=True)):
+            raise PermissionError("principal or policy mismatch")
+        return self._journal.state(plan.launch)
+
+    def prepare_once(self, plan):
+        self.state(plan)
+        key = plan.launch
+        self._journal.begin(key)
+        try:
+            return plan.prepare()
+        except BaseException:
+            self._journal._set(key, "QUARANTINE")
+            raise
+
+    def confirm_cleanup(self, plan, fence):
+        if self.state(plan) not in ("STARTING", "STOPPING", "QUARANTINE"):
+            raise PermissionError("unexpected cleanup state")
+        key = plan.launch
+        self._journal._set(key, "QUARANTINE")
+        if fence(key) is not True:
+            raise PermissionError("independent fence missing")
+        plan.verify_removed()
+        self._journal._set(key, "RETIRED")
+
+
+def delegation():
+    """Read the current user's systemd service only. Never request a delegation."""
+    uid = os.getuid()
+    service = CGROUP / "user.slice" / f"user-{uid}.slice" / f"user@{uid}.service"
+    try:
+        enabled = set((service / "cgroup.controllers").read_text("ascii").split())
+        enabled &= set((service / "cgroup.subtree_control").read_text("ascii").split())
+    except OSError:
+        return {"observed": False, "missing": sorted(CONTROLLERS)}
+    return {"observed": True, "missing": sorted(CONTROLLERS - enabled)}
 
 
 def probe(assets):
@@ -134,17 +277,31 @@ def probe(assets):
     if sys.platform != "linux" or 0 in os.getresuid() or 0 in os.getresgid():
         raise PermissionError("ordinary Linux user required")
     status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())
-    if any(int(status[k], 16) for k in ("CapPrm", "CapEff", "CapInh", "CapAmb")):
+    if 0 in os.getgroups() or any(int(status[k], 16) for k in CAPS):
         raise PermissionError("capability-bearing process")
     if LOCK["tag"] != "v1.19.0":
         raise PermissionError("requalify the CLI contract")
     from lab.smoke import stage
     key = Launch("probe-" + secrets.token_hex(12), 1, BOOT.read_text().strip())
     policy = Plan(key, 210000, 210000, 8, 0, 1048576, 1048576, 100, 100)
-    if policy.uid in os.getresuid() or os.path.lexists(CGROUP / policy.parent):
+    if policy.uid in os.getresuid() or policy.gid in (*os.getresgid(), *os.getgroups()):
         raise PermissionError("unsafe probe identity or existing scope")
+    _absent(CGROUP / policy.parent)
     with tempfile.TemporaryDirectory(prefix="vander-jailer-", dir="/tmp") as folder:
         root = Path(folder)
+        ledger = Reservations(root / "probe.db")
+        try:
+            ledger.reserve(policy)
+            try:
+                ledger.prepare_once(policy)
+            except OSError as exc:
+                denied = type(exc).__name__ + ": " + str(exc)
+            else:
+                raise PermissionError("unexpected preflight success")
+            if ledger.state(policy) != "QUARANTINE":
+                raise PermissionError("missing refusal record")
+        finally:
+            ledger.db.close()
         jails = root / "jails"
         jails.mkdir(mode=0o700)
         for name in ("jailer", "firecracker"):
@@ -172,8 +329,11 @@ def probe(assets):
                 or b"Operation not permitted" not in refused.stderr
                 or not stat.S_ISREG(placeholder.lstat().st_mode) or placeholder.stat().st_size):
             raise PermissionError("unexpected jailer result")
+    _absent(root)
+    _absent(CGROUP / policy.parent)
     return {"version": "1.19.0", "help_sha256": HELP_SHA256, "direct_io": "CgroupFormat",
-            "unprivileged": "ChangeFileOwner/EPERM", "launch": "HOLD", "clean": not root.exists()}
+            "preflight": denied, "refusal_state": "QUARANTINE", "user_service": delegation(),
+            "unprivileged": "ChangeFileOwner/EPERM", "launch": "HOLD", "clean": True}
 
 
 if __name__ == "__main__":
