@@ -52,6 +52,18 @@ GROUPS["supply"] += " readiness.py test_readiness.py"
 GROUPS["supply"] += " ubuntu_archive.py notice_audit.py link_audit.py test_link_audit.py test_notice_audit.py test_ubuntu_archive.py"
 GROUPS["supply"] += " link-proof.json notice-anes-LICENSE-APACHE.txt notice-anes-LICENSE-MIT.txt notice-crates.txt notice-register.json notice-vhost-LICENSE-BSD-3-Clause.txt notice-vhost-LICENSE.txt notice-winapi-LICENSE-APACHE.txt notice-winapi-LICENSE-MIT.txt ubuntu-proof.json"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
+# V8 development tools remain opt-in. Historic compatible archives omit them.
+GROUPS["clients"] += " catalog_guest.py test_catalog_guest.py"
+GROUPS["lab"] += " node_guest.py node_init.c test_node_guest.py"
+GROUPS["edge"] += " guest_grant.py guest_network.py test_guest_network.py"
+GROUPS["interactive"] += " takeover.py test_takeover.py enrolled.py test_enrolled.py"
+GROUPS["commercial"] += " stripe_sandbox.py test_stripe_sandbox.py"
+GROUPS["byoc"] += " rehearsal.py test_rehearsal.py"
+GROUPS["distribution"] += " domain.py test_domain.py"
+GROUPS["builds"] += " guest_volume.py guest_volume_init.c guest_volume_worker.py test_guest_volume.py"
+GROUPS["runtime"] += " guest_dispatch.py test_guest_dispatch.py fleet_install.py test_fleet_install.py"
+GROUPS["supply"] += " patch_session.py test_patch_session.py"
+GROUPS["control"] += " test_sibling_loss.py"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/pg_grants.py", "control/migrations/005_grants.sql", "control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",

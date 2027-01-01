@@ -23,7 +23,7 @@ else:
     import manage
 
 
-def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None):
+def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None, extended=False):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
     for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
@@ -78,6 +78,9 @@ def exercise(root, assets, package, setup_only, desktop=False, predecessor=None,
             cli("sign", f"missing{i}.zip", f"missing{i}.json", "private", "2")
     (root / "private").unlink()
     setup = ["public", "--workers", "2", "--slots", "3", "--seconds", "8", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
+    if extended:
+        manage.check(desktop and not setup_only, "extended requires the desktop exercise")
+        setup.extend(["--vm-idle","8"])
     cli("setup", "node", "previous.zip", "1.json", *setup)
     cli("setup", "node", "previous.zip", "1.json", *setup, reject=True)
     installed = json.loads((root / "node/cell.json").read_text())
@@ -98,6 +101,18 @@ def exercise(root, assets, package, setup_only, desktop=False, predecessor=None,
                     # Use only the verified local package for the client and controller.
                     client = root / ("client-" + home + "-" + digest)
                     manage.install(root / package_name, client, digest)
+                    if extended and package_name=="release.zip":
+                        # No checkout or user Python search paths in the installed guest runner.
+                        probe = subprocess.run(["systemd-run","--quiet","--user","--scope",
+                            "-p","Delegate=yes","-p","RuntimeMaxSec=60s","-p","TimeoutStopSec=2s",
+                            sys.executable,"-IB","-c",
+                            "import sys,json,pathlib; sys.path.insert(0,sys.argv[1]); "
+                            "from lab.node_guest import run; print(json.dumps(run(pathlib.Path(sys.argv[2]),'--drill')))",
+                            str(client),str(assets)],cwd=client,check=True,timeout=75,stdout=subprocess.PIPE)
+                        evidence = json.loads(probe.stdout)
+                        manage.check(evidence["corruption_rejected"] and
+                            [v["scores"] for v in evidence["trials"]]==[dict(node=n,python3=n) for n in (21,42,21)]
+                            and all(v["reaped"] for v in evidence["trials"]),"installed catalog")
                     if desktop and home == "node":
                         # Start only the installed, digest-checked guest lab in its own bounded scope.
                         subprocess.run(["systemd-run", "--quiet", "--user", "--scope",
@@ -140,6 +155,15 @@ try:
         first = summary(user,parent,FIRST)
         if first != expected(FIRST,1):
             raise RuntimeError("first result")
+        if restoring and not returned and os.environ["EXTENDED"]=="1":
+            import time
+            end = time.monotonic()+15
+            while user.inspect(parent)["state"] != "PAUSED":
+                if time.monotonic()>end:
+                    raise RuntimeError("automatic sleep missing")
+                time.sleep(.25)
+            if summary(user,parent)!=first or user.inspect(parent)["state"]!="READY":
+                raise RuntimeError("automatic wake lost memory")
         user.pause(parent)
         user.resume(parent)
         if summary(user,parent) != first:
@@ -198,7 +222,7 @@ finally:
     admin.revoke(key['id'])
 """
                     subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=root, timeout=80, check=True,
-                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
+                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"EXTENDED":str(int(extended)), "RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -274,7 +298,7 @@ finally:
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
     print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], rejected_omissions=len(omissions), external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
-                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
+                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, installed_catalog=extended, idle_wake=extended, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
 if __name__ == "__main__":
@@ -287,6 +311,7 @@ if __name__ == "__main__":
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--package", type=Path, help="Independently verified trusted build only")
     source.add_argument("--working-tree", action="store_true", help="Development drill before staging only")
+    cli.add_argument("--extended",action="store_true",help="Require installed catalog and automatic sleep with --desktop")
     cli.add_argument("--previous", type=Path, help="Trusted compatible earlier development package")
     cli.add_argument("--previous-digest", help="Independently retained SHA-256 of earlier package")
     args = cli.parse_args()
@@ -304,4 +329,4 @@ if __name__ == "__main__":
             manage.check(manage.checksum(archive) == manage.checksum(build / "repeat.zip"), "package mismatch")
         vault = build / "private"
         vault.mkdir(mode=0o700)
-        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest)
+        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest, args.extended)
