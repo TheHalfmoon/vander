@@ -1,5 +1,6 @@
 """Disposable cohort exercise for a pair of independently reserved execution IDs."""
 import argparse
+from contextlib import contextmanager
 from dataclasses import asdict
 import json
 from pathlib import Path
@@ -22,9 +23,35 @@ def measure(scope, pid):
     return read_cpu(scope)
 
 
+@contextmanager
+def cleanup(action):
+    try:
+        yield
+    except BaseException as original:
+        try:
+            action()
+        except BaseException as secondary:
+            original.add_note(f"cleanup failed: {type(secondary).__name__}")
+        raise
+    else:
+        action()
+
+
+def finish(journal, key):
+    try:
+        fence = exchange("fence-and-clean", key)
+        if fence["fenced"] is not True or fence["owners"] != [] or fence["clean"] is not True:
+            raise RuntimeError("unconfirmed cleanup, quarantine")
+    except BaseException:
+        journal._set(key, "QUARANTINE")
+        raise
+    journal._set(key, "RETIRED")
+
+
 def run_one(journal, key, host, image, source=None):
     start = time.monotonic_ns()
-    try:
+    journal.begin(key)
+    with cleanup(lambda: finish(journal, key)):
         attested = provision(key, host, image)
         peer = Peer(Path(attested["root"]), attested["uid"], attested["pid"])
         scope = Path("/sys/fs/cgroup/vander") / key.identity
@@ -41,19 +68,9 @@ def run_one(journal, key, host, image, source=None):
             vm.restore()
         else:
             vm.create()
-        until = time.monotonic() + 10
-        while True:
-            try:
-                vm.confirm()
-                break
-            except OSError as exc:
-                if isinstance(exc, PermissionError) or time.monotonic() >= until:
-                    raise
-                time.sleep(.1)
         ready = time.monotonic_ns()
         observed = exchange("inventory", key)["owners"]
-        if journal.recover(vm, [Launch(**item) for item in observed]) != "READY":
-            raise RuntimeError("ambiguous inventory")
+        journal.admitted(vm, [Launch(**item) for item in observed])
         if not source:
             vm.pause()
             vm.checkpoint()
@@ -67,13 +84,6 @@ def run_one(journal, key, host, image, source=None):
             if proof[check] is not True:
                 raise PermissionError(check)
         journal.stop(vm)
-    finally:
-        # Even ambiguous provisioning must be fenced. Never infer absence from a timeout.
-        fence = exchange("fence-and-clean", key)
-        if fence["fenced"] is not True or fence["owners"] != [] or fence["clean"] is not True:
-            raise RuntimeError("unconfirmed cleanup, quarantine")
-    if journal.recover(vm, [], True) != "RETIRED":
-        raise RuntimeError("retirement failed")
     return dict(ready_ns=ready-start, cpu_us=delta, total_ns=time.monotonic_ns()-start)
 
 
@@ -91,11 +101,17 @@ def trial(directory, host, image, first, second):
     journal = Journal(directory / "trials.sqlite")
     try:
         journal.reserve(cold, restore)
-        try:
+
+        def discard():
+            try:
+                exchange("delete-checkpoint", cold)
+            except BaseException:
+                journal._set(cold, "QUARANTINE")
+                raise
+
+        with cleanup(discard):
             return {"cold": run_one(journal, cold, host, image),
                     "restore": run_one(journal, restore, host, image, cold)}
-        finally:
-            exchange("delete-checkpoint", cold)
     finally:
         journal.db.close()
 

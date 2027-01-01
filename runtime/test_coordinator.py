@@ -70,6 +70,64 @@ class Placement(unittest.TestCase):
 
 
 class Contract(unittest.TestCase):
+    def test_delayed_guest(self):
+        from unittest.mock import Mock, patch
+        with patch("runtime.firecracker.time.sleep"):
+            for restore in (False, True):
+                self.state = "Not started"
+                self.ready = Mock(side_effect=[ConnectionRefusedError(), None])
+                vm = Machine(self, Launch("box", 1, "boot"), lambda k: True)
+                (vm.restore if restore else vm.create)()
+                self.assertEqual(self.ready.call_count, 2)
+            vm.grant = Mock(side_effect=[True, False])
+            self.ready = Mock(side_effect=ConnectionRefusedError())
+            with self.assertRaises(PermissionError):
+                vm.confirm()
+            self.assertEqual(self.ready.call_count, 1)
+            vm.grant = lambda k: True
+            with patch("runtime.firecracker.time.monotonic", side_effect=[0, 0, 0, 10, 10]):
+                with self.assertRaises(TimeoutError):
+                    vm.confirm()
+
+    def test_trial_failures(self):
+        from unittest.mock import patch, Mock
+        from dataclasses import asdict
+        from .trial import trial
+        from .firecracker import Journal
+        for fault, cleanup_fault, state in (
+                ("readiness", "", "RETIRED"), ("checkpoint", "", "RETIRED"),
+                ("readiness", "fence-and-clean", "QUARANTINE"),
+                ("checkpoint", "delete-checkpoint", "QUARANTINE"),
+                ("", "fence-and-clean", "QUARANTINE")):
+            self.state = "Not started"
+            self.ready = Mock(side_effect=ValueError("readiness") if fault == "readiness" else None)
+
+            def exchange(action, key, **kw):
+                if action == cleanup_fault:
+                    raise ConnectionError("cleanup")
+                if action == "seal-checkpoint" and fault == "checkpoint":
+                    raise RuntimeError("checkpoint")
+                return dict(owners=[] if action == "fence-and-clean" else [asdict(key)],
+                            active=True, clean=True, fenced=True, isolation=True,
+                            watchdog=True, meter=True, zero_egress=True)
+
+            with TemporaryDirectory() as folder, self.subTest(fault=fault, cleanup=cleanup_fault):
+                with (patch("runtime.trial.inventory", return_value={"boot": "boot"}),
+                      patch("runtime.trial.blockers", return_value=["approved_profile"]),
+                      patch("runtime.trial.exchange", side_effect=exchange),
+                      patch("runtime.trial.provision", return_value=dict(root="/", uid=1, pid=2)),
+                      patch("runtime.trial.UnixAPI", return_value=self),
+                      patch("runtime.trial.measure", side_effect=[1, 2]),
+                      patch.object(Path, "resolve", lambda p, strict: p),
+                      self.assertRaisesRegex((ValueError, RuntimeError, ConnectionError), fault or "cleanup")):
+                    trial(Path(folder), "host", "a"*64, "box", "next")
+                journal = Journal(Path(folder) / "trials.sqlite")
+                try:
+                    self.assertEqual(journal.state(Launch("box", 1, "boot")), state)
+                    self.assertEqual(journal.state(Launch("next", 2, "boot")), "RESERVED")
+                finally:
+                    journal.db.close()
+
     def test_stopped_replay(self):
         from unittest.mock import patch
         from .watch import replay

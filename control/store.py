@@ -164,7 +164,7 @@ class Store:
                     if sql.strip():
                         db.execute(sql.replace('CREATE VIEW IF NOT EXISTS','CREATE OR REPLACE VIEW') if pg else sql)
                 if not pg:
-                    for table in ('journal','samples','audit','movements','statements'):
+                    for table in ('journal','samples','audit','movements','statements','credits'):
                         for action in ('UPDATE','DELETE'):
                             db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db
@@ -239,16 +239,38 @@ class Store:
         db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(event,bid,period,cpu,ram,amount,source))
         db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(bid,))
 
-    def refund(self,db,bid,period,amount,reference):
+    def refund(self,db,bid,period,amount,reference,original=None):
         need(type(amount) is int and amount>0)
+        row=db.execute('SELECT t.org,b.task FROM tasks t JOIN boxes b ON t.id=b.task WHERE b.id=?',(bid,)).fetchone()
+        need(row,404,'NOT_FOUND')
+        self.lock_task(db,row['task'])
+        if isinstance(db,Pg):
+            db.execute('SELECT pg_advisory_xact_lock(302,hashtext(?))',(row['org'],))
         key='refund/'+reference
         old=db.execute('SELECT * FROM journal WHERE id=?',(key,)).fetchone()
         if old:
             need((old['box'],old['day'],old['debit'])==(bid,period,-amount),409,'CONFLICT')
+            if original is not None:
+                need(db.execute('SELECT 1 FROM credits WHERE reversal=? AND original=? AND amount=?',(key,original,amount)).fetchone(),409,'CONFLICT')
             return
-        available=sum(x['gross_u']-x['refund_u'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
-        need(amount<=available,422,'EXCESS_REFUND')
+        parts=[]
+        remaining=amount
+        for entry in db.execute('''SELECT j.id,j.debit-coalesce(sum(c.amount),0) available
+            FROM journal j LEFT JOIN credits c ON j.id=c.original WHERE j.box=? AND j.day=? AND j.debit>0
+            GROUP BY j.id,j.debit ORDER BY j.id''',(bid,period)).fetchall():
+            if original is not None and original!=entry['id']:
+                continue
+            take=min(remaining,int(entry['available']))
+            if take>0:
+                parts.append((key,entry['id'],take))
+                remaining-=take
+        need(not remaining,422,'EXCESS_REFUND')
+        need(not db.execute('''SELECT j.id FROM journal j LEFT JOIN credits c ON j.id=c.reversal
+            WHERE j.box=? AND j.debit<0 GROUP BY j.id,j.debit HAVING -j.debit<>coalesce(sum(c.amount),0)''',(bid,)).fetchone(),409,'LEGACY_CREDIT')
         db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(key,bid,period,0,0,-amount,'refund'))
+        for part in parts:
+            db.execute('INSERT INTO credits VALUES(?,?,?)',part)
+        need(db.execute('UPDATE budgets SET spent=spent-? WHERE id=? AND spent>=?',(amount,'wallet/'+row['org'],amount)).rowcount==1,409,'WALLET')
         self.audit(db,'operator','refund',bid)
 
 class Pg:

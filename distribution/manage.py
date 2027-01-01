@@ -108,7 +108,7 @@ def validate_db(db):
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
         fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
-        for table in ('journal','samples','audit','movements','statements'):
+        for table in ('journal','samples','audit','movements','statements','credits'):
             for action in ('UPDATE','DELETE'):
                 fixture.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
@@ -134,7 +134,7 @@ def validate_db(db):
             expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour'])//(3600000000*1024)
             check(gross==expected and net>=0,'Tariff mismatch')
             for name in scopes+['period/'+org+'/'+day,'period/'+org+'/'+day[:7]]:
-                totals[name]+=gross
+                totals[name]+=net if name.startswith('wallet/') else gross
     actual=dict(db.execute('SELECT id,spent FROM budgets'))
     check(set(totals)<=set(actual) and all(totals[k]==v for k,v in actual.items()),'Scope mismatch')
     check(not db.execute('SELECT 1 FROM files UNION ALL SELECT 1 FROM operations WHERE frames IS NOT NULL').fetchone(),

@@ -156,7 +156,8 @@ class Edge:
                 allow = len(times) < 60
                 if allow:
                     self._issued[w] = times + [now]
-            self._audit(w, "issue", allow)
+            category = action if type(action) is str and action in ("preview", "package") else "invalid"
+            self._audit(w, "issue-" + category, allow)
             if not allow:
                 return None
             token = secrets.token_hex(32)

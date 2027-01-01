@@ -21,7 +21,9 @@ def export(service,task,key):
             ON u.id='box/'||b.id WHERE b.task=?""",(task,))}
         samples=[dict(r) for r in db.execute("""SELECT s.* FROM samples s JOIN jobs j ON s.id=j.id
             JOIN boxes b ON j.box=b.id WHERE b.task=? ORDER BY s.id""",(task,))]
-        data=dict(backend=service.mode,receipt=receipt,entries=entries,samples=samples,caps=caps)
+        credits=[dict(r) for r in db.execute('''SELECT c.* FROM credits c JOIN journal j ON c.reversal=j.id
+            JOIN boxes b ON j.box=b.id WHERE b.task=? ORDER BY c.reversal,c.original''',(task,))]
+        data=dict(backend=service.mode,receipt=receipt,entries=entries,samples=samples,caps=caps,credits=credits)
         result=dict(data=data,mac=signature(key,data))
         verify(result,task,key)
         return result
@@ -52,6 +54,17 @@ def verify(statement,task,key):
         g[1]+=e['ram']
         g[2]+=max(e['debit'],0)
         g[3]+=max(-e['debit'],0)
+    ledger={x['id']:x for x in data['entries']}
+    allocated={}
+    for link in data['credits']:
+        a,b=ledger[link['original']],ledger[link['reversal']]
+        need(a['debit']>0>b['debit'] and (a['box'],a['day'])==(b['box'],b['day']))
+        need(type(link['amount']) is int and link['amount']>0)
+        for item in (a,b):
+            k=item['id']
+            allocated[k]=allocated.get(k,0)+link['amount']
+            need(allocated[k]<=abs(item['debit']))
+    need(all(x['debit']>=0 or allocated.get(x['id'])==-x['debit'] for x in ledger.values()))
     gross=net=0
     caps=dict(data['caps'])
     for a in r['attempts']:

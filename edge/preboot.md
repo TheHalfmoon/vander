@@ -1,6 +1,6 @@
 # Offline edge checks for W08
 
-Run `python3 -B -m unittest edge.test_policy` from the checkout. Eleven tests passed on Windows and Ubuntu WSL2. No listener, DNS lookup, external request, workload, real secret or privileged rule change is involved.
+Run `python3 -B -m unittest edge.test_policy` from the checkout. Twelve tests passed on Windows and Ubuntu WSL2. No listener, DNS lookup, external request, workload, real secret or privileged rule change is involved. Issuance records distinguish preview, package and invalid actions without retaining unrecognized text.
 
 ## Boundary
 

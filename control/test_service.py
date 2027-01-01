@@ -103,6 +103,15 @@ class Commands(unittest.TestCase):
         receipt=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(receipt['receipt_version'],changed['receipt_version']+1)
         self.assertEqual(receipt['net_u'],41)
+        with self.s.tx() as db:
+            entries=db.execute('SELECT original,amount FROM credits WHERE reversal=?',('refund/credit-'+bid,)).fetchall()
+            self.assertEqual(len(entries),2)
+            self.assertEqual(sum(x['amount'] for x in entries),20)
+            org=db.execute('SELECT org FROM tasks WHERE id=?',(self.task,)).fetchone()['org']
+            self.assertEqual(self.s.budget(db,'wallet/'+org)['spent'],41)
+            self.assertEqual(self.s.budget(db,'period/'+org+'/'+day(self.now))['spent'],61)
+            with self.assertRaisesRegex(Problem,'EXCESS_REFUND'):
+                self.s.refund(db,bid,day(self.now),14,uid(),entries[0]['original'])
         correction=archive(self.s,self.task,secret)
         self.assertEqual(correction['credits_u'],20)
         self.assertFalse(correction['collectible'])

@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import stat
 import struct
+import time
 from typing import Callable, Protocol
 
 from .adapter import cold_config, Launch
@@ -110,6 +111,7 @@ class Machine:
         ):
             self.authorize()
             self.api.request("PUT", path, body)
+        self.confirm()
 
     def checkpoint(self) -> None:
         if self.inspect() != "Paused":
@@ -145,11 +147,25 @@ class Machine:
         self.confirm()
 
     def confirm(self) -> None:
-        self.authorize()
-        if self.inspect() != "Running":
-            raise RuntimeError("not running")
-        self.api.ready()
-        self.authorize()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            self.authorize()
+            if self.inspect() != "Running":
+                raise RuntimeError("not running")
+            if time.monotonic() >= deadline:
+                break
+            try:
+                self.api.ready()
+            except PermissionError:
+                raise
+            except OSError:
+                time.sleep(max(0, min(.1, deadline - time.monotonic())))
+                continue
+            self.authorize()
+            if time.monotonic() < deadline:
+                return
+            break
+        raise TimeoutError("guest readiness deadline")
 
     def stop(self) -> None:
         if self.inspect() != "Running":
@@ -169,11 +185,20 @@ class Journal:
 
     def reserve(self, *keys: Launch) -> None:
         with self.db:
-            self.db.executemany("INSERT INTO claims VALUES(?,?,?,'STARTING')",
+            self.db.executemany("INSERT INTO claims VALUES(?,?,?,'RESERVED')",
                                 [(k.identity, k.epoch, k.boot) for k in keys])
+
+    def begin(self, key: Launch) -> None:
+        with self.db:
+            changed = self.db.execute("""UPDATE claims SET state='STARTING'
+                WHERE id=? AND epoch=? AND boot=? AND state='RESERVED'""",
+                (key.identity, key.epoch, key.boot))
+            if changed.rowcount != 1:
+                raise PermissionError("missing unused reservation")
 
     def claim(self, vm: Machine, *, restore=False) -> None:
         self.reserve(vm.key)
+        self.begin(vm.key)
         if restore:
             vm.restore()
         else:
@@ -191,6 +216,12 @@ class Journal:
             self.db.execute("UPDATE claims SET state=? WHERE id=? AND epoch=? AND boot=?",
                             (state, key.identity, key.epoch, key.boot))
         return state
+
+    def admitted(self, vm: Machine, inventory: list[Launch]) -> None:
+        if inventory != [vm.key] or self.state(vm.key) != "STARTING":
+            raise RuntimeError("ambiguous inventory")
+        vm.authorize()
+        self._set(vm.key, "READY")
 
     def stop(self, vm: Machine) -> None:
         if self.state(vm.key) != "READY":

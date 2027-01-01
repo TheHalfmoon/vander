@@ -115,6 +115,17 @@ class TestDeny(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.edge.db.execute("DELETE FROM audit")
 
+    def test_issue_audit(self):
+        for action in ("preview", "package"):
+            self.assertIsNotNone(self.edge.issue(self.w, "user", action))
+            self.assertIsNone(self.edge.issue(self.w, "other", action))
+        self.assertIsNone(self.edge.issue(self.w, "user", "private-canary"))
+        rows = self.edge.db.execute("SELECT event,allowed FROM audit WHERE event LIKE 'issue-%' ORDER BY id")
+        self.assertEqual(list(rows), [("issue-preview", 1), ("issue-preview", 0),
+                                      ("issue-package", 1), ("issue-package", 0),
+                                      ("issue-invalid", 0)])
+        self.assertNotIn(b"private-canary", self.path.read_bytes())
+
     def test_rate(self):
         for _ in range(60):
             self.assertIsNotNone(self.grant())

@@ -22,7 +22,7 @@ def main():
     os.environ.update(PGUSER='vander_test',PGPASSWORD=password,VANDER_MEASURE_DB=url)
     with psycopg.connect(url,autocommit=True) as db:
         assert db.execute('SELECT current_user').fetchone()[0]=='vander_test'
-        for stmt in ('DELETE FROM journal','UPDATE budgets SET cap=100','DELETE FROM samples',
+        for stmt in ('DELETE FROM credits','DELETE FROM movements','DELETE FROM statements','DELETE FROM journal','UPDATE budgets SET cap=100','DELETE FROM samples',
                      'UPDATE audit SET resource=NULL','CREATE TABLE public.unexpected(id int)'):
             try:
                 db.execute(stmt)
@@ -44,7 +44,7 @@ def main():
     result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Measured))
     if not result.wasSuccessful() or result.skipped or result.testsRun<3:
         raise SystemExit(1)
-    print('PASS restricted login and five privilege denials')
+    print('PASS restricted login and eight privilege denials')
 
 if __name__=='__main__':
     main()
