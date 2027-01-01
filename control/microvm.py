@@ -1,4 +1,5 @@
 """One local SQLite writer, one private user scope per trusted VM. No external ingress."""
+import errno
 import fcntl
 import json
 import os
@@ -39,14 +40,20 @@ def gone(boot,group):
         return True
     need((CG/'cgroup.controllers').is_file() and re.fullmatch(r'/user\.slice/user-\d+\.slice/user@\d+\.service/app\.slice/run-p\d+-i\d+\.scope',group),503,'SCOPE_UNVERIFIED')
     directory=CG/group.lstrip('/')
-    try:
-        return 'populated 0' in (directory/'cgroup.events').read_text().splitlines()
-    except FileNotFoundError:
+    # systemd can retire the scope between open and read. kernfs then
+    # reports ENODEV even after a clean guardian exit. Require a new
+    # positive observation, never accept a read failure as proof.
+    for _ in range(3):
         try:
-            directory.stat()
-        except FileNotFoundError:
-            return True
-        return False
+            return 'populated 0' in (directory/'cgroup.events').read_text().splitlines()
+        except OSError as error:
+            if error.errno not in (errno.ENOENT, errno.ENODEV, errno.ENXIO):
+                raise
+            try:
+                directory.stat()
+            except FileNotFoundError:
+                return True
+    return False
 
 class Channel:
     def __init__(self,assets,*,announce=False):

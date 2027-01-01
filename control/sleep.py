@@ -124,7 +124,7 @@ class DurableVM(MicroVM):
                 snapshot_bytes=0 if final else row["size"], peak_bytes=0, pids=0))
         return prev
 
-    def recover(self, db, b):
+    def recover(self, db, b, *, wake_error="WAKE_INTERRUPTED"):
         bid = b["id"]
         row = db.execute("SELECT * FROM frozen WHERE box=?", (bid,)).fetchone()
         if not row or b["state"] != "PAUSED":
@@ -143,7 +143,7 @@ class DurableVM(MicroVM):
                 # A guest was never authorized to execute a command until the
                 # wake transaction committed. The replacement scope is fenced.
                 if j:
-                    jobs.fail(self,db,j,"WAKE_INTERRUPTED")
+                    jobs.fail(self,db,j,j["reason"] or wake_error)
                 db.execute("UPDATE frozen SET consuming=0 WHERE box=?", (bid,))
                 self.audit(db,"supervisor","wake-recovered",bid)
             return
@@ -152,7 +152,7 @@ class DurableVM(MicroVM):
                 jobs.append(db,j["id"],"exit","",0)
                 db.execute("UPDATE jobs SET state='succeeded', payload=NULL WHERE id=?", (j["id"],))
             else:
-                jobs.fail(self,db,j,"EXPIRED")
+                jobs.fail(self,db,j,j["reason"] or "EXPIRED")
         self.finish(db,b,self._advance(db,b,row,True))
 
     def sweep(self):
@@ -239,8 +239,12 @@ class DurableVM(MicroVM):
                 code = error.body["code"] if isinstance(error, Problem) else type(error).__name__
                 self.audit(db,"supervisor",phase+"-failure/"+code,bid)
                 current = jobs.active(db,bid)
-                if current:
-                    jobs.fail(self,db,current,"WAKE_FAILED" if phase=="wake" else "RESUMED_"+code)
+                # Do not expose an idle job slot before the failed replacement
+                # has drained. Otherwise recovery can fail a new retry instead.
+                draining = db.execute("SELECT 1 FROM frozen WHERE box=? AND consuming=1", (bid,)).fetchone()
+                if current and not draining:
+                    failure = "WAKE_FAILED" if phase=="wake" else "RESUMED_"+code
+                    jobs.fail(self,db,current,current["reason"] or failure)
         finally:
             try:
                 if channel:
@@ -248,7 +252,7 @@ class DurableVM(MicroVM):
                 with self.tx() as db:
                     b = db.execute("SELECT * FROM boxes WHERE id=?", (bid,)).fetchone()
                     if b["state"] != "TERMINATED":
-                        self.recover(db,b)
+                        self.recover(db,b,wake_error="WAKE_FAILED")
             finally:
                 with self.guard:
                     self.threads.pop(bid,None)
