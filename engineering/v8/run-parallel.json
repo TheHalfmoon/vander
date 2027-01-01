@@ -1,0 +1,108 @@
+{
+  "start": "2027-01-01T21:17:39.081960+00:00",
+  "mode": "parallel",
+  "requested": 3,
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "python": "3.14.4",
+  "cpus": 12,
+  "samples": [
+    {
+      "create_ready_us": 1648701,
+      "task_us": 2545272,
+      "vmm_cpu_us": 1222771,
+      "spent_u": 9,
+      "peak_kib": 98240
+    },
+    {
+      "create_ready_us": 1496572,
+      "task_us": 2640309,
+      "vmm_cpu_us": 1148475,
+      "spent_u": 9,
+      "peak_kib": 98496
+    },
+    {
+      "create_ready_us": 1224964,
+      "task_us": 2061886,
+      "vmm_cpu_us": 598552,
+      "spent_u": 4,
+      "peak_kib": 98264
+    },
+    {
+      "create_ready_us": 1212384,
+      "task_us": 2212072,
+      "vmm_cpu_us": 602280,
+      "spent_u": 5,
+      "peak_kib": 98752
+    },
+    {
+      "create_ready_us": 977930,
+      "task_us": 1788620,
+      "vmm_cpu_us": 495123,
+      "spent_u": 4,
+      "peak_kib": 98660
+    },
+    {
+      "create_ready_us": 972121,
+      "task_us": 1875196,
+      "vmm_cpu_us": 504857,
+      "spent_u": 4,
+      "peak_kib": 98704
+    }
+  ],
+  "source": {
+    "control/microvm.py": "10d5db125d4bfe3b4784eb11227e69203932dc00a541ed9597a22e0d45604427",
+    "lab/cell.py": "f266e2a8980f0b58447869c8449b26f1dc5ed9b3ee27fda6f59e560f0e65041d",
+    "lab/guest.c": "3f710f9c5338dc3041a51fa0637e151cdd8611caeae198ac0ff0945d431ef5f5",
+    "clients/vander.py": "f722c5a5e7524554650a50c716c3d58ce65402eb7443bfaf3baf38c97d17ac64",
+    "engineering/v4/bench.py": "1df4bbd26bdf76b5c9528171d3c1eaf82759b1d1071ba87e54a2be9fee4a35ed",
+    "engineering/v6/bench.py": "30a0ffd347ed37f23d8eafa36c27775b58c75bc0bf2700a40cdfaf67b3106054"
+  },
+  "startup_us": 608915,
+  "template_us": 569893,
+  "build_us": 516039,
+  "initrd_sha256": "bc02d8c5f8f162226772ea96551f37c8131e8bf4f9a89451786526615b5a1628",
+  "sealed_bytes": 78305896,
+  "summary": {
+    "create_ready_us": {
+      "p50": 1212384,
+      "p95": 1648701,
+      "p99": 1648701
+    },
+    "task_us": {
+      "p50": 2061886,
+      "p95": 2640309,
+      "p99": 2640309
+    },
+    "vmm_cpu_us": {
+      "p50": 598552,
+      "p95": 1222771,
+      "p99": 1222771
+    },
+    "spent_u": {
+      "p50": 4,
+      "p95": 9,
+      "p99": 9
+    },
+    "peak_kib": {
+      "p50": 98496,
+      "p95": 98752,
+      "p99": 98752
+    }
+  },
+  "wall_us": 64046574,
+  "pacing_us": 57300025,
+  "tasks_per_min": 5.621,
+  "failures": 0,
+  "controller_sdk": {
+    "peak_rss_kib": 45800,
+    "cpu_s": 2.764656,
+    "input_blocks": 0,
+    "output_blocks": 16
+  },
+  "children": {
+    "peak_rss_kib": 99204,
+    "cpu_s": 7.654357,
+    "input_blocks": 0,
+    "output_blocks": 0
+  }
+}

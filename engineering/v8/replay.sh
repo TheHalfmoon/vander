@@ -34,4 +34,10 @@ python3 -B -m unittest migration.test_sdk migration.test_sdk_live migration.test
 python3 -B -m migration.sdk_check "$VANDER_SDK_CACHE"
 VANDER_PTY_EXPIRY=1 python3 -B -m unittest control.test_pty distribution.test_cell enterprise.test_oidc
 node --test clients/sdk.test.ts clients/terminal.test.ts interactive/session.test.ts
-python3 -B distribution/accept_vm.py --assets "$VANDER_CELL_ASSETS" --extended --desktop --previous "$VANDER_FLEET_PREVIOUS" --previous-digest 11d8927b43a4bf0458418c4dd14a37fc7861cd1e8fefbdaeb44bdd0f626f90e1
+set --
+if [ -n "${VANDER_EDGE_PYTHON:-}" ]; then
+    set -- --edge-python "$VANDER_EDGE_PYTHON"
+else
+    echo "SKIP shared Windows Edge + Node inspection (set VANDER_EDGE_PYTHON)"
+fi
+python3 -B distribution/accept_vm.py "$@" --assets "$VANDER_CELL_ASSETS" --extended --desktop --previous "$VANDER_FLEET_PREVIOUS" --previous-digest 11d8927b43a4bf0458418c4dd14a37fc7861cd1e8fefbdaeb44bdd0f626f90e1

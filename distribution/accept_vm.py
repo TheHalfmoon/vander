@@ -23,7 +23,53 @@ else:
     import manage
 
 
-def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None, extended=False):
+# Both clients receive a short-lived synthetic task key over a private pipe.
+EDGE_CHECK = """
+import json, sys
+from playwright.sync_api import expect, sync_playwright
+data = json.load(sys.stdin)
+origin = data['url']
+with sync_playwright() as engine:
+    browser = engine.chromium.launch(channel='msedge', headless=True)
+    page = browser.new_page(service_workers='block')
+    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+    page.set_default_timeout(5000)
+    page.goto(origin + ('/?lang=ar#console' if data['receipt'] else '/#console'))
+    find = page.locator
+    expect(find('html')).to_have_attribute('dir', 'rtl' if data['receipt'] else 'ltr')
+    find('#key').fill(data['key'])
+    find('#connect button').click()
+    expect(find('#mode')).to_have_text('firecracker-dev')
+    row = find('#list button').filter(has_text=data['box'])
+    expect(row).to_have_count(1)
+    if data['receipt']:
+        expect(row).to_contain_text('TERMINATED')
+        find('#receipt').click()
+        expect(find('#invoice')).to_be_visible()
+        if json.loads(find('#invoice').text_content()) != data['receipt']:
+            raise RuntimeError('browser settlement mismatch')
+    else:
+        row.click()
+        expect(find('#box')).to_contain_text(data['box'])
+        expect(find('#box')).to_contain_text('READY')
+    browser.close()
+"""
+
+NODE_CHECK = """
+import { Client } from './vander.ts'
+import { readFileSync } from 'node:fs'
+import { deepStrictEqual } from 'node:assert'
+const data = JSON.parse(readFileSync(0, 'utf8'))
+const client = new Client(data.key, data.url)
+if (data.receipt) {
+    deepStrictEqual(await client.receipt('trial'), data.receipt)
+} else {
+    deepStrictEqual((await client.inspect(data.box)).state, 'READY')
+    deepStrictEqual(JSON.parse(await client.read(data.box,'data.json')), data.values)
+}
+"""
+
+def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None, extended=False, edge_python=None):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
     for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
@@ -120,7 +166,7 @@ def exercise(root, assets, package, setup_only, desktop=False, predecessor=None,
                             sys.executable, "-IB", "-c",
                             "import sys; sys.path.insert(0,sys.argv[1]); from interactive.guest_check import check; check(sys.argv[2])",
                             str(client), str(assets)], cwd=client, check=True, timeout=70, stdout=subprocess.PIPE)
-                    code = """
+                    code = "EDGE_CHECK=" + repr(EDGE_CHECK) + "\nNODE_CHECK=" + repr(NODE_CHECK) + "\n" + """
 import sys, os
 sys.path.insert(0, os.environ['CLIENT_DIR'])
 from firecracker import journey, summary, FIRST, SECOND, expected
@@ -147,6 +193,15 @@ if not restoring:
 try:
     os.environ['VANDER_KEY'] = key['token']
     user = Client(key['token'],url)
+    def compare(box, receipt=None):
+        if not os.environ["EDGE_PYTHON"] or returned:
+            return
+        import subprocess
+        payload = json.dumps(dict(key=key["token"],url=url,box=box,values=FIRST,receipt=receipt))
+        for command in ([os.environ["NODE"],"--input-type=module","-e",NODE_CHECK],
+                        [os.environ["EDGE_PYTHON"],"-BP","-c",EDGE_CHECK]):
+            subprocess.run(command, input=payload, text=True, cwd=os.environ["CLIENT_DIR"],
+                           env={"PATH":os.environ["PATH"]}, check=True, timeout=20)
     snapshot = Path("receipt.json")
     if restoring and user.receipt("trial") != json.loads(snapshot.read_text()):
         raise RuntimeError("historical receipt mismatch")
@@ -155,6 +210,7 @@ try:
         first = summary(user,parent,FIRST)
         if first != expected(FIRST,1):
             raise RuntimeError("first result")
+        compare(parent)
         if restoring and not returned and os.environ["EXTENDED"]=="1":
             import time
             end = time.monotonic()+15
@@ -211,6 +267,7 @@ try:
         else:
             raise RuntimeError("terminal survived stop")
     receipt = user.receipt("trial")
+    compare(parent, receipt)
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
             or len(receipt['attempts']) != (5 if returned else 4 if restoring else 3)
@@ -222,7 +279,7 @@ finally:
     admin.revoke(key['id'])
 """
                     subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=root, timeout=80, check=True,
-                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"EXTENDED":str(int(extended)), "RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
+                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"EDGE_PYTHON":str(edge_python or ""), "NODE":shutil.which("node") or "", "EXTENDED":str(int(extended)), "RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -298,7 +355,7 @@ finally:
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
     print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], rejected_omissions=len(omissions), external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
-                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, installed_catalog=extended, idle_wake=extended, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
+                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, shared_browser_sdk=bool(edge_python), installed_catalog=extended, idle_wake=extended, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
 if __name__ == "__main__":
@@ -314,7 +371,11 @@ if __name__ == "__main__":
     cli.add_argument("--extended",action="store_true",help="Require installed catalog and automatic sleep with --desktop")
     cli.add_argument("--previous", type=Path, help="Trusted compatible earlier development package")
     cli.add_argument("--previous-digest", help="Independently retained SHA-256 of earlier package")
+    cli.add_argument("--edge-python", type=Path, help="Trusted Windows Python with Playwright via WSL interop")
     args = cli.parse_args()
+    if args.edge_python and (not args.extended or not args.edge_python.is_absolute()
+                             or not args.edge_python.is_file() or not shutil.which("node")):
+        cli.error("shared browser requires --extended, absolute Python and Node 24")
     if (args.previous is None) != (args.previous_digest is None):
         cli.error("supply both predecessor and digest")
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
@@ -329,4 +390,4 @@ if __name__ == "__main__":
             manage.check(manage.checksum(archive) == manage.checksum(build / "repeat.zip"), "package mismatch")
         vault = build / "private"
         vault.mkdir(mode=0o700)
-        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest, args.extended)
+        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest, args.extended, args.edge_python)

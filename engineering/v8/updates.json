@@ -13,16 +13,16 @@
     "remaining": "Verify publisher object selection, linked musl and device_tree 1.1.0 attribution. Check per-file terms and source offers."
   },
   "R032": {
-    "sha": "c9cef953fa89ab17ff006e4e5c3997290300ecc6",
+    "sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
     "evidence": "engineering/v8/pg-grants.md",
-    "review_sha": "c9cef953fa89ab17ff006e4e5c3997290300ecc6",
-    "review_evidence": "engineering/v8/post32.md",
+    "review_sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
+    "review_evidence": "engineering/v8/review32.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "17 PG18 cases plus 40 regressions. Two-controller replay, month rollover, revoke and posting recovery.",
+    "tests": "21 PG18 cases including pilot refusal, persistent posting failure, cross-page retry, expiry and recovery.",
     "remaining": "Enforce supervised cross-profile runtime grants and recover missing pre-commit measurements."
   },
   "R036": {
@@ -39,16 +39,16 @@
     "remaining": "Reconcile multi-epoch accounting across the service, bound pricing error and independently anchor settlement."
   },
   "R037": {
-    "sha": "33bbfdc438aa71afa4828dbcb2c849458ada4e0e",
+    "sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
     "evidence": "engineering/v8/wake.md",
-    "review_sha": "33bbfdc438aa71afa4828dbcb2c849458ada4e0e",
+    "review_sha": "640da36a486af7d6b43906477b3c82a496ac47ae",
     "review_evidence": "engineering/v8/review37.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "Ten wake, sibling, sleep and fork tests plus cancellation barrier retest.",
+    "tests": "Two owner fencing regressions and a valid separate actor at boot acknowledgement. Replacement and sibling recovery exercises.",
     "remaining": "Repeat historical timeouts under pressure and interrupt more replacement phases."
   },
   "R038": {
@@ -156,16 +156,16 @@
     "remaining": "Automated offline expiry and independent backup erasure enforcement."
   },
   "R050": {
-    "sha": "944887ff02221406bdf6897140611c78bfb711bd",
+    "sha": "d048966f5f93a0ca1e3d8a4dc37f38f455473916",
     "evidence": "engineering/v8/takeover.md",
-    "review_sha": "944887ff02221406bdf6897140611c78bfb711bd",
+    "review_sha": "d048966f5f93a0ca1e3d8a4dc37f38f455473916",
     "review_evidence": "engineering/v8/review50.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "Five tests with supervisor SIGKILL and failed edit via HTTP.",
+    "tests": "Six takeover cases including invalidation after failed audit and real supervisor loss.",
     "remaining": "General desktop state, cross-host ownership and durable identity."
   },
   "R051": {
@@ -221,17 +221,17 @@
     "remaining": "Recover after total observer loss and interrupted rollout beyond database reconnect."
   },
   "R055": {
-    "sha": "ac860c53d4e035c13dbbcb50092ebf56c3c3639e",
+    "sha": "d048966f5f93a0ca1e3d8a4dc37f38f455473916",
     "evidence": "engineering/v8/byoc.md",
-    "review_sha": "ac860c53d4e035c13dbbcb50092ebf56c3c3639e",
+    "review_sha": "d048966f5f93a0ca1e3d8a4dc37f38f455473916",
     "review_evidence": "engineering/v8/review55.md",
     "implementation": "partial",
     "integration": "partial",
     "test": "partial",
     "review": "partial",
     "classification": "C",
-    "tests": "18 tests with EC2 and Nova loopback collector, real Linux probe and stale witness recovery denial.",
-    "remaining": "Persist host deployment, integrate actual provider IAM, independent time and checkpoint storage."
+    "tests": "18 provider and enterprise cases including retained transition recovery after projection loss.",
+    "remaining": "Persist host deployment, integrate actual provider IAM, independent time and latest checkpoint storage."
   },
   "R056": {
     "sha": "afd4db67336ccf46cd1a1973561a0ba1924ad391",

@@ -1,3 +1,13 @@
 # Independent implementation reviews
 
 See [R023](review23.md), [R032](review32.md), [R036](review36.md), [R037](review37.md), [R038](review38.md), [R039](review39.md), [R040](review40.md), [R041](review41.md) and [R042](review42.md). These are scoped implementation-readiness reviews by separate agents. The principal integrated changes and reran tests. No external certification or Google endorsement is implied.
+
+Additional focused reviews cover [R046](review46.md), [R048](review48.md), [R049](review49.md), [R050](review50.md), [R051](review51.md), [R052](review52.md), [R053](review53.md), [R054](review54.md), [R055](review55.md), [R056](review56.md), [R066](review66.md), [R071](review71.md).
+
+## Integration panels
+
+- Panels 1–4, 14, 16 and 18–20 at d048966 independently reproduced the register totals. Blocking replay error at replay.sh line 32 reproduced in the clean Linux clone. Corrected the unset shell variable in 640da36. Major stale R050 and R055 evidence references required regeneration. Major separate browser fixture in web/cross_vm.py required a shared installed journey.
+- Panels 5, 8, 9, 15 and 17 at 259ad87 checked 41 provenance pins including 11 matching local files and six economic tests. See [performance](performance.md). Two major [PG18 defects](grant-retest.md) and [receipt recovery](review55.md) were independently retested at 640da36, 39 passes without skips. Closed for the dedicated local profile.
+- Panels 6, 7, 10–13 at 259ad87 ran 92 offline checks and skipped four opt-ins. Major [wake authorization](review37.md) and [frame-audit](review50.md) failures reproduced. Separate reviewers passed five mocked wake checks at 640da36 and five Linux viewer checks at d048966. Fixed the R040 test count in [network](network.md).
+
+These decisions apply only to the reviewed behavior. Full release approval remains withheld.
