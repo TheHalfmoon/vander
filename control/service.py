@@ -1,0 +1,210 @@
+"""Task-scoped control plane. The simulator cannot execute guest or host code."""
+import json
+import re
+import secrets
+from .store import Problem,Store,day,digest,need,uid,validate
+
+def box_view(b):
+    return {k:b[k] for k in ('id','state','revision')}
+
+def operation(row):
+    return dict(id=row['id'],resource=row['box'],status='succeeded',error=None)
+
+def simulate(db,bid,argv):
+    out,err,code='','',0
+    if argv[0]=='echo':
+        out=' '.join(argv[1:])+'\n'
+    elif argv==['pwd']:
+        out='/workspace\n'
+    elif argv[0] in ('cat','python','python3') and len(argv)==2:
+        f=db.execute('SELECT content FROM files WHERE box=? AND path=?',(bid,argv[1])).fetchone()
+        if not f:
+            err,code='File missing',1
+        elif argv[0]=='cat':
+            out=f['content']
+        elif f['content'].strip() in ("print('ok')",'print("ok")'):
+            out='ok\n'
+        else:
+            err,code='Simulation supports the quickstart only',126
+    elif argv==['pip','install','--no-index','--find-links=/wheels','idna==3.10']:
+        out='Simulated offline package check only\n'
+    else:
+        raise Problem(422,'UNSUPPORTED_COMMAND')
+    return [dict(seq=1,channel='stderr' if err else 'stdout',data=err or out,exit_code=None),
+            dict(seq=2,channel='exit',data='',exit_code=code)]
+
+class Service(Store):
+    def getbox(self,db,bid,task):
+        b=db.execute('SELECT * FROM boxes WHERE id=? AND task=?',(bid,task)).fetchone()
+        need(b,404,'NOT_FOUND')
+        return b
+
+    def stop(self,db,b,terminate):
+        self.release(db,b)
+        bid=b['id']
+        if terminate:
+            db.execute('DELETE FROM files WHERE box=?',(bid,))
+            db.execute("UPDATE operations SET frames=NULL WHERE box=?",(bid,))
+        db.execute('UPDATE boxes SET state=?,revision=revision+1 WHERE id=?',
+                   ('TERMINATED' if terminate else 'PAUSED',bid))
+
+    def sweep(self):
+        now=int(self.clock())
+        with self.tx() as db:
+            for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+                expired=b['expires']<=now
+                if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
+                    self.stop(db,b,expired)
+                    self.audit(db,'clock','expire' if expired else 'sleep',b['id'])
+
+    def request(self,method,path,token,body=None,key='',match='',query=None):
+        data={} if body is None else body
+        need(type(data) is dict)
+        need(token and token.isascii(),401,'AUTH')
+        now=int(self.clock())
+        self.sweep()
+        with self.tx() as db:
+            owner=secrets.compare_digest(token,self.owner)
+            if owner:
+                actor,task,scopes='owner',None,[]
+                need(path=='/v1/keys' or path.startswith('/v1/keys/') or path.endswith('/preview'),403,'SCOPE')
+            else:
+                row=db.execute('SELECT * FROM credentials WHERE digest=? AND expires>? AND revoked=0',(digest(token),now)).fetchone()
+                need(row,401,'AUTH')
+                actor,task,scopes=row['id'],row['task'],row['scopes'].split()
+                need(not path.startswith('/v1/keys'),403,'SCOPE')
+            if method=='GET':
+                return 200,self.read(db,path,task,scopes,query or {})
+            need(0<len(key)<=128,400,'IDEMPOTENCY_REQUIRED')
+            fp=digest(json.dumps([method,path,data,match],sort_keys=True))
+            old=db.execute('SELECT * FROM requests WHERE actor=? AND request_key=?',(actor,key)).fetchone()
+            if old:
+                need(old['fingerprint']==fp,409,'CONFLICT')
+                result=json.loads(old['result'])
+                if old['status']==201:
+                    raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])
+                return old['status'],result
+            status,result=self.write(db,method,path,data,match,task,scopes,now)
+            stored={'id':result['id']} if status==201 else result
+            db.execute('INSERT INTO requests VALUES(?,?,?,?,?)',(actor,key,fp,status,json.dumps(stored)))
+            self.audit(db,actor,method+' '+path.split('/')[-1] if task else 'key-change',
+                       (result or {}).get('id',path.split('/')[-1]))
+            return status,result
+
+    def read(self,db,path,task,scopes,q):
+        if path.endswith('/files'):
+            need('files' in scopes,403,'SCOPE')
+        else:
+            need('read' in scopes,403,'SCOPE')
+        budget=self.budget(db,'task/'+task)
+        if path=='/v1/balance':
+            return dict(cap_u=budget['cap'],held_u=budget['held'],spent_u=budget['spent'],
+                        available_u=budget['cap']-budget['spent']-budget['held'])
+        if path=='/v1/sandboxes':
+            return dict(items=[box_view(b) for b in db.execute('SELECT * FROM boxes WHERE task=? ORDER BY touched DESC',(task,))])
+        if path=='/v1/tasks/'+task+'/receipt':
+            attempts=[]
+            for b in db.execute('SELECT * FROM boxes WHERE task=? ORDER BY id',(task,)):
+                need(b['state']=='TERMINATED',409,'RECEIPT_PENDING')
+                attempts.append(dict(sandbox=b['id'],periods=self.periods(db,b['id'])))
+            need(attempts,404,'NOT_FOUND')
+            net=sum(x['gross_u']-x['refund_u'] for a in attempts for x in a['periods'])
+            version=db.execute('SELECT count(*) n FROM journal JOIN boxes ON boxes.id=journal.box WHERE task=?',(task,)).fetchone()['n']
+            return dict(task=task,receipt_version=version,attempts=attempts,net_u=net,cap_u=budget['cap'],**self.prices)
+        m=re.fullmatch('/v1/operations/([^/]+)(/events)?',path)
+        if m:
+            op=db.execute('SELECT * FROM operations WHERE id=?',(m[1],)).fetchone()
+            need(op,404,'NOT_FOUND')
+            self.getbox(db,op['box'],task)
+            if not m[2]:
+                return operation(op)
+            need(op['frames'],410,'GONE')
+            cursor=int(q.get('after','0'))
+            need(cursor>=0)
+            return [x for x in json.loads(op['frames']) if x['seq']>cursor]
+        m=re.fullmatch('/v1/sandboxes/([^/]+)(/usage|/files)?',path)
+        need(m,404,'NOT_FOUND')
+        b=self.getbox(db,m[1],task)
+        if m[2]=='/usage':
+            totals=self.periods(db,m[1])
+            limit=self.budget(db,'box/'+m[1])
+            return dict(cpu_us=sum(x['cpu_us'] for x in totals),ram_mib_us=sum(x['ram_mib_us'] for x in totals),
+                        stored_mib_us=0,spent_u=limit['spent'],held_u=limit['held'],final=b['state']=='TERMINATED')
+        if m[2]=='/files':
+            f=db.execute('SELECT * FROM files WHERE box=? AND path=?',(m[1],q.get('path'))).fetchone()
+            need(f,404,'NOT_FOUND')
+            return dict(path=f['path'],text=f['content'])
+        return box_view(b)
+
+    def write(self,db,method,path,data,match,task,scopes,now):
+        if not task:
+            if path=='/v1/keys' and method=='POST':
+                validate(data,'IssueKey')
+                need(db.execute('SELECT id FROM tasks WHERE id=? AND project=?',(data['task'],data['project'])).fetchone(),404,'NOT_FOUND')
+                secret=secrets.token_urlsafe(32)
+                kid=uid()
+                db.execute('INSERT INTO credentials VALUES(?,?,?,?,?,0)',(kid,digest(secret),data['task'],' '.join(data['scopes']),now+data['ttl_s']))
+                return 201,dict(id=kid,token=secret)
+            if method=='DELETE' and re.fullmatch('/v1/keys/[^/]+',path):
+                db.execute('UPDATE credentials SET revoked=1 WHERE id=?',(path.split('/')[-1],))
+                return 204,None
+            raise Problem(422,'PREVIEW_DISABLED')
+        if re.fullmatch('/v1/operations/[^/]+/cancel',path) and method=='POST':
+            need('stop' in scopes,403,'SCOPE')
+            op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()
+            need(op,404,'NOT_FOUND')
+            self.getbox(db,op['box'],task)
+            raise Problem(409,'ALREADY_COMPLETE')
+        m=re.fullmatch('/v1/sandboxes(?:/([^/]+)(?:/(files|pause|resume|commands|fork))?)?',path)
+        need(m,404,'NOT_FOUND')
+        bid=m[1]
+        action=m[2] or ('terminate' if bid else 'create')
+        need(method=={'terminate':'DELETE','files':'PUT'}.get(action,'POST'),405,'METHOD')
+        scope={'files':'files','terminate':'stop','fork':'fork'}.get(action,'run')
+        need(scope in scopes,403,'SCOPE')
+        oid,frames=uid(),None
+        if bid:
+            b=self.getbox(db,bid,task)
+            if action!='terminate':
+                need(match=='"'+str(b['revision'])+'"',412,'REVISION')
+                need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
+        if action in ('create','fork'):
+            validate(data,'Create')
+            need(data['task']==task,404,'NOT_FOUND')
+            need(data['template']=='python-v1',422,'TEMPLATE')
+            need(data['budget_u']<=self.budget(db,'task/'+task)['cap'],422,'BUDGET')
+            parent,bid=bid,uid()
+            db.execute("INSERT INTO boxes VALUES(?,?,'READY',1,?,?,?,NULL)",(bid,task,now+data['ttl_s'],now,parent))
+            db.execute('INSERT INTO budgets(id,cap) VALUES(?,?)',('box/'+bid,data['budget_u']))
+            self.reserve(db,self.getbox(db,bid,task),day(now))
+            db.execute('INSERT INTO journal VALUES(?,?,?,0,0,0,?)',(uid(),bid,day(now),'start'))
+            if parent:
+                db.execute('INSERT INTO files SELECT ?,path,content FROM files WHERE box=?',(bid,parent))
+        elif action=='files':
+            validate(data,'File')
+            name=data['path']
+            need(len(name)<=240 and all(re.fullmatch('[A-Za-z0-9_.-]+',x) and x not in ('.','..') for x in name.split('/')),422,'PATH')
+            need(len(data['text'].encode())<=65536,422,'SIZE')
+            db.execute('INSERT INTO files VALUES(?,?,?) ON CONFLICT(box,path) DO UPDATE SET content=excluded.content',(bid,name,data['text']))
+            need(db.execute('SELECT count(*) n FROM files WHERE box=?',(bid,)).fetchone()['n']<=64,422,'FILES')
+        elif action=='commands':
+            validate(data,'Exec')
+            frames=json.dumps(simulate(db,bid,data['argv']))
+            self.settle(db,b,oid,day(now))
+            db.execute('SAVEPOINT renewal')
+            try:
+                self.reserve(db,self.getbox(db,bid,task),day(now))
+            except Problem as err:
+                db.execute('ROLLBACK TO renewal')
+                if err.status!=422:
+                    raise
+                db.execute("UPDATE boxes SET state='PAUSED',revision=revision+1 WHERE id=?",(bid,))
+            db.execute('RELEASE renewal')
+        elif action=='resume':
+            self.reserve(db,b,day(now))
+            db.execute("UPDATE boxes SET state='READY',revision=revision+1 WHERE id=?",(bid,))
+        elif b['state']!='TERMINATED':
+            self.stop(db,b,action=='terminate')
+        db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,bid))
+        db.execute('INSERT INTO operations VALUES(?,?,?,?)',(oid,bid,action,frames))
+        return 202,operation(dict(id=oid,box=bid))

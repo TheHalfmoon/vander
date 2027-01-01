@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS settings (id integer PRIMARY KEY, config text NOT NULL);
+CREATE TABLE IF NOT EXISTS tasks (id text PRIMARY KEY, project text NOT NULL, agent text NOT NULL, org text NOT NULL);
+CREATE TABLE IF NOT EXISTS credentials (id text PRIMARY KEY, digest text UNIQUE NOT NULL, task text REFERENCES tasks, scopes text NOT NULL, expires bigint NOT NULL, revoked integer NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS budgets (id text PRIMARY KEY, cap bigint NOT NULL, held bigint DEFAULT 0 NOT NULL, spent bigint DEFAULT 0 NOT NULL, CHECK (spent>=0 AND held>=0 AND held+spent<=cap));
+CREATE TABLE IF NOT EXISTS boxes (id text PRIMARY KEY, task text REFERENCES tasks, state text NOT NULL, revision integer NOT NULL, expires bigint NOT NULL, touched bigint NOT NULL, parent text, hold_day text);
+CREATE TABLE IF NOT EXISTS files (box text REFERENCES boxes, path text, content text NOT NULL, PRIMARY KEY(box,path));
+CREATE TABLE IF NOT EXISTS journal (id text PRIMARY KEY, box text REFERENCES boxes, day text NOT NULL, cpu bigint NOT NULL, ram bigint NOT NULL, debit bigint NOT NULL, reason text NOT NULL, CHECK (cpu>=0 AND ram>=0));
+CREATE TABLE IF NOT EXISTS operations (id text PRIMARY KEY, box text REFERENCES boxes, action text, frames text);
+CREATE TABLE IF NOT EXISTS requests (actor text, request_key text, fingerprint text NOT NULL, status integer, result text, PRIMARY KEY(actor,request_key));
+CREATE TABLE IF NOT EXISTS audit (id text PRIMARY KEY, happened bigint NOT NULL, actor text, action text, resource text);
+CREATE TABLE IF NOT EXISTS outbox (event text PRIMARY KEY REFERENCES audit, delivered integer NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS task_boxes ON boxes(task);
+CREATE INDEX IF NOT EXISTS charges ON journal(box,day);

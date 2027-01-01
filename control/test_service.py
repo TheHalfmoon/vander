@@ -1,0 +1,112 @@
+import os
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from .store import Problem,uid,day,DEFAULT
+from .service import Service
+
+class Commands(unittest.TestCase):
+    def setUp(self):
+        folder=tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.now=1800000000
+        self.path=os.environ.get('VANDER_TEST_DB',str(Path(folder.name)/'cell.db'))
+        self.owner=uid()
+        self.s=Service(self.path,self.owner,clock=lambda:self.now)
+        self.project=uid()
+        self.task=uid()
+        with self.s.tx() as db:
+            self.s.seed(db,self.task,self.project,uid(),uid(),500 if self._testMethodName=='test_pause_fork' else 250)
+        self.issue=dict(task=self.task,project=self.project,ttl_s=1800,scopes=['read','run','files','fork','stop'])
+        self.key=self.s.request('POST','/v1/keys',self.owner,self.issue,self.task)[1]
+        self.spec=dict(task=self.task,template='python-v1',ttl_s=600,budget_u=200)
+
+    def call(self,path='',data=None,key=None,method='POST',revision=1):
+        return self.s.request(method,'/v1/sandboxes'+path,self.key['token'],data,key or uid(),f'"{revision}"')[1]
+
+    def get(self,path):
+        return self.s.request('GET','/v1/'+path,self.key['token'])[1]
+
+    def test_contention(self):
+        def create(n):
+            try:
+                return self.call(data=dict(self.spec,budget_u=200+40*(n%2)))['resource']
+            except Problem as error:
+                self.assertEqual(error.body['code'],'BUDGET')
+        with ThreadPoolExecutor(8) as pool:
+            accepted=list(filter(bool,pool.map(create,range(32))))
+        self.assertEqual(len(accepted),1)
+        self.assertEqual(self.get('balance')['held_u'],140)
+        self.assertEqual(len(self.get('sandboxes')['items']),1)
+
+    def test_replay(self):
+        with ThreadPoolExecutor(6) as pool:
+            results=list(pool.map(lambda _:self.call(data=self.spec,key='repeat'),range(12)))
+        self.assertTrue(all(x==results[0] for x in results))
+        with self.assertRaisesRegex(Problem,'CONFLICT'):
+            self.call(data=dict(self.spec,budget_u=240),key='repeat')
+        self.now+=590
+        self.call(data=self.spec,key='repeat')
+        self.now+=10
+        self.assertEqual(self.get('sandboxes')['items'][0]['state'],'TERMINATED')
+        self.assertEqual(self.get('balance')['held_u'],0)
+
+    def test_rollback(self):
+        old=self.s.audit
+        def crash(*args):
+            raise RuntimeError()
+        self.s.audit=crash
+        with self.assertRaises(RuntimeError):
+            self.call(data=self.spec,key='repeat')
+        self.s.audit=old
+        self.assertFalse(self.get('sandboxes')['items'])
+        self.assertEqual(self.get('balance')['held_u'],0)
+        self.call(data=self.spec,key='repeat')
+
+    def test_auth(self):
+        with self.assertRaisesRegex(Problem,'KEY_ALREADY'):
+            self.s.request('POST','/v1/keys',self.owner,self.issue,self.task)
+        with self.assertRaisesRegex(Problem,'NOT_FOUND'):
+            self.call(data=dict(self.spec,task='demo-task'))
+        self.s.request('DELETE','/v1/keys/'+self.key['id'],self.owner,key='delete-'+self.task)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')
+
+    def test_commands(self):
+        bid=self.call(data=self.spec)['resource']
+        path='/'+bid
+        with self.assertRaisesRegex(Problem,'PATH'):
+            self.call(path+'/files',dict(path='../file',text='bad'),method='PUT')
+        with self.assertRaisesRegex(Problem,'UNSUPPORTED'):
+            self.call(path+'/commands',dict(argv=['unsupported'],timeout_s=1))
+        for i in range(5):
+            self.call(path+'/commands',dict(argv=['echo','hello'],timeout_s=1))
+        self.assertEqual(self.get('balance')['spent_u'],61)
+        self.assertEqual(self.get('sandboxes'+path)['state'],'PAUSED')
+        self.call(path,method='DELETE')
+        with self.s.tx() as db:
+            for _ in range(2):
+                self.s.refund(db,bid,day(self.now),20,'credit-'+bid)
+        receipt=self.get('tasks/'+self.task+'/receipt')
+        self.assertEqual(receipt['net_u'],41)
+        self.assertEqual(self.get('balance')['spent_u'],61)
+
+    def test_pause_fork(self):
+        parent='/'+self.call(data=self.spec)['resource']
+        self.call(parent+'/files',dict(path='hello',text='parent'),method='PUT')
+        child='/'+self.call(parent+'/fork',self.spec)['resource']
+        self.call(child+'/files',dict(path='hello',text='child'),method='PUT')
+        self.call(parent+'/pause')
+        with self.assertRaisesRegex(Problem,'REVISION'):
+            self.call(parent+'/resume')
+        self.call(parent+'/resume',revision=2)
+        data=self.s.request('GET','/v1/sandboxes'+parent+'/files',self.key['token'],query={'path':'hello'})[1]
+        self.assertEqual(data['text'],'parent')
+
+    def test_price(self):
+        with self.assertRaisesRegex(Problem,'TARIFF'):
+            Service(self.path,self.owner,prices=dict(DEFAULT,tariff='other'))
+        with self.assertRaises(Problem):
+            self.call(data=dict(self.spec,budget_u=139))
+        self.assertEqual(self.s.hold,140)
