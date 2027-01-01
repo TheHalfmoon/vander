@@ -36,6 +36,11 @@ strong{display:block;font-size:clamp(20px,2.2vw,30px);direction:ltr;text-align:s
 @media(max-width:780px){.hero,.pair,.three{grid-template-columns:1fr;gap:14px}.hero{margin-bottom:22px;gap:28px}.word{font-size:22px}nav{gap:12px}.row{gap:10px}#balance article{display:flex;justify-content:space-between;align-items:center}.lead{font-size:17px}}
 @media(max-width:480px){nav{font-size:14px}.word{width:100%}#language{margin-inline-start:auto}}
 /* Workspace */
+nav .word{order:-1}
+#selected{scroll-margin-top:84px}
+#vmguide,#vmhint{background:#e6f8da;border-inline-start:4px solid #09604b;padding:14px 18px;border-radius:10px}
+#vmguide ol{margin:6px 0}
+@media(max-width:480px){nav{gap:8px}nav #language{padding:7px}}
 .account h3{font-size:16px;margin:12px 0 4px;margin-inline-end:auto}
 .account dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 14px}
 .account dl div{background:#f0f5ee;padding:12px;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between}

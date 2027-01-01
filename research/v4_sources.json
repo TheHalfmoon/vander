@@ -1,0 +1,43 @@
+{
+  "e2b-dev/runtime": {
+    "commit": "c775685f83091842c5887ef5a14116efda6a157b",
+    "files": {
+      "LICENSE": {
+        "blob": "ec47fef19f779f6b0e7d0073035cb727baf73c7a",
+        "sha256": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818"
+      },
+      "packages/api/internal/orchestrator/placement/memory_compatibility.go": {
+        "blob": "88acd02255b27c8db766aaddcbdff27bafec48a9",
+        "sha256": "7b2ef9e56a84660c937a694e5f18bb5f90d209a0654c188d5d411bd52b884d6e"
+      },
+      "packages/api/internal/orchestrator/placement/memory_compatibility_test.go": {
+        "blob": "52bb9baf91172c3d14c67cee47e4c5807820c3da",
+        "sha256": "86ab13a5fe03a89df929a5303b2ad17d2c88f623610d10e6d27aac1754a270db"
+      },
+      "packages/shared/pkg/units/units.go": {
+        "blob": "9490832d67f7c4e786545489ad744acad8b2d30c",
+        "sha256": "0f95bb2bf832e7aca03342d2688ca0ca626da9cc883e946b3b53c2a5cab198df"
+      }
+    },
+    "license_and_notice_paths": [
+      "LICENSE"
+    ]
+  },
+  "nightona-co/nightona": {
+    "commit": "3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c",
+    "files": {
+      "LICENSE": {
+        "blob": "bae94e189e62df1b8d5bd11435d954b25bee9d7b",
+        "sha256": "4df3c306dddaaf4baffdff5ca820cc679ac8cd6dc263c6a74517783e42fa7a3b"
+      },
+      "apps/api/src/sandbox/managers/sandbox.manager.ts": {
+        "blob": "183628f680c6d10ed7435ca10c972912dcacca30",
+        "sha256": "8d21fa5fbe80fb1d23031e824e540e7e3a0cba4a48639e2b22aba43d9b9880ba"
+      }
+    },
+    "license_and_notice_paths": [
+      "LICENSE",
+      "NOTICE"
+    ]
+  }
+}

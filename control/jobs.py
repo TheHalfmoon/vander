@@ -30,6 +30,12 @@ def request_stop(s,db,job,reason):
         db.execute("UPDATE jobs SET state='stopping',reason=? WHERE id=?",(reason,job['id']))
     return False
 
+def quarantine(s,db,oid):
+    changed=db.execute("""UPDATE jobs SET state='quarantine',reason='STOP_UNCONFIRMED'
+                          WHERE id=? AND state IN ('launched','stopping')""",(oid,))
+    if changed.rowcount:
+        s.audit(db,'controller','quarantine',oid)
+
 def reconcile(s,db,now,task=None):
     clause=' AND box IN (SELECT id FROM boxes WHERE task=?)' if task else ''
     params=(task,) if task else ()
@@ -37,8 +43,7 @@ def reconcile(s,db,now,task=None):
         if j['state']=='quarantine':
             continue
         if not request_stop(s,db,j,'LEASE_EXPIRED'):
-            db.execute("UPDATE jobs SET state='quarantine',reason='STOP_UNCONFIRMED' WHERE id=?",(j['id'],))
-            s.audit(db,'controller','quarantine',j['id'])
+            quarantine(s,db,j['id'])
     db.execute("""UPDATE operations SET frames=NULL WHERE frames IS NOT NULL AND id IN
         (SELECT id FROM jobs WHERE deadline<? AND state IN ('succeeded','failed')"""+clause+')',(now-s.limits.retention,*params))
 
@@ -134,6 +139,12 @@ def execute(s):
     except Exception as error:
         with s.job_tx(oid) as db:
             j=db.execute('SELECT * FROM jobs WHERE id=? AND lease=? AND '+ACTIVE,(oid,lease)).fetchone()
+            # A delayed worker cannot attest its own disappearance after lease loss.
+            if j and j['state']=='quarantine':
+                return True
+            if j and j['state'] in ('launched','stopping') and j['deadline']<=int(s.clock()):
+                quarantine(s,db,oid)
+                return True
             if j:
                 fail(s,db,j,j['reason'] or (error.body['code'] if isinstance(error,Problem) else
                      'INVALID_WORKLOAD' if isinstance(error,ValueError) else 'WORKER_FAILURE'))

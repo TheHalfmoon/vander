@@ -1,0 +1,394 @@
+"""One local SQLite writer, one private user scope per trusted VM. No external ingress."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import select
+import subprocess
+import threading
+import time
+from .service import Service,operation
+from .store import DEFAULT,DEN,Problem,day,need,uid,validate
+from . import jobs
+
+ROOT=Path(__file__).resolve().parents[1]
+CG=Path('/sys/fs/cgroup')
+BOOT=Path('/proc/sys/kernel/random/boot_id')
+MODE='firecracker-dev'
+HOLD=600
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS vm_sessions(box text PRIMARY KEY REFERENCES boxes,owner text REFERENCES credentials,
+ epoch text UNIQUE NOT NULL,boot text NOT NULL,scope text,sequence integer DEFAULT 0 NOT NULL);
+CREATE TABLE IF NOT EXISTS vm_samples(box text REFERENCES boxes,n integer,action text,cpu bigint,elapsed bigint,
+ ram bigint,storage bigint,size bigint,peak bigint,pids integer,PRIMARY KEY(box,n));
+"""
+
+def local_group(pid):
+    value=Path(f'/proc/{pid}/cgroup').read_text().strip()
+    pattern=rf'0::(/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/run-p{pid}-i[0-9]+\.scope)(?:/supervisor)?'
+    match=re.fullmatch(pattern,value)
+    return match[1] if match else None
+
+def gone(boot,group):
+    if boot!=BOOT.read_text().strip() or not group:
+        return True
+    need((CG/'cgroup.controllers').is_file() and re.fullmatch(r'/user\.slice/user-\d+\.slice/user@\d+\.service/app\.slice/run-p\d+-i\d+\.scope',group),503,'SCOPE_UNVERIFIED')
+    directory=CG/group.lstrip('/')
+    try:
+        return 'populated 0' in (directory/'cgroup.events').read_text().splitlines()
+    except FileNotFoundError:
+        try:
+            directory.stat()
+        except FileNotFoundError:
+            return True
+        return False
+
+class Channel:
+    def __init__(self,assets):
+        env={k:os.environ[k] for k in ('HOME','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS') if k in os.environ}
+        env.update(PATH='/usr/bin:/bin',LANG='C.UTF-8')
+        self.process=subprocess.Popen(['/usr/bin/systemd-run','--quiet','--user','--scope',
+            '-p','Delegate=yes','-p','RuntimeMaxSec=60s','-p','TimeoutStopSec=2s',
+            '/usr/bin/python3','-B','-m','lab.cell',str(assets)],env=env,cwd=ROOT,
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+
+    def bind(self):
+        start=time.monotonic()
+        while time.monotonic()-start<5 and self.process.poll() is None:
+            group=local_group(self.process.pid)
+            if group:
+                return group
+            time.sleep(.01)
+        raise RuntimeError('missing delegated scope')
+
+    def call(self,action,data=None,timeout=15):
+        p=self.process
+        raw=json.dumps(dict(action=action,data=data)).encode()+b'\n'
+        need(len(raw)<4096 and p.stdin.write(raw)==len(raw),503,'SEND')
+        need(select.select([p.stdout],[],[],timeout)[0],503,'CELL_TIMEOUT')
+        reply=json.loads(p.stdout.readline(8193))
+        need(reply.get('ok') is True,503,'VM_FAILURE')
+        if action=='stop':
+            need(p.wait(timeout=3)==0 and reply['pids']==0,503,'NOT_FENCED')
+        return reply
+
+    def close(self):
+        p=self.process
+        p.stdin.close()
+        try:
+            p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            p.terminate()
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=3)
+        finally:
+            p.stdout.close()
+
+def latest(db,bid):
+    return db.execute('SELECT * FROM vm_samples WHERE box=? ORDER BY n DESC LIMIT 1',(bid,)).fetchone()
+
+def charge(s,row):
+    return s.units(row['cpu'],row['ram'])+row['storage']*s.prices['stored_u_per_gib_hour']
+
+def record(s,db,bid,action,r):
+    prev=latest(db,bid)
+    cpu,elapsed,size,peak,pids=[r[k] for k in ('cpu_us','elapsed_us','snapshot_bytes','peak_bytes','pids')]
+    need(all(type(x) is int and x>=0 for x in (cpu,elapsed,size,peak,pids)),503,'METER')
+    need(cpu<=65000000 and elapsed<=60000000 and size<=300*1024**2 and peak<=1024**3 and pids<=64,503,'METER')
+    if prev:
+        need(cpu>=prev['cpu'] and elapsed>prev['elapsed'],503,'REGRESSION')
+        interval=elapsed-prev['elapsed']
+        need(interval<=15000000,503,'GAP')
+        ram=prev['ram']+(256*interval if prev['pids'] else 0)
+        storage=prev['storage']+((prev['size']+1048575)//1048576)*interval
+    else:
+        need(action=='boot' and pids>0,503,'NO_BASELINE')
+        ram,storage=256*elapsed,0
+    n=prev['n']+1 if prev else 1
+    db.execute('INSERT INTO vm_samples VALUES(?,?,?,?,?,?,?,?,?,?)',(bid,n,action,cpu,elapsed,ram,storage,size,peak,pids))
+    row=latest(db,bid)
+    need(charge(s,row)<=s.hold*DEN,503,'GRANT_EXCEEDED')
+    return row
+
+class MicroVM(Service):
+    vm_backend=True
+    def __init__(self,path,*args,assets,**kwargs):
+        need(str(path).startswith(('postgres:','postgresql:','file:')) is False and str(path)!=':memory:',400,'LOCAL_SQLITE')
+        need(kwargs.get('mode')==MODE and kwargs.get('bootstrap',True) and not os.geteuid()==0,400,'PROFILE')
+        self.assets=Path(assets).resolve(strict=True)
+        self.shutdown=threading.Event()
+        self.threads={}
+        self.guard=threading.Lock()
+        self.owner_fd=os.open(Path(path).resolve(),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        try:
+            fcntl.flock(self.owner_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            super().__init__(path,*args,**kwargs)
+            need(self.prices==DEFAULT and self.limits.workers<=2,400,'VM_POLICY')
+            self.hold=HOLD
+            with self.tx() as db:
+                for stmt in SCHEMA.split(';'):
+                    if stmt.strip():
+                        db.execute(stmt)
+                for action in ('DELETE','UPDATE'):
+                    db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
+                for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+                    self.recover(db,b)
+        except BaseException:
+            os.close(self.owner_fd)
+            raise
+
+    def close(self):
+        self.shutdown.set()
+        with self.guard:
+            active=list(self.threads.values())
+        for thread in active:
+            thread.join()
+        os.close(self.owner_fd)
+
+    def grouped(self,db,clause,args):
+        result=super().grouped(db,clause,args)
+        for bid,periods in result.items():
+            sample=latest(db,bid)
+            if sample and sample['action']=='stop':
+                for p in periods:
+                    if p['cpu_us']==sample['cpu'] and p['ram_mib_us']==sample['ram']:
+                        p['stored_mib_us']=sample['storage']
+                        gross,p['residual']=divmod(charge(self,sample),DEN)
+                        p['refund_u']+=gross-p['gross_u']
+                        p['gross_u']=gross
+        return result
+
+    def read(self,db,path,task,scopes,q):
+        result=super().read(db,path,task,scopes,q)
+        if path=='/v1/system':
+            result.update(template='summary-v1',minimum_u=self.hold,max_lifetime_s=45)
+        if path.endswith(('/usage','/samples')):
+            bid=path.split('/')[3]
+            row=latest(db,bid)
+            if path.endswith('/samples'):
+                return dict(items=[dict(id=str(x['n']),cpu_us=x['cpu'],wall_us=x['elapsed'],
+                    peak_kib=x['peak']//1024,stored_bytes=x['size'],phase=x['action'],pids=x['pids'])
+                    for x in db.execute('SELECT * FROM vm_samples WHERE box=? ORDER BY n',(bid,))])
+            if row:
+                result.update(cpu_us=row['cpu'],ram_mib_us=row['ram'],stored_mib_us=row['storage'],
+                              measured_u=charge(self,row)//DEN)
+        return result
+
+    def request(self,*args,**kwargs):
+        need(not self.shutdown.is_set(),503,'DRAIN')
+        status,result=super().request(*args,**kwargs)
+        if status==202 and result['status']=='pending':
+            self.dispatch(result['resource'])
+        return status,result
+
+    def dispatch(self,bid):
+        with self.guard:
+            if self.shutdown.is_set() or bid in self.threads:
+                return
+            with self.tx() as db:
+                if not db.execute("SELECT 1 FROM boxes WHERE id=? AND state='STARTING'",(bid,)).fetchone():
+                    return
+            thread=threading.Thread(target=self.worker,args=(bid,))
+            self.threads[bid]=thread
+            thread.start()
+
+    def reconcile(self,db,now,task=None):
+        # The owning thread orders all VMM effects. Never free holds from a timer.
+        db.execute("""UPDATE operations SET frames=NULL WHERE frames IS NOT NULL AND id IN
+          (SELECT id FROM jobs WHERE state IN ('succeeded','failed') AND deadline<?)""",(now-self.limits.retention,))
+
+    def sweep(self):
+        with self.guard:
+            with self.tx() as db:
+                for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+                    if b['id'] not in self.threads and (b['state']!='STARTING' or b['touched']+15<int(self.clock())):
+                        self.recover(db,b)
+                self.reconcile(db,int(self.clock()))
+
+    def recover(self,db,b):
+        bid=b['id']
+        v=db.execute('SELECT * FROM vm_sessions WHERE box=?',(bid,)).fetchone()
+        need(v,503,'UNKNOWN_SESSION')
+        if not gone(v['boot'],v['scope']):
+            db.execute("UPDATE boxes SET state='QUARANTINE' WHERE id=?",(bid,))
+            self.audit(db,'controller','await-fence',bid)
+            return
+        j=jobs.active(db,bid)
+        if j:
+            jobs.fail(self,db,j,'VM_INTERRUPTED')
+        self.release(db,b)
+        self.seal(db,bid)
+        self.audit(db,'controller','fenced-waiver',bid)
+
+    def seal(self,db,bid):
+        db.execute('DELETE FROM files WHERE box=?',(bid,))
+        db.execute("UPDATE boxes SET state='TERMINATED',revision=revision+1,hold_day=NULL WHERE id=?",(bid,))
+
+    def write(self,db,method,path,data,match,task,scopes,now,actor):
+        if not task:
+            return super().write(db,method,path,data,match,task,scopes,now,actor)
+        if path.endswith('/fork'):
+            raise Problem(422,'VM_FORK_DISABLED')
+        if path.endswith('/cancel'):
+            need('stop' in scopes and method=='POST',403,'SCOPE')
+            op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()
+            need(op,404,'NOT_FOUND')
+            self.getbox(db,op['box'],task)
+            need(op['action']=='commands',409,'STATE')
+            job=jobs.active(db,op['box'])
+            need(job and job['id']==op['id'],409,'ALREADY_COMPLETE')
+            db.execute("UPDATE jobs SET state='stopping',reason='CANCELLED' WHERE id=?",(job['id'],))
+            return 202,dict(operation(op),status='pending')
+        if path=='/v1/sandboxes':
+            need(db.execute("SELECT count(*) n FROM boxes WHERE state!='TERMINATED'").fetchone()['n']<self.limits.workers,429,'HOST_FULL')
+            need(day(now)==day(now+65),409,'ROLLOVER')
+            if data.get('template')=='summary-v1':
+                data=dict(data,template='python-v1')
+            _,op=super().write(db,method,path,data,match,task,scopes,now,actor)
+            bid,oid=op['resource'],op['id']
+            deadline=now+min(45,data['ttl_s'])
+            db.execute("UPDATE boxes SET state='STARTING',expires=? WHERE id=?",(deadline,bid))
+            db.execute('INSERT INTO vm_sessions(box,owner,epoch,boot) VALUES(?,?,?,?)',
+                       (bid,actor,uid(),BOOT.read_text().strip()))
+            db.execute("UPDATE operations SET frames='[]' WHERE id=?",(oid,))
+        else:
+            m=re.fullmatch(r'/v1/sandboxes/([^/]+)(?:/(files|commands|pause|resume))?',path)
+            need(m,404,'NOT_FOUND')
+            bid,action=m[1],m[2] or 'terminate'
+            b=self.getbox(db,bid,task)
+            if action=='files':
+                return super().write(db,method,path,data,match,task,scopes,now,actor)
+            need(method==('DELETE' if action=='terminate' else 'POST'),405,'METHOD')
+            need(('stop' if action=='terminate' else 'run') in scopes,403,'SCOPE')
+            if action=='terminate' and b['state']=='TERMINATED':
+                return super().write(db,method,path,data,match,task,scopes,now,actor)
+            need(not jobs.active(db,bid),409,'BUSY')
+            need(b['state'] in ('READY','PAUSED'),409,'STATE')
+            if action!='terminate':
+                need(match=='"'+str(b['revision'])+'"',412,'REVISION')
+                need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
+            if action=='commands':
+                validate(data,'Exec')
+                need('files' in scopes,403,'SCOPE')
+                argv=data['argv']
+                need(argv in (['json-summary','data.json'],['last-result']),422,'UNSUPPORTED_COMMAND')
+                values=None
+                if argv[0]=='json-summary':
+                    f=db.execute("SELECT content FROM files WHERE box=? AND path='data.json'",(bid,)).fetchone()
+                    need(f,404,'NOT_FOUND')
+                    try:
+                        values=json.loads(f['content'])
+                    except (ValueError,RecursionError):
+                        raise Problem(422,'DATA')
+                    need(type(values) is list and 1<=len(values)<=256 and all(type(x) is int and abs(x)<=1000000 for x in values),422,'DATA')
+                else:
+                    need(db.execute('SELECT sequence FROM vm_sessions WHERE box=?',(bid,)).fetchone()['sequence']>0,409,'NO_RESULT')
+                data=dict(values=values,timeout=min(data['timeout_s'],self.limits.seconds))
+            else:
+                need(not data)
+            oid=uid()
+            deadline=b['expires']
+            db.execute("INSERT INTO operations VALUES(?,?,?,'[]')",(oid,bid,action))
+        db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",(oid,bid,actor,json.dumps(data),deadline))
+        return 202,dict(id=oid,resource=bid,status='pending',error=None)
+
+    def worker(self,bid):
+        channel=None
+        try:
+            channel=Channel(self.assets)
+            group=channel.bind()
+            with self.tx() as db:
+                need(db.execute("UPDATE vm_sessions SET scope=? WHERE box=? AND scope IS NULL",(group,bid)).rowcount==1,409,'ALREADY_CLAIMED')
+                self.audit(db,'supervisor','claim',bid)
+            self.drive(bid,channel)
+        except Exception:
+            # Never replay an uncertain launch. Reconcile after cgroup fencing.
+            pass
+        finally:
+            try:
+                if channel:
+                    channel.close()
+                with self.tx() as db:
+                    b=db.execute('SELECT * FROM boxes WHERE id=?',(bid,)).fetchone()
+                    if b['state']!='TERMINATED':
+                        self.recover(db,b)
+            finally:
+                with self.guard:
+                    self.threads.pop(bid,None)
+
+    def drive(self,bid,channel):
+        deadline=time.monotonic()+45
+        pulse=0
+        while True:
+            action='sample'
+            payload={}
+            with self.tx() as db:
+                now=int(self.clock())
+                b=db.execute("SELECT * FROM boxes WHERE id=?",(bid,)).fetchone()
+                j=jobs.active(db,bid)
+                allowed=db.execute("""SELECT 1 FROM vm_sessions v JOIN credentials c ON c.id=v.owner
+                            WHERE v.box=? AND c.revoked=0 AND c.expires>?""",(bid,now)).fetchone()
+                if (not allowed or self.shutdown.is_set() or b['expires']<=now or
+                        b['hold_day']!=day(now) or time.monotonic()>=deadline or
+                        (j and (j['state']=='stopping' or not jobs.valid(db,j,now)))):
+                    if j:
+                        jobs.fail(self,db,j,j['reason'] or 'STOPPED')
+                    action='stop'
+                    j=None
+                elif j:
+                    need(j['state']=='queued',409,'ALREADY_CLAIMED')
+                    payload=json.loads(j['payload'])
+                    action=db.execute('SELECT action FROM operations WHERE id=?',(j['id'],)).fetchone()['action']
+                    action={'create':'boot','commands':'run','terminate':'stop'}.get(action,action)
+                    lease=uid()
+                    db.execute("UPDATE jobs SET state='launched',lease=?,payload=NULL WHERE id=?",(lease,j['id']))
+                    self.audit(db,'supervisor',action,bid)
+            if action=='sample' and time.monotonic()<pulse:
+                time.sleep(.05)
+                continue
+            start=time.monotonic()
+            timeout=payload.get('timeout',15)
+            reply=channel.call(action,payload.get('values'),timeout)
+            need(time.monotonic()-start<=timeout,503,'TIMEOUT')
+            pulse=time.monotonic()+.5
+            with self.tx() as db:
+                sample=record(self,db,bid,action,reply)
+                current=jobs.active(db,bid)
+                if j:
+                    need(current and current['id']==j['id'] and current['lease']==lease and current['state']=='launched',409,'FENCED')
+                    if action!='stop':
+                        need(jobs.valid(db,current,int(self.clock())),409,'EXPIRED')
+                if action=='stop':
+                    if current and not j:
+                        jobs.fail(self,db,current,'STOPPED')
+                    need(not reply['pids'],503,'NOT_FENCED')
+                    self.finish(db,b,sample)
+                elif action in ('boot','pause','resume'):
+                    state='PAUSED' if action=='pause' else 'READY'
+                    db.execute("UPDATE boxes SET state=?,revision=revision+?,touched=? WHERE id=?",
+                               (state,int(action!='boot'),int(self.clock()),bid))
+                elif action=='run':
+                    result=reply['result']
+                    seq=db.execute('SELECT sequence FROM vm_sessions WHERE box=?',(bid,)).fetchone()['sequence']
+                    need(result['sequence']==seq+int(payload['values'] is not None),503,'SEQUENCE')
+                    db.execute('UPDATE vm_sessions SET sequence=? WHERE box=?',(result['sequence'],bid))
+                    jobs.append(db,j['id'],'stdout',json.dumps(result,separators=(',',':'))+'\n')
+                if j:
+                    jobs.append(db,j['id'],'exit','',0)
+                    db.execute("UPDATE jobs SET state='succeeded' WHERE id=?",(j['id'],))
+            if action=='stop':
+                return
+
+    def finish(self,db,b,sample):
+        bid=b['id']
+        amount=charge(self,sample)//DEN
+        need(b['hold_day'] and amount<=self.hold,503,'METER')
+        self.adjust(db,b,-self.hold,amount,b['hold_day'])
+        db.execute("INSERT INTO journal VALUES(?,?,?,?,?,?,?)",
+                   ('vm/'+bid,bid,b['hold_day'],sample['cpu'],sample['ram'],amount,MODE))
+        self.seal(db,bid)
+        self.audit(db,'supervisor','settle',bid)

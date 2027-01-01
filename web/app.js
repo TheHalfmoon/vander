@@ -4,6 +4,7 @@ const segment = encodeURIComponent
 let dirty=false, ar=false, token='', task='', selected=null, busy=false
 const presets={lead:['run','files','read','stop','fork'],developer:['run','files','read','stop'],observer:['read']}
 let commandSeconds=10
+let vm=false
 const t=(en,arabic)=>ar?arabic:en
 const usd=n=>'$'+(n/1e6).toFixed(6)
 const boxUrl=()=>'/sandboxes/'+segment(selected.id)
@@ -26,6 +27,7 @@ el('language').onclick=()=>{
   ar=!ar
   document.documentElement.lang=t('en','ar')
   document.documentElement.dir=t('ltr','rtl')
+  el('overview').href=t('/overview','/overview?lang=ar')
   el('language').lang=t('ar','en')
   set('language',t('العربية','English'))
   for(const node of document.querySelectorAll('[data-ar]')){
@@ -38,6 +40,11 @@ el('language').onclick=()=>{
 function clearEditor(){
   el('save').reset()
   el('run').reset()
+  if(vm){
+    el('path').value='data.json'
+    el('contents').value='[12, 18, 30]'
+    el('command').value='json-summary data.json'
+  }
   set('output','')
   set('result','')
   dirty=false
@@ -65,6 +72,7 @@ function estimate(){
 el('create').oninput=estimate
 estimate()
 function reset(){
+  setMode(false)
   token=''
   task=''
   selected=null
@@ -149,6 +157,9 @@ async function api(path,method='GET',body,auth=token,revision=null){
         AUTH:t('Check the key or issue a fresh one.','تحقق من المفتاح أو أصدر مفتاحاً جديداً.'),
         SCOPE:t('This key lacks permission.','لا يملك هذا المفتاح الصلاحية المطلوبة.'),
         BUDGET:t('Check available credit and task limits.','راجع الرصيد المتاح وحدود المهمة.'),
+        NO_RESULT:t('Run json-summary data.json first.','شغّل json-summary data.json أولاً.'),
+        DATA:t('Check the integers saved in data.json.','تحقق من الأعداد الصحيحة في data.json.'),
+        STATE:t('Refresh to check whether the sandbox has expired.','حدّث الصفحة للتحقق من انتهاء صلاحية البيئة.'),
         REVISION:t('Refresh before editing again.','حدّث الصفحة قبل التعديل مرة أخرى.'),
         BUSY:t('Wait for the current job, then refresh.','انتظر انتهاء العملية ثم حدّث الصفحة.'),
         UNSUPPORTED_COMMAND:t('Try a command from the examples.','جرّب أمراً من الأمثلة.')
@@ -166,7 +177,7 @@ async function settle(op){
     await new Promise(r=>setTimeout(r,300))
     op=await api('/operations/'+segment(op.id))
   }
-  if(op.status!=='succeeded') fail(t('Operation failed','فشلت العملية'))
+  if(op.status!=='succeeded') fail([t('Operation failed','فشلت العملية'),op.error].filter(Boolean).join(' · '))
   return op.resource
 }
 function log(message){
@@ -199,6 +210,19 @@ function account(info,alerts){
   }
   return can
 }
+function setMode(enabled){
+  if(vm===enabled) return
+  vm=enabled
+  el('cap').min=vm?'600':'140'
+  if(vm&&Number(el('cap').value)<600) el('cap').value='50000'
+  el('ttl').max=vm?'45':'3600'
+  el('ttl').value=vm?'45':'600'
+  estimate()
+  el('vmguide').hidden=el('vmhint').hidden=!vm
+  el('new').hidden=el('path').readOnly=el('command').readOnly=vm
+  for(const button of el('examples').children) button.hidden=vm!==button.classList.contains('vm')
+  clearEditor()
+}
 async function refresh(){
   el('bill').hidden=true
   updateSize()
@@ -208,9 +232,19 @@ async function refresh(){
   set('context',[info.org,info.project,info.agent].filter(Boolean).join(' / '))
   const can=account(info,alerts.items)
   const linux=el('mode').textContent==='linux-dev'
+  setMode(info.mode==='firecracker-dev')
+  el('template').options[0].textContent=vm?(info.template||'python-v1'):'python-v1'
+  if(vm){
+    el('policy').hidden=true
+    el('vmguide').hidden=!can('run')||!can('files')
+    el('cap').min=String(info.minimum_u||600)
+    el('ttl').max=String(info.max_lifetime_s||45)
+    commandSeconds=3
+  }
   set('warning',linux?t('Fixed Linux commands · measured usage · trusted test data only','أوامر لينكس محددة · استخدام مقاس · بيانات اختبار موثوقة فقط')
     :t('Preset commands · simulated usage','أوامر محددة · استخدام تجريبي'))
   for(const button of document.querySelectorAll('.linux')) button.hidden=!linux
+  if(vm) set('warning',t('Firecracker · 45 s VM limit · synthetic numbers only','فايركراكر · حد الآلة ٤٥ ثانية · أرقام تجريبية فقط'))
   set('active',task+' · '+usd(balance.cap_u))
   for(const name of ['available','spent','held']) set(name,usd(balance[name+'_u']))
   const allocated=balance.held_u+balance.spent_u
@@ -252,14 +286,23 @@ async function refresh(){
     set('cpu',usage.cpu_us/1e6+' s')
     set('ram',usage.ram_mib_us/1e6+' MiB·s')
     set('cost',usd(usage.spent_u))
+    el('metered').hidden=!vm||!Number.isInteger(usage.measured_u)
+    if(!el('metered').hidden) set('measured',usd(usage.measured_u))
     set('reserve',usd(usage.held_u))
     el('samples').hidden=true
     set('measurements','')
-    if(linux){
+    if(linux||vm){
+      el('samples').querySelector('caption').textContent=vm?
+        t('MicroVM measurements by phase','قياسات الآلة الافتراضية حسب المرحلة'):
+        t('Linux command measurements','قياسات أوامر لينكس')
+      const columns=el('samples').querySelectorAll('th')
+      columns[0].textContent=vm?t('Phase','المرحلة'):t('Operation','العملية')
+      columns[4].textContent=vm?t('Storage','التخزين'):t('Files','الملفات')
+      columns[5].textContent=vm?t('Tasks','المهام'):t('Exit','رمز الخروج')
       const samples=await api(path+'/samples')
       for(const item of samples.items){
         const row=el('measurements').insertRow()
-        for(const value of [item.id,item.cpu_us/1000+' ms',item.wall_us/1000+' ms',item.peak_kib+' KiB',item.stored_bytes+' B',item.exit_code]){
+        for(const value of [vm?item.phase:item.id,item.cpu_us/1000+' ms',item.wall_us/1000+' ms',item.peak_kib+' KiB',item.stored_bytes+' B',vm?item.pids:item.exit_code]){
           row.insertCell().textContent=value
         }
       }
@@ -268,7 +311,7 @@ async function refresh(){
     if(box.state==='READY'&&can('files')) await fileTree()
     if(box.state==='TERMINATED') clearEditor()
     el('editor').hidden=!can('files')||box.state!=='READY'
-    el('fork').hidden=!can('run')||!can('fork')||box.state!=='READY'
+    el('fork').hidden=vm||!can('run')||!can('fork')||box.state!=='READY'
     el('pause').hidden=!can('run')||box.state!=='READY'
     el('resume').hidden=!can('run')||box.state!=='PAUSED'
     el('stop').hidden=!can('stop')||['TERMINATED','PURGED'].includes(box.state)
@@ -282,6 +325,7 @@ async function connect(scoped,id=''){
   el('keyid').value=id
   await refresh()
   el('access').open=false
+  if(vm&&!el('vmguide').hidden) el('vmguide').scrollIntoView({block:'center'})
   log(t('Connected','تم الاتصال'))
 }
 function form(id,handler){
@@ -313,6 +357,7 @@ async function provision(fork){
   clearEditor()
   log((fork?t('Forked ','تم نسخ '):t('Created ','تم إنشاء '))+selected.id)
   await refresh()
+  if(vm) el('selected').scrollIntoView({block:'start'})
 }
 el('refresh').onclick=()=>perform(refresh)
 async function edit(path,method='POST',data){
@@ -322,11 +367,22 @@ for(const action of ['pause','resume','stop']){
   el(action).onclick=()=>perform(async()=>{
     if(action==='stop'&&!confirm(t('Terminate this sandbox?','هل تريد إنهاء هذه البيئة؟'))) return
     await settle(action==='stop'?await api(boxUrl(),'DELETE'):await edit('/'+action))
+    if(vm&&action==='resume') el('command').value='last-result'
     log(el(action).textContent+' · '+selected.id)
     await refresh()
   })
 }
 form('save',async()=>{
+  if(vm){
+    let values
+    try{values=JSON.parse(el('contents').value)}catch{}
+    if(!Array.isArray(values)||!values.length||values.length>256||
+       !values.every(n=>Number.isInteger(n)&&Math.abs(n)<=1000000)){
+      fail(t('Use a JSON array of 1–256 integers between −1,000,000 and 1,000,000.',
+             'استخدم مصفوفة JSON من ١ إلى ٢٥٦ عدداً صحيحاً بين سالب مليون ومليون.'))
+    }
+    el('contents').value=JSON.stringify(values)
+  }
   await settle(await edit('/files','PUT',{path:el('path').value,text:el('contents').value}))
   dirty=false
   log(t('File saved','تم حفظ الملف'))
@@ -345,7 +401,7 @@ async function fileTree(){
   set('tree','')
   try{
     const {files}=await api(boxUrl()+'/tree')
-    if(!files.length) set('tree',t('Save hello.py to begin.','احفظ hello.py للبدء.'))
+    if(!files.length) set('tree',vm?t('Save data.json to begin.','احفظ data.json للبدء.'):t('Save hello.py to begin.','احفظ hello.py للبدء.'))
     for(const file of files){
       const button=document.createElement('button')
       button.type='button'
@@ -357,6 +413,14 @@ async function fileTree(){
     set('tree',error.publicMessage||t('Cannot list files','تعذر عرض الملفات'))
   }
 }
+for(const command of ['json-summary data.json','last-result']){
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='vm'
+  button.hidden=true
+  button.textContent=command
+  el('examples').append(button)
+}
 for(const button of el('examples').children) button.onclick=()=>{
   el('command').value=button.textContent
   el('command').focus()
@@ -365,6 +429,7 @@ form('run',async()=>{
   set('output','')
   set('result','')
   const argv=el('command').value.trim().split(/\s+/)
+  if(vm&&argv[0]==='json-summary'&&dirty) fail(t('Save data.json before running.','احفظ data.json قبل التشغيل.'))
   const op=await edit('/commands','POST',{argv,timeout_s:commandSeconds})
   const deadline=Date.now()+(4*commandSeconds+25)*1000
   let terminal=false, seq=0
@@ -420,4 +485,5 @@ el('download').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 status('Connect a scoped key to begin.')
+if(new URLSearchParams(location.search).get('lang')==='ar') el('language').click()
 route()

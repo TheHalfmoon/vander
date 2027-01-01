@@ -6,13 +6,15 @@ export interface Operation {
   error: string|null
 }
 export interface SystemInfo {
-  mode:'simulation'|'linux-fixture'|'linux-dev'
+  mode:'simulation'|'linux-fixture'|'linux-dev'|'firecracker-dev'
   task:string
   project:string
   agent:string
   org:string
 }
 export interface Sample {
+  phase?:string
+  pids?:number
   id:string
   cpu_us:number
   wall_us:number

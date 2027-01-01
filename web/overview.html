@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Vander · Local agent sandboxes</title>
+<link rel="stylesheet" href="/overview.css">
+<script defer src="/overview.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="brand" href="#top" dir="ltr"><svg viewBox="0 0 33 32" width="32" height="32" aria-hidden="true"><path d="M0 2h9l8 16 8-16h8L18 31h-3zM13 2h8l-4 8z"/></svg>vander</a>
+<a href="#guide" data-ar="دليل البدء">Quickstart</a>
+<a href="/#docs" data-ar="التوثيق">Docs</a>
+<button id="lang" lang="ar">العربية</button>
+<a class="cta" href="/#console" data-ar="لوحة التحكم">Console</a>
+</nav></header>
+<main id="top">
+<section class="hero">
+<div>
+<small data-ar="بيئات محلية للوكلاء">LOCAL AGENT SANDBOXES</small>
+<h1 data-ar="حدّد الميزانية قبل تشغيل المهمة.">Set a budget before your agent runs.</h1>
+<p data-ar="امنح كل مهمة مفتاحاً محدود الصلاحيات، وراقب التكلفة أثناء التنفيذ، وراجع الإيصال عند الانتهاء. جرّب ذلك محلياً ببيانات اصطناعية ورصيد تجريبي.">Give each task a scoped key, watch credit move as it runs, and review the receipt when it ends. Try it locally with synthetic data and test credit.</p>
+<div class="actions"><a class="cta" href="/#console" data-ar="افتح لوحة التحكم">Open console</a>
+<a href="#guide" data-ar="اتبع المثال">Follow the example</a></div>
+</div>
+<figure>
+<figcaption><span data-ar="مثال توضيحي">WORKED EXAMPLE</span><b dir="ltr">demo-task</b></figcaption>
+<svg viewBox="0 0 440 238" aria-hidden="true">
+<defs>
+<pattern id="grid" width="40" height="20" patternUnits="userSpaceOnUse"><path d="M0 10 20 0 40 10 20 20Z" fill="none" stroke="#335d50" stroke-width=".6"/></pattern>
+<g id="plate"><path d="M84 71v13l132 66 132-66V71" fill="#227364" stroke="#a4e8c0"/><path d="M216 137v13l132-66V71" fill="#095046" stroke="#8fe4bd"/><path d="M84 71 216 5 348 71 216 137Z" fill="currentColor" stroke="#d6ffc4"/><path d="m99 84 26 13" stroke="#d6ffc4" stroke-width="4" stroke-dasharray="2 3"/></g>
+</defs>
+<rect width="440" height="238" fill="url(#grid)"/>
+<g stroke-dasharray="3 4" stroke="#90bd9d" fill="none"><path d="M84 71V159M216 5V93M348 71V159M216 137V225"/><path d="M295 45h93v-22M330 120h62v40M135 184H42v23"/></g>
+<g fill="#ffad74"><circle cx="388" cy="23" r="4"/><circle cx="392" cy="160" r="4"/><circle cx="42" cy="207" r="4"/></g>
+<use href="#plate" y="82" color="#164f43"/><use href="#plate" y="41" color="#259476"/><use href="#plate" color="#c4f893"/>
+<path d="M155 67l22-11 48 22 12-36 24 12-21 47-8 4Z" fill="#09392f"/>
+</svg>
+<div class="ledger"><span data-ar="حد المهمة">Task limit</span><strong dir="ltr">$0.050000</strong></div>
+<div id="bar"><i></i><i></i><i></i></div>
+<dl><div><dt data-ar="متاح">Available</dt><dd dir="ltr">$0.032000</dd></div><div><dt data-ar="محجوز">Held</dt><dd dir="ltr">$0.012000</dd></div><div><dt data-ar="مستهلك">Spent</dt><dd dir="ltr">$0.006000</dd></div></dl>
+</figure>
+</section>
+<section id="guide">
+<small data-ar="دليل البدء">QUICKSTART</small>
+<h2 data-ar="شغّل مهمتك الأولى">Run your first task</h2>
+<p data-ar="اربط مفتاح مهمة أو استخدم رمز المالك لإصدار مفتاح. اختر أدناه وضع التشغيل الظاهر في لوحة التحكم لعرض التعليمات المناسبة.">Connect a task key or issue one with the local owner token. Pick the runtime shown in your console to see its instructions.</p>
+<div id="modes" dir="ltr" role="group" aria-label="Runtime">
+<button aria-pressed="true">simulation</button><button aria-pressed="false">linux-dev</button><button aria-pressed="false">firecracker-dev</button>
+</div>
+<div class="steps">
+<ol><li id="one"></li><li id="two"></li><li id="three"></li></ol>
+<div class="sample"><b id="filename" dir="ltr"></b><pre id="example"></pre><span id="boundary"></span></div>
+</div>
+</section>
+<section id="reference"><h2 data-ar="داخل لوحة التحكم">Inside the console</h2>
+<details open><summary data-ar="من يستطيع تعديل بيئة المهمة؟">Who can edit a sandbox?</summary>
+<p data-ar="يستطيع المراقب مراجعة الرصيد والنشاط. يستطيع المطور تعديل الملفات وتشغيل الأوامر وإنهاء البيئة. يضيف مفتاح الإدارة صلاحية النسخ عندما يسمح وضع التشغيل.">Observers can inspect activity and costs. Developers can edit files, run commands and terminate sandboxes. The management preset adds forks where the runtime supports them.</p></details>
+<details><summary data-ar="كيف أقرأ الإيصال؟">How do I read a receipt?</summary>
+<p data-ar="أنه كل بيئات المهمة. يعرض الإيصال التكلفة الإجمالية والمبالغ المستردة والصافي لكل يوم بالتوقيت العالمي. مليون وحدة يساوي دولاراً تجريبياً واحداً. يمكنك تنزيل الإيصال بصيغة JSON.">Terminate every sandbox for the task. The receipt groups gross cost, refunds and net cost by UTC day. One million micro-units equals one test dollar. Download JSON for your own records.</p></details>
+<details><summary data-ar="ما حدود الاستخدام المحلي؟">What belongs in this lab?</summary>
+<p data-ar="استخدم أمثلة موثوقة وبيانات اصطناعية فقط. أبقِ الخادم على العنوان المحلي ولا ترسل أسراراً أو بيانات عملاء. مسح الجلسة لا ينهي البيئات ولا يلغي المفاتيح.">Use trusted examples and synthetic data only. Keep the server on loopback. Never upload secrets or customer data. Clearing a session leaves keys and sandboxes active.</p></details>
+</section>
+</main>
+<footer><b>Vander</b><a href="/openapi.json">OpenAPI JSON</a><a href="/#docs" data-ar="مرجع الواجهة">API guide</a><a href="/#console" data-ar="لوحة التحكم">Console</a></footer>
+</body></html>

@@ -106,12 +106,12 @@ class Service(Store):
             now=int(self.clock())
             if owner:
                 actor,task,scopes='owner',None,[]
-                need(path=='/v1/keys' or path.startswith('/v1/keys/') or path.endswith('/preview'),403,'SCOPE')
+                need(path in ('/v1/organizations','/v1/projects','/v1/tasks') or path=='/v1/keys' or path.startswith('/v1/keys/') or path.endswith('/preview'),403,'SCOPE')
             else:
                 row=db.execute('SELECT * FROM credentials WHERE digest=? AND expires>? AND revoked=0',(digest(token),now)).fetchone()
                 need(row,401,'AUTH')
                 actor,task,scopes=row['id'],row['task'],row['scopes'].split()
-                need(not path.startswith('/v1/keys'),403,'SCOPE')
+                need(not path.startswith('/v1/keys') and path not in ('/v1/organizations','/v1/projects','/v1/tasks'),403,'SCOPE')
                 self.lock_task(db,task)
                 now=int(self.clock())
                 need(row['expires']>now,401,'AUTH')
@@ -198,6 +198,9 @@ class Service(Store):
 
     def write(self,db,method,path,data,match,task,scopes,now,actor):
         if not task:
+            if path in ('/v1/organizations','/v1/projects','/v1/tasks'):
+                from .admin import create
+                return create(self,db,method,path,data)
             rotation=re.fullmatch('/v1/keys/([a-f0-9]{32})/rotate',path)
             if rotation and method=='POST':
                 need(not data)

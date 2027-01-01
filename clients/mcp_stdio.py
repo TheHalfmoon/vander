@@ -20,10 +20,33 @@ TOOLS = {
     "stop": ("Terminate the assigned sandbox", {}),
 }
 
+GUEST_TOOLS = {
+    "summary": ("Replace data.json and summarize synthetic integers in the assigned guest",
+                {"values": {"type": "array", "minItems": 1, "maxItems": 256,
+                            "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000}}}),
+    "last_result": ("Read the last summary from guest memory", {}),
+    "pause": ("Pause the assigned guest and save memory", {}),
+    "resume": ("Restore the assigned guest", {}),
+}
+
+
+def enabled_tools():
+    return TOOLS | GUEST_TOOLS if os.getenv("VANDER_ENABLE_SUMMARY") == "1" else TOOLS
+
 
 def invoke(c, box, name, args, progress=None):
-    if name not in TOOLS or type(args) is not dict or set(args) != set(TOOLS[name][1]):
+    tools = enabled_tools()
+    if name not in tools or type(args) is not dict or set(args) != set(tools[name][1]):
         raise ValueError
+    if name in GUEST_TOOLS:
+        from firecracker import require_guest, summary, validate
+        if name == "summary":
+            validate(args["values"])
+            return summary(c, box, args["values"])
+        if name == "last_result":
+            return summary(c, box)
+        require_guest(c)
+        return getattr(c, name)(box)
     if name == "system":
         return c.system()
     if name in ("tree", "samples"):
@@ -72,7 +95,7 @@ def dispatch(c, box, req):
     if method == "tools/list":
         return dict(tools=[dict(name=k, description=d, inputSchema=dict(
             type="object", properties=p, required=list(p), additionalProperties=False))
-            for k, (d, p) in TOOLS.items()])
+            for k, (d, p) in enabled_tools().items()])
     if method == "tools/call":
         params = req["params"]
         try:

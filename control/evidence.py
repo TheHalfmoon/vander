@@ -24,6 +24,9 @@ def export(service,task,key):
         credits=[dict(r) for r in db.execute('''SELECT c.* FROM credits c JOIN journal j ON c.reversal=j.id
             JOIN boxes b ON j.box=b.id WHERE b.task=? ORDER BY c.reversal,c.original''',(task,))]
         data=dict(backend=service.mode,receipt=receipt,entries=entries,samples=samples,caps=caps,credits=credits)
+        if service.mode=='firecracker-dev':
+            data['meter']=[dict(row) for row in db.execute("""SELECT m.* FROM vm_samples m JOIN boxes b
+                ON m.box=b.id WHERE b.task=? ORDER BY m.box,m.n""",(task,))]
         result=dict(data=data,mac=signature(key,data))
         verify(result,task,key)
         return result
@@ -36,6 +39,24 @@ def verify(statement,task,key):
     samples={x['id']:x for x in data['samples']}
     need(len(samples)==len(data['samples']))
     totals={}
+    last={}
+    for sample in data.get('meter',[]):
+        box=sample['box']
+        need(data['backend']=='firecracker-dev' and box in data['caps'])
+        prev=last.get(box)
+        need(all(type(sample[k]) is int and sample[k]>=0 for k in
+                 ('cpu','ram','storage','size','pids','elapsed','peak','n')))
+        if prev:
+            dt=sample['elapsed']-prev['elapsed']
+            need(0<dt<=15000000 and sample['cpu']>=prev['cpu'] and sample['n']==prev['n']+1)
+            need(sample['ram']==prev['ram']+dt*(256 if prev['pids'] else 0))
+            need(sample['storage']==prev['storage']+dt*((prev['size']+1048575)//1048576))
+            need(prev['action']!='stop')
+        else:
+            need(sample['n']==1 and sample['action']=='boot' and sample['pids']>0)
+            need(sample['ram']==256*sample['elapsed'] and sample['storage']==0)
+        last[box]=sample
+    storage={}
     seen=set()
     for e in data['entries']:
         need(e['id'] not in seen)
@@ -44,6 +65,11 @@ def verify(statement,task,key):
             m=samples.pop(e['id'])
             need(data['backend']=='linux-dev' and e['cpu']==m['cpu_us'] and
                  e['ram']==((m['peak_kib']+1023)//1024)*m['wall_us'])
+        elif e['reason']=='firecracker-dev':
+            m=last.pop(e['box'])
+            need(m['action']=='stop' and m['pids']==0 and e['id']=='vm/'+e['box'])
+            need(e['cpu']==m['cpu'] and e['ram']==m['ram'])
+            storage[(e['box'],e['day'])]=m['storage']
         elif e['reason']=='simulated':
             need(data['backend'] in ('simulation','linux-fixture'))
         else:
@@ -71,13 +97,15 @@ def verify(statement,task,key):
         spent=0
         for p in a['periods']:
             cpu,ram,charge,refund=totals.pop((a['sandbox'],p['utc_day']))
-            q,rem=divmod(cpu*1024*r['cpu_u_per_hour']+ram*r['ram_u_per_gib_hour'],DEN)
+            stored=storage.pop((a['sandbox'],p['utc_day']),0)
+            q,rem=divmod(cpu*1024*r['cpu_u_per_hour']+ram*r['ram_u_per_gib_hour']+stored*r['stored_u_per_gib_hour'],DEN)
             need(q==charge==p['gross_u'] and refund==p['refund_u']<=q and rem==p['residual'])
-            need(cpu==p['cpu_us'] and ram==p['ram_mib_us'] and p['stored_mib_us']==p['absorbed_u']==0)
+            need(cpu==p['cpu_us'] and ram==p['ram_mib_us'] and p['stored_mib_us']==stored and p['absorbed_u']==0)
             net+=charge-refund
             spent+=charge
         need(0<=spent<=caps.pop(a['sandbox']))
         gross+=spent
+    need(not storage and all(m['action']!='stop' for m in last.values()))
     need(not totals and not caps and not samples and gross<=r['cap_u'] and r['net_u']==net)
     return net
 

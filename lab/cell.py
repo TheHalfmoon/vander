@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from . import smoke
 from .scope import delegated
 from supply.dev_modules import module_files
+from runtime.upstream_memory import can_place
 
 
 class ProtocolError(ValueError):
@@ -61,6 +62,7 @@ class Cell:
         self.generation = self.size = self.cpu = 0
 
     def launch(self, restore):
+        smoke.require(can_place(1024), "insufficient host memory headroom")
         self.generation += 1
         self.guest = self.instances.enter_context(smoke.instance(
             self.scope, self.root, f"lab-{self.generation}", self.nonce, {}))
