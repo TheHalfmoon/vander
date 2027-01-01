@@ -1,0 +1,15 @@
+{
+  "R027": {
+    "sha": "188c2b20e4c76e179250075dc994b13b8437aa0c",
+    "evidence": "engineering/v7/pg.md",
+    "review_evidence": "engineering/v7/pg-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Qualify witness independence and administrative isolation on an approved host.",
+    "external_dependency": "Independent host qualification and external security review",
+    "review_sha": "2abbacb52218bd811e8c87808cef2618c21b84cf"
+  }
+}
