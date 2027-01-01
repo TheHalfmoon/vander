@@ -26,7 +26,7 @@ GROUPS = {
     "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
-    "commercial": "handoff.py test_handoff.py README.md adapter.py test_adapter.py",
+    "commercial": "webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
     "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
     "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",

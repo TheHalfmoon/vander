@@ -1,7 +1,7 @@
 """Synthetic, offline W10 events. No provider credentials or real identities."""
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -130,7 +130,14 @@ class Simulator:
         """Use a fixed synthetic clock in seconds and integer micro-USD."""
         return self._post(project, event, action, at, amount, job, None)
 
-    def _post(self, project, event, action, at, amount, job, binding):
+    @contextmanager
+    def _transaction(self):
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+
+    def _post(self, project, event, action, at, amount, job, binding, *, transaction=None):
         if (project not in PROJECTS or action not in ACTIONS
                 or any(type(n) is not int or not 0 <= n <= 10**12
                        for n in (event, at, amount, job))
@@ -139,9 +146,7 @@ class Simulator:
                 or (action in MONEY - {"finish"} and not amount)):
             raise ValueError("invalid synthetic input")
         request = json.dumps([action, at, amount, job])
-        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
-            db.execute("PRAGMA synchronous=FULL")
-            db.execute("BEGIN IMMEDIATE")
+        with self._transaction() if transaction is None else nullcontext(transaction) as db:
             old = db.execute("SELECT request,receipt FROM events WHERE project=? AND event=?",
                              (project, event)).fetchone()
             if binding:

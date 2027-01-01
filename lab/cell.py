@@ -61,23 +61,38 @@ class Cell:
         self.started = self.guest = None
         self.generation = self.size = self.cpu = 0
 
+    def mark(self, name):
+        now = time.monotonic_ns()
+        self.timings[name] = (now - self.last_mark) // 1000
+        self.last_mark = now
+
     def launch(self, restore):
         smoke.require(can_place(1024), "insufficient host memory headroom")
         self.generation += 1
         self.guest = self.instances.enter_context(smoke.instance(
             self.scope, self.root, f"lab-{self.generation}", self.nonce, {}))
+        self.mark("process_api")
         if restore:
             smoke.require(self.hashes == [smoke.digest(p) for p in self.files], "snapshot mismatch")
+            self.mark("verify")
             self.guest.load()
+            self.mark("load")
             self.guest.resume()
+            self.mark("unpause")
             self.guest.wait(self.tick)
             self.guest.restored_ok()
+            self.mark("tick")
             self.discard()
+            self.mark("discard")
         else:
             self.guest.boot(linked=True)
+            self.mark("configure_start")
             self.guest.wait()
+            self.mark("kernel_to_ready")
             self.guest.wait(-1)
+            self.mark("tick")
         self.guest.ping()
+        self.mark("ping")
 
     def discard(self):
         for path in self.files:
@@ -90,6 +105,8 @@ class Cell:
         (self.root / "guest.sock").unlink(missing_ok=True)
 
     def command(self, action, data):
+        self.timings = {}
+        self.last_mark = time.monotonic_ns()
         result = None
         if self.started is None:
             if action != "boot":
@@ -99,20 +116,27 @@ class Cell:
         elif action == "pause" and self.guest:
             self.guest.pause()
             self.tick = self.guest.ticks()[-1]
+            self.mark("quiesce")
             self.guest.save()
+            self.mark("save")
             self.reap()
+            self.mark("reap")
             smoke.require(self.files[1].stat().st_size == smoke.RAM * smoke.MIB, "memory size")
             self.hashes = [smoke.digest(p) for p in self.files]
             self.size = sum(p.stat().st_size for p in self.files)
+            self.mark("hash")
         elif action == "resume" and self.guest is None and self.size:
             self.launch(True)
         elif action == "run" and self.guest:
             from .payload import execute
+            self.mark("import")
             result = execute(self.guest, data)
+            self.mark("vsock")
             smoke.require(type(result) is dict, "unexpected guest result")
         elif action == "stop":
             self.reap()
             self.discard()
+            self.mark("reap")
         elif action != "sample":
             raise ProtocolError("invalid transition")
         if self.guest:
@@ -124,7 +148,7 @@ class Cell:
         self.cpu = cpu
         return dict(ok=True, cpu_us=cpu, elapsed_us=smoke.elapsed(self.started),
                     snapshot_bytes=self.size, peak_bytes=reading["memory_peak_bytes"],
-                    pids=pids, result=result)
+                    pids=pids, result=result, timing_us=self.timings)
 
 
 def serve(assets):
@@ -133,7 +157,9 @@ def serve(assets):
     smoke.require(shutil.disk_usage("/tmp").free > 768 * smoke.MIB, "disk space")
     with delegated() as scope, tempfile.TemporaryDirectory(prefix="vander-cell-", dir="/tmp") as tmp:
         root = Path(tmp)
+        start = time.monotonic_ns()
         prepare(assets, root)
+        prepare_us = smoke.elapsed(start)
         with smoke.sampling(scope, {}), ExitStack() as instances:
             cell = Cell(scope, root, instances)
             while True:
@@ -142,6 +168,8 @@ def serve(assets):
                     return
                 action, data = parse(frame)
                 response = cell.command(action, data)
+                if action == "boot":
+                    response["timing_us"]["prepare"] = prepare_us
                 if action == "stop":
                     break
                 print(json.dumps(response, allow_nan=False), flush=True)

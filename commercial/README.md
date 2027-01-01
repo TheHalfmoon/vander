@@ -2,6 +2,14 @@
 
 Run `python -B -m unittest commercial.test_adapter commercial.test_handoff -v` from the repository root. Python standard library only. The five synthetic projects test W10 / R048 without network, processor credentials, customer data, invitations, or charges. Keep the disposable database outside the checkout.
 
+## Signed test notifications
+
+Run `python -B -m unittest -v commercial.test_webhook` for the offline [processor adapter](webhook.py). The tests generate a temporary signing secret, sign exact JSON bytes and reject socket creation. Use a separate private .sim file per synthetic account. After consent and verification, construct TestWebhook with the simulator, synthetic account ID, secret bytes and clock. Use authorize to bind each synthetic payment intent to a project and exact USD cents before delivery. This trusted local step cannot be delegated to webhook metadata.
+
+Pass the original bytes and a Stripe-style `t=...,v1=...` signature to receive. The test profile accepts one HMAC-SHA256 signature over the decimal timestamp, a dot and the unchanged body within five minutes. Both envelope and object must explicitly have livemode false. Only succeeded payment_intent.succeeded, refund.created and refund.updated notifications with synthetic identifiers qualify. One cent credits 10,000 micro-USD. A successful notification, its provider object binding and the wallet event commit together. Keep local event numbers below 900,000,000,000 to avoid the processor range.
+
+Retries return the original receipt. Refunds require the original settled intent and cannot exceed its remaining amount or available paid credit. Held funds block refunds. A rejected delivery leaves no committed notification. Retry after ordering or hold issues are resolved and reconcile other failures manually. No HTTP listener, processor API connection, outgoing refund, actual money movement or live provider certification is included.
+
 ## Import a local task receipt
 
 After the synthetic reserve below, replace the example finish with `commercial.handoff.finish_trial(sim, service, token, job=4, event=5, at=6)`. Pass a trusted local SQLite-backed control.service.Service instance and a read-scoped task credential. The [integration tests](test_handoff.py) create a disposable service, run and terminate a task, issue a refund and import the resulting net amount. They verify a 12 micro-USD gross charge, 2 micro-USD refund and exactly one 10 micro-USD debit across eight concurrent imports.
