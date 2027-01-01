@@ -88,5 +88,18 @@
     "remaining": "Approve local package domain inventory and qualify external distribution. VM releases stay forward-only.",
     "external_dependency": "Approved distribution domain and production authorization",
     "review_sha": "193d38226bcaf189c2fe43891bdb1d894e92ea6c"
+  },
+  "R030": {
+    "sha": "a0c3e54fde9ac27bba8ea8579271b903f0f63d54",
+    "evidence": "lab/test_guardian.py",
+    "review_evidence": "engineering/v7/guardian-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Qualify separate fence authority and resolve host trust boundary. Maintain quarantine without evidence.",
+    "external_dependency": "Independent authority, physical host and external security review",
+    "review_sha": "e689880ccd4278f91a3a79f11ca0c58d9b33034b"
   }
 }
