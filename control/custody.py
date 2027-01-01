@@ -128,6 +128,10 @@ class Custodian(Vault):
                 rows = db.execute(f"SELECT identity FROM {schema}.enrollment").fetchall()
                 if len(rows) != 1 or rows[0][0] != self.identity:
                     raise PermissionError("wrong custody domain")
+            if db.execute("SELECT 1 FROM main.sqlite_schema WHERE type='table' AND name='cell'").fetchone():
+                binding = db.execute("SELECT path FROM main.cell WHERE id=1").fetchone()
+                if not binding or binding[0] != hashlib.sha256(os.fsencode(self.directory)).hexdigest():
+                    raise PermissionError("wrong controller")
             # Reject a rolled-back witness. A backed-up envelope cannot override
             # a tombstone and a stale witness cannot revive an erased envelope.
             if db.execute("""SELECT 1 FROM sealed.envelopes e LEFT JOIN main.snapshots s USING(sid)

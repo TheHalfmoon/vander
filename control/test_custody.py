@@ -22,6 +22,7 @@ class Custody(unittest.TestCase):
         self.identity = enroll(self.keys,self.witness)
         self.open = lambda: Custodian(self.store,self.keys,self.witness,self.identity)
         self.vault = self.open()
+        self.vault.bind_cell()
         self.sid = "a"*32
         self.other = "b"*32
         self.binding = '["task","box",3,4,200]'
@@ -30,6 +31,17 @@ class Custody(unittest.TestCase):
         self.key, self.second = os.urandom(32), os.urandom(32)
         self.vault.register(self.sid,self.key,self.binding,200,7)
         self.vault.register(self.other,self.second,self.binding,200,7)
+
+    def test_wrong_image_tree(self):
+        from .custody import Custodian
+        wrong = self.store.with_name("other")
+        wrong.mkdir(mode=0o700)
+        head = self.vault.checkpoint()
+        with self.assertRaisesRegex(PermissionError, "wrong controller"):
+            Custodian(wrong,self.keys,self.witness,self.identity).reconcile(set())
+        self.assertEqual(self.vault.checkpoint(), head)
+        self.assertEqual(self.file.read_bytes(), b"fixture")
+        self.assertEqual(self.open().authorize(self.sid,self.binding,199), self.key)
 
     def test_restore_with_older_key_database(self):
         keys = self.vault.keys.read_bytes()
