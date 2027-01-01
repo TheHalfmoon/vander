@@ -10,10 +10,8 @@ Use [V6 bootstrap](../v6/resume.md) and [PG18](../v6/pg.md) for local dependenci
 
 ## Active work
 
-R030 follows the first five recorded decisions. Rebuild the verified assets per [provenance](provenance.md) as a non-root Ubuntu WSL2 user with KVM and user systemd delegation. Use the local development profile only. From the checkout run
+Verified remote implementation checkpoint 9a29c9cc6fd2ec169fd792af1f517d2d2e794842. Current queue position follows R046. Next decision is R048. Outstanding decisions include R048 R049 R050 R051 R052 R053 R054 R055 R056 R066 R069 R071. Earlier partial work stays open in [the queue](closure.csv). Only W00 accepted. W03 engineering passed with external conditions.
 
-    export VANDER_CELL_ASSETS=$(realpath ../dev-assets)
-    python3 -B -m unittest -v lab.test_guardian control.test_microvm.Crash lab.test_pre_stage control.test_microvm.Journey
-    python3 -B distribution/accept_vm.py --assets "$VANDER_CELL_ASSETS"
+R048 is implemented at this checkpoint. Run python -B -m unittest commercial.test_adapter commercial.test_webhook commercial.test_handoff and independently confirm refund replay against the provider statement before recording the decision. R049 follows.
 
-Resolve any guest journey failure and independent guardian findings, repeat on the exact candidate and record the decision before accepting R031. Follow the remaining closure.csv order. Preserve the [pre-guardian measurements](performance.md) separately. Never downgrade a production threshold to make the WSL fixture pass.
+Rebuild pinned inputs as described in [provenance](provenance.md). Use Node 24 and ordinary Ubuntu with user scopes. Review [installation](self-hosted.md), [results](acceptance.md), [independent findings](review.md) and [remaining dependencies](blockers.md). Re-run the affected fixture and its negative controls, commit implementation and review separately, update decisions.json and regenerate with python -B engineering/v7/check.py --build. Run the checker without --build before publishing. Preserve earlier [performance measurements](performance.md) separately.
