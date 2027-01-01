@@ -195,12 +195,36 @@ class Inventory:
                      "supply/firecracker/THIRD-PARTY", "supply/firecracker/contract.json", "lab/kernel.json",
                      "lab/initrd.py", "lab/guest.c", "supply/dev_assets.py", "supply/dev_modules.py"]:
             self.file(file, digest(ROOT / file))
+        files = {pkg["name"]: pkg["SPDXID"] for pkg in self.packages
+                 if pkg.get("comment") == "Content-addressed artifact"}
+        self.link(files["supply/components.lock.json"], "METAFILE_OF", release)
+        self.link(files["lab/kernel.json"], "METAFILE_OF", files["assets/vmlinux"])
+        for name in ("LICENSE", "NOTICE", "THIRD-PARTY"):
+            self.link(files["supply/firecracker/" + name], "COPY_OF", files["release/" + name])
+        spec = "release/firecracker_spec-" + LOCK["tag"] + ".yaml"
+        self.link(files["supply/firecracker/contract.json"], "GENERATED_FROM", files[spec])
+        for name in ("assets/vmlinux", "assets/firecracker", "assets/jailer"):
+            self.link("SPDXRef-DOCUMENT", "DESCRIBES", files[name])
+            self.link(files["supply/dev_assets.py"], "BUILD_TOOL_OF", files[name])
+        for name in modules.PINS:
+            self.link(files["supply/dev_modules.py"], "BUILD_TOOL_OF", files["assets/modules/" + name])
+        self.link(files["supply/notices.txt"], "DOCUMENTATION_OF", release)
         with tempfile.TemporaryDirectory() as tmp:
             for profile in ("plain", "vsock", "workload"):
                 image = Path(tmp) / profile
                 paths = modules.module_files(assets / "modules") if profile != "plain" else None
                 build(image, modules=paths, workload=profile == "workload")
-                self.file("initrd/" + profile, digest(image))
+                guest = self.file("initrd/" + profile, digest(image), files["lab/guest.c"])
+                self.link("SPDXRef-DOCUMENT", "DESCRIBES", guest)
+                self.link(files["supply/notices.txt"], "DOCUMENTATION_OF", guest)
+                self.link(files["lab/initrd.py"], "BUILD_TOOL_OF", guest)
+                for name, artifact in files.items():
+                    if name.startswith("builder/"):
+                        # Static archives are build inputs. Individual linked members are unverified.
+                        kind = "BUILD_DEPENDENCY_OF" if name.endswith((".a", ".o")) else "BUILD_TOOL_OF"
+                        self.link(artifact, kind, guest)
+                for module in paths or ():
+                    self.link(guest, "CONTAINS", files["assets/modules/" + module.name])
         document = dict(spdxVersion="SPDX-2.3", dataLicense="CC0-1.0", SPDXID="SPDXRef-DOCUMENT",
                         name="Vander x86_64 development runtime",
                         creationInfo=dict(created="2027-01-01T00:00:00Z", creators=["Tool: Vander-inventory-1"]),

@@ -19,6 +19,6 @@ For upgrades, preserve the prior trusted bootstrap, source and assets together. 
 
 ## Test record and remaining evidence
 
-29 tests passed with python3 -B -m unittest supply.test_provenance supply.test_dev_assets supply.test_dev_modules supply.origin_test lab.test_payload lab.test_template lab.test_smoke. These include malformed, edited and wrong-version manifests, unrecognized artifacts, symlink substitution and guest profile mismatch. The actual unprivileged build of each guest variant matched the inventory on a second pass. These checks did not boot the images.
+30 tests passed with python3 -B -m unittest supply.test_provenance supply.test_dev_assets supply.test_dev_modules supply.origin_test lab.test_payload lab.test_template lab.test_smoke. These include malformed, edited and wrong-version manifests, unrecognized artifacts, symlink substitution and guest profile mismatch. The actual unprivileged build of each guest variant matched the inventory on a second pass. These checks did not boot the images.
 
 An independently attested Firecracker build, exact linked dependency set and musl revision, complete redistribution rights and corresponding-source review, and a fully reproducible toolchain still require evidence. The release-to-source association relies on the publisher. Changing the trusted bootstrap itself is outside the verifier's protection. No production approval follows from matching this development profile.

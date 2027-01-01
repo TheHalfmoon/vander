@@ -1,0 +1,3 @@
+/notices.txt text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+/runtime.spdx.json text eol=lf
+/firecracker/THIRD-PARTY text eol=lf

@@ -38,6 +38,44 @@ class Provenance(unittest.TestCase):
             target.write_bytes(contents)
             self.assertEqual(provenance._manifest(), real)
 
+    def test_guest_graph(self):
+        from .dev_modules import PINS
+        from .inventory import TOOLS
+
+        pins = provenance._manifest()
+        document = json.loads((provenance.ROOT / "supply/runtime.spdx.json").read_bytes())
+        packages = document["packages"]
+        ids = {p["SPDXID"] for p in packages}
+        self.assertEqual(len(ids), len(packages))
+        files = {p["name"]: p["SPDXID"] for p in packages if p["name"] in pins}
+        root = document["SPDXID"]
+        edges = {(r["spdxElementId"], r["relationshipType"], r["relatedSpdxElement"])
+                 for r in document["relationships"]}
+        self.assertEqual(len(edges), len(document["relationships"]))
+        # Trace both directions because SPDX build inputs point to the product.
+        reached = {root}
+        while True:
+            adjacent = {item for a, _, b in edges if a in reached or b in reached for item in (a, b)}
+            if adjacent <= reached:
+                break
+            reached.update(adjacent)
+        self.assertEqual(reached, ids | {root})
+        for a, _, b in edges:
+            self.assertIn(a, reached)
+            self.assertIn(b, reached)
+        modules = {files["assets/modules/" + name] for name in PINS}
+        for profile in ("plain", "vsock", "workload"):
+            guest = files["initrd/" + profile]
+            self.assertIn((root, "DESCRIBES", guest), edges)
+            self.assertIn((guest, "GENERATED_FROM", files["lab/guest.c"]), edges)
+            self.assertIn((files["lab/initrd.py"], "BUILD_TOOL_OF", guest), edges)
+            for *_, paths in TOOLS.values():
+                for path in paths:
+                    kind = "BUILD_DEPENDENCY_OF" if path.endswith((".a", ".o")) else "BUILD_TOOL_OF"
+                    self.assertIn((files["builder" + path], kind, guest), edges)
+            included = {b for a, kind, b in edges if a == guest and kind == "CONTAINS"}
+            self.assertEqual(included, set() if profile == "plain" else modules)
+
     def test_unknown_assets(self):
         with patch.object(provenance, "_manifest", return_value=self.pins):
             provenance.verify_assets(self.assets)

@@ -95,12 +95,14 @@ def tracked():
 
 # These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
 ORIGINS = {
+    "supply/dev_modules.py": "a7e15b4ecc51a3938a8a3ef6ca79e26f3372c05b93ce7c29edb2a78a1f413c63",
+    "supply/dev_assets.py": "7be8e2a7f6803dd478f8b5e28a81049bc62089341638438bb1d0a9b40073443f",
     "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
     "lab/initrd.py": "3c5f5305f3b6bae33be53f24f6482ec012286a670deb93fdc89628e7592abd64",
     "supply/firecracker/THIRD-PARTY": "a6d3ebd1c2f37d4fd83d0676621f695fc0cc2d8c6e646cdbb831b46e0650c208",
     "supply/notices.txt": "47cfe73da09fc6f88a740a94a188e437f6c375008b0a8b86412a422e5a66551a",
-    "supply/provenance.py": "57d202273144e1b37a2c5e53b94c7435def37c030a8ffee4254d73fa921e6414",
-    "supply/runtime.spdx.json": "39eb632fed0e0322f140eae5291467cb2d905bed7adbb2484a0551c340904b86",
+    "supply/provenance.py": "57dc662bd1772747fe3eb4f52489e17da9b8acac0d67c9d854979aff7949541d",
+    "supply/runtime.spdx.json": "d381e1c9140172a9e2fe842d919a5546c98586a1d001b6bab522c8280b7da8b7",
     "runtime/upstream_LICENSE": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
     "supply/firecracker/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "supply/firecracker/NOTICE": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2",

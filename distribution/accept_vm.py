@@ -51,6 +51,14 @@ def exercise(root, assets, package, setup_only):
     cli("sign", "previous.zip", "1.json", "private", "1")
     cli("sign", "release.zip", "2.json", "private", "2")
     cli("sign", "previous.zip", "3.json", "private", "3")
+    # A valid release signature cannot authorize drift in trusted bootstrap inputs.
+    with zipfile.ZipFile(root / "release.zip") as source, zipfile.ZipFile(root / "drift.zip","w") as target:
+        for entry in source.infolist():
+            raw = source.read(entry)
+            if entry.filename == "supply/dev_assets.py":
+                raw += b"# drift"
+            target.writestr(entry, raw)
+    cli("sign", "drift.zip", "drift.json", "private", "2")
     (root / "private").unlink()
     setup = ["public", "--workers", "2", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
@@ -146,6 +154,8 @@ finally:
     config.write_text(json.dumps(installed))
     cli("drain", "node")
     sha = cli("backup", "node", "snapshot.db")
+    cli("upgrade", "node", "drift.zip", "drift.json", reject=True)
+    manage.check(json.loads((root / "node/cell.json").read_text()) == installed, "drift changed active release")
     cli("upgrade", "node", "release.zip", "2.json")
     cli("rollback", "node", reject=True)
     cli("upgrade", "node", "previous.zip", "1.json", reject=True)
