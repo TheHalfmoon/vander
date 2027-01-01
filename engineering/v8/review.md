@@ -13,3 +13,5 @@ Additional focused reviews cover [R046](review46.md), [R048](review48.md), [R049
 These decisions apply only to the reviewed behavior. Full release approval remains withheld.
 
 The independent reviewer at 29edf91 reran installed Edge, Python and TypeScript in a clean archive. The shared receipt issue is closed for these clients. Installed desktop and language guests still use separate lifecycles. Corrected registers and replay syntax were rechecked. At 7db6af1 the PG reviewer independently passed both new R032-04 checks in 1.645 seconds without skips. The safe refusal can leave the full hold outstanding indefinitely. This is a financial recovery limitation.
+
+Panel 20 at 8a22b00 independently rebuilt the two package inventories and confirmed only control/recovery.py changed in the current ZIP after 29edf91. All register checks and four collector tests passed. Major finding in engineering/v8/qualify.py. Zero direct, HTTP or installed samples could count as measurement evidence. The principal reproduced all three failures. Require each sample count to be a positive integer. The expanded five-case suite passed.

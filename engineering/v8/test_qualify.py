@@ -47,6 +47,14 @@ class Report(unittest.TestCase):
                 q.collect(self.log())
             self.details[key]=old
 
+    def test_empty_coverage(self):
+        for index,key in ((1,"count"),(2,"count"),(4,"samples")):
+            old=self.rows[index][key]
+            self.rows[index][key]=0
+            with self.subTest(index=index),self.assertRaises(ValueError):
+                q.collect(self.log())
+            self.rows[index][key]=old
+
     def test_drift(self):
         self.rows[2]["posted_u"]=2
         with self.assertRaises(ValueError):

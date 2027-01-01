@@ -46,6 +46,8 @@ def collect(log):
                    direct_samples=direct["count"],http_samples=http["count"],
                    pids_denied=scope["denied"],throttled=scope["throttled"])
     require(all(type(n) is int and n>=0 for n in metrics.values()),"metric")
+    require(min(metrics["samples"],metrics["direct_samples"],metrics["http_samples"])>0,
+            "empty metering evidence")
     return dict(profile="trusted WSL development",release="HOLD",python=dict(zip(SUITES,counts)),
                 python_executions=sum(counts),node_executions=14,failed=0,skipped=0,
                 measured=metrics,installed_checks=flags,terminated=5,omissions_rejected=10,
