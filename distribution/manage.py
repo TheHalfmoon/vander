@@ -33,7 +33,7 @@ GROUPS = {
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
     "distribution": "cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
-    "lab": "__init__.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
+    "lab": "__init__.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
 GROUPS["control"] += " admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
@@ -50,7 +50,7 @@ REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
 REQUIRED.update({"runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
                  "control/microvm.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
-                 "lab/__init__.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
+                 "lab/__init__.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
                  "lab/payload.py", "lab/scope.py", "lab/smoke.py", "lab/deadline.py", "clients/firecracker.py",
                  "supply/origin.py", "supply/components.lock.json", "runtime/firecracker.py", "runtime/contract.py"})
 

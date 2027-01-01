@@ -1,10 +1,12 @@
 """Single trusted workload in a transient delegated user scope. Never a general guest launcher."""
 import json
+import fcntl
 import os
 from pathlib import Path
 import secrets
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -34,6 +36,10 @@ def parse(frame):
     action, data = obj.get("action"), obj.get("data")
     if action not in ("boot", "run", "pause", "resume", "sample", "stop"):
         raise ProtocolError("action")
+    if action == "boot" and data is not None:
+        from .checkpoint import validate
+        validate(data)
+        return action, data
     if data is not None and (action != "run" or type(data) is not list or not 1 <= len(data) <= 256
                              or any(type(x) is not int or abs(x) > 1_000_000 for x in data)):
         raise ProtocolError("data")
@@ -51,6 +57,66 @@ def prepare(assets, root):
     for module in module_files(assets / "modules"):
         shutil.copyfile(module, private / module.name)
     build(root / "initrd", modules=module_files(private), workload=True)
+
+
+IMAGES = ("firecracker", "jailer", "kernel", "initrd")
+SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SEAL
+
+
+class Template:
+    """Controller-owned, read-only anonymous images. No mutable guest state."""
+
+    def __init__(self, assets):
+        start = time.monotonic_ns()
+        self.fds = []
+        with ExitStack() as resources:
+            with tempfile.TemporaryDirectory(prefix="vander-build-", dir="/tmp") as tmp:
+                root = Path(tmp)
+                # Keep compiler lookup and inputs independent of the controller's environment.
+                subprocess.run(["/usr/bin/python3", "-B", "-c",
+                                "import os, sys; from pathlib import Path; from lab.cell import prepare; "
+                                "os.umask(0o077); prepare(Path(sys.argv[1]), Path(sys.argv[2]))",
+                                assets, root], cwd=Path(__file__).resolve().parents[1],
+                               env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                               stdin=subprocess.DEVNULL, check=True, timeout=20)
+                self.build_us = smoke.elapsed(start)
+                self.initrd_sha256 = smoke.digest(root / "initrd")
+                for name in IMAGES:
+                    fd = os.memfd_create("vander-" + name, os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+                    resources.callback(os.close, fd)
+                    self.fds.append(fd)
+                    with (root / name).open("rb") as src, os.fdopen(fd, "wb", closefd=False) as dst:
+                        shutil.copyfileobj(src, dst)
+                    fcntl.fcntl(fd, fcntl.F_ADD_SEALS, SEALS)
+            self.prepare_us = smoke.elapsed(start)
+            self.resources = resources.pop_all()
+
+    def close(self):
+        self.resources.close()
+
+
+def materialize(root, initrd_sha256, fds):
+    """Open independent file descriptions for concurrent copies. Verify final bytes."""
+    members = smoke.LOCK["members"]
+    expected = (members["firecracker-v1.19.0-x86_64"], members["jailer-v1.19.0-x86_64"],
+                smoke.ELF_PIN, initrd_sha256)
+    copy_us = 0
+    verify_us = 0
+    for name, fd, digest in zip(IMAGES, fds, expected, strict=True):
+        start = time.monotonic_ns()
+        smoke.require(fd > 2 and fcntl.fcntl(fd, fcntl.F_GET_SEALS) & SEALS == SEALS,
+                      "unsealed image")
+        smoke.require(0 < os.fstat(fd).st_size < 128 * smoke.MIB, "artifact size")
+        dest = root / name
+        with open(f"/proc/self/fd/{fd}", "rb") as src, dest.open("xb") as dst:
+            shutil.copyfileobj(src, dst, 1024 * 1024)
+        os.close(fd)
+        dest.chmod(0o500 if name == "firecracker" else 0o400)
+        copy_us += smoke.elapsed(start)
+        start = time.monotonic_ns()
+        smoke.require(smoke.digest(dest) == digest, "artifact mismatch")
+        verify_us += smoke.elapsed(start)
+    return dict(copy=copy_us, artifact_verify=verify_us)
 
 
 class Cell:
@@ -112,7 +178,10 @@ class Cell:
             if action != "boot":
                 raise ProtocolError("boot required")
             self.started = time.monotonic_ns()
-            self.launch(False)
+            if data is not None:
+                from .checkpoint import adopt
+                adopt(self, data)
+            self.launch(data is not None)
         elif action == "pause" and self.guest:
             self.guest.pause()
             self.tick = self.guest.ticks()[-1]
@@ -146,19 +215,25 @@ class Cell:
         pids = reading["pids_current"]
         smoke.require(cpu >= self.cpu and (pids > 0) == bool(self.guest), "measurement mismatch")
         self.cpu = cpu
-        return dict(ok=True, cpu_us=cpu, elapsed_us=smoke.elapsed(self.started),
+        from .checkpoint import describe
+        return dict(checkpoint=describe(self) if action == "pause" else None,
+                    ok=True, cpu_us=cpu, elapsed_us=smoke.elapsed(self.started),
                     snapshot_bytes=self.size, peak_bytes=reading["memory_peak_bytes"],
                     pids=pids, result=result, timing_us=self.timings)
 
 
-def serve(assets):
+def serve(assets, prebuilt=None):
     smoke.require(os.uname().machine == "x86_64" and os.getuid() != 0, "unprivileged x86_64 required")
     smoke.bounded_unit()
     smoke.require(shutil.disk_usage("/tmp").free > 768 * smoke.MIB, "disk space")
     with delegated() as scope, tempfile.TemporaryDirectory(prefix="vander-cell-", dir="/tmp") as tmp:
         root = Path(tmp)
         start = time.monotonic_ns()
-        prepare(assets, root)
+        phases = {}
+        if prebuilt is None:
+            prepare(assets, root)
+        else:
+            phases = materialize(root, *prebuilt)
         prepare_us = smoke.elapsed(start)
         with smoke.sampling(scope, {}), ExitStack() as instances:
             cell = Cell(scope, root, instances)
@@ -170,6 +245,7 @@ def serve(assets):
                 response = cell.command(action, data)
                 if action == "boot":
                     response["timing_us"]["prepare"] = prepare_us
+                    response["timing_us"].update(phases)
                 if action == "stop":
                     break
                 print(json.dumps(response, allow_nan=False), flush=True)
@@ -187,9 +263,12 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, deadline)
     signal.alarm(53)
     try:
-        if len(sys.argv) != 2:
+        if len(sys.argv) == 3 + len(IMAGES) and sys.argv[1] == "--sealed":
+            serve(None, (sys.argv[2], tuple(map(int, sys.argv[3:]))))
+        elif len(sys.argv) == 2:
+            serve(Path(sys.argv[1]).resolve(strict=True))
+        else:
             raise ProtocolError("assets directory required")
-        serve(Path(sys.argv[1]).resolve(strict=True))
     except Exception as exc:
         code = ("DEADLINE" if isinstance(exc, TimeoutError) else
                 "INVALID" if isinstance(exc, ValueError) else "CELL_FAILED")

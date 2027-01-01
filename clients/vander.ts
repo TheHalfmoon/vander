@@ -147,6 +147,11 @@ export class Client {
   }
   usage(box:string):Promise<Usage>{return this.#json('GET','/sandboxes/'+id(box)+'/usage')}
   receipt(task:string){return this.#json('GET','/tasks/'+id(task)+'/receipt')}
+  async fork(box:string,task:string,budget_u:number,ttl_s=45,template='python-v1',key?:string,revision?:number){
+    const op=await this.mutate(box,'fork',{task,budget_u,ttl_s,template},key,revision)
+    if(op.resource===box)throw new Error('Fork returned parent')
+    return this.wait(op)
+  }
   async pause(box:string){return this.wait(await this.mutate(box,'pause'))}
   async resume(box:string){return this.wait(await this.mutate(box,'resume'))}
   async stop(box:string,key?:string){

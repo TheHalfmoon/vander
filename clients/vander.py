@@ -133,13 +133,17 @@ class Client:
     def cancel(self, operation, key=None):
         return self.request("POST", "/operations/" + identifier(operation) + "/cancel", key=key)
 
-    def wait(self, op, timeout_s=30):
-        deadline = time.monotonic() + timeout_s
+    def wait(self, op, timeout_s=30, *, poll_s=None):
+        if poll_s is not None and not .025 <= poll_s <= 1:
+            raise ValueError("Polling interval must be 25–1000 ms")
+        started = time.monotonic()
+        deadline = started + timeout_s
         original = op["id"], op["resource"]
         while op["status"] == "pending":
             if time.monotonic() >= deadline:
                 raise TimeoutError("Poll " + original[0])
-            time.sleep(0.1)
+            elapsed = time.monotonic() - started
+            time.sleep(poll_s or (.025 if elapsed < .075 else .075 if elapsed < 1 else .15))
             op = self.poll(original[0])
             if original != (op["id"], op["resource"]):
                 raise RuntimeError("Operation identity changed")
@@ -179,6 +183,13 @@ class Client:
         if action not in ("fork", "preview") and op["resource"] != box:
             raise RuntimeError("Resource mismatch")
         return op
+
+    def fork(self, box, *, task, budget_u, ttl_s=45, template="python-v1", key=None, revision=None):
+        op = self.mutate(box, "fork", dict(task=task, budget_u=budget_u, ttl_s=ttl_s,
+                                         template=template), key, revision)
+        if op["resource"] == box:
+            raise RuntimeError("Fork returned parent")
+        return self.wait(op)
 
     def pause(self, box):
         return self.wait(self.mutate(box, "pause"))

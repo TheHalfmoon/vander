@@ -198,3 +198,70 @@ class Journey(unittest.TestCase):
         sync=threading.Barrier(2)
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(run,[1,2]))
+
+    def test_fork(self):
+        c,_=self.provision('same')
+        token=self.owner.issue('same','same',scopes=['run','read','files','stop','fork'])
+        full=Client(token['token'],self.endpoint)
+        spec=dict(task='same',budget_u=1200,ttl_s=45,template='summary-v1')
+        def value(box,argv):
+            return json.loads(list(full.run(box,argv))[0]['data'])
+        def run(box):
+            return value(box,['json-summary','data.json'])
+        with full.sandbox(**spec) as parent:
+            full.write(parent,'data.json','[9,2]')
+            first=run(parent)
+            with self.assertRaises(APIError):
+                full.mutate(parent,'fork',spec)
+            full.pause(parent)
+            with self.assertRaises(APIError):
+                c.mutate(parent,'fork',spec)
+            key=uid()
+            rev=full.inspect(parent)['revision']
+            def submit(_):
+                return full.mutate(parent,'fork',spec,key,rev)
+            with ThreadPoolExecutor(3) as pool:
+                tickets=list(pool.map(submit,range(3)))
+            self.assertEqual(tickets,[tickets[0]]*3)
+            child=tickets[0]['resource']
+            self.assertNotEqual(child,parent)
+            try:
+                full.wait(tickets[0])
+                self.assertEqual(full.inspect(parent)['state'],'PAUSED')
+                self.assertEqual(value(child,['last-result']),first)
+                self.assertEqual(run(child)['sequence'],2)
+                full.write(child,'data.json','[80]')
+                full.resume(parent)
+                self.assertEqual(value(parent,['last-result']),first)
+                with ThreadPoolExecutor(2) as pool:
+                    a,b=pool.map(run,[parent,child])
+                self.assertEqual((a['sum'],a['sequence'],b['sum'],b['sequence']),(11,2,80,3))
+                self.assertEqual(full.usage(parent)['held_u']+full.usage(child)['held_u'],1200)
+            finally:
+                full.stop(child)
+        receipt=full.receipt('same')
+        self.assertEqual(len(receipt['attempts']),2)
+        self.assertEqual(full.request('GET','/balance')['held_u'],0)
+        self.assertEqual(archive(self.s,'same',os.urandom(32))['net_u'],receipt['net_u'])
+
+    def test_idle(self):
+        self.s.auto_wake=True
+        self.s.idle=2
+        c,_=self.provision('idle')
+        with c.sandbox(task='idle',budget_u=2000) as box:
+            c.write(box,'data.json','[8]')
+            first=json.loads(list(c.run(box,['json-summary','data.json']))[0]['data'])
+            until=time.monotonic()+9
+            while c.inspect(box)['state']!='PAUSED' and time.monotonic()<until:
+                time.sleep(.15)
+            self.assertEqual(c.inspect(box)['state'],'PAUSED')
+            self.assertEqual(c.samples(box)['items'][-1]['pids'],0)
+            time.sleep(.6)
+            self.assertGreater(c.usage(box)['stored_mib_us'],0)
+            last=json.loads(list(c.run(box,['last-result']))[0]['data'])
+            self.assertEqual(last,first)
+            self.assertEqual(c.inspect(box)['state'],'READY')
+            c.pause(box)
+            with self.assertRaises(APIError):
+                c.start(box,['last-result'])
+        self.assertEqual(c.usage(box)['held_u'],0)
