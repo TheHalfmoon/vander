@@ -27,7 +27,8 @@ class Recovery(unittest.TestCase):
             for action in ("UPDATE", "DELETE"):
                 db.execute(f"""CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END""")
             db.execute("DROP TABLE incident_appeals")
-            db.execute("DROP TABLE vm_guardians")
+            if self._testMethodName != "test_guardian_before_appeals":
+                db.execute("DROP TABLE vm_guardians")
             db.execute("INSERT INTO profile VALUES(1,'firecracker-dev')")
             db.execute("INSERT INTO settings VALUES(1,'{}')")
             db.execute("INSERT INTO tasks VALUES('trial','project','agent','org')")
@@ -36,6 +37,13 @@ class Recovery(unittest.TestCase):
                            [('target','a'*64), ('other','b'*64)])
         manage.snapshot(self.db, self.old, vm=True)
         self.sha = manage.checksum(self.old)
+
+    def test_guardian_before_appeals(self):
+        self.restore(self.seed)
+        with closing(sqlite3.connect(self.dest)) as db:
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertIn("vm_guardians", tables)
+            self.assertNotIn("incident_appeals", tables)
 
     def restore(self, head):
         manage.snapshot(self.old, self.dest, self.sha, vm=True, ledger=self.ledger, head=head)

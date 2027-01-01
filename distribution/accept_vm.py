@@ -167,7 +167,7 @@ try:
         if ([f["data"].strip() for f in frames] != ["size 31x110","21","3","bye",""]
                 or frames[-1]["exit_code"] != 0 or summary(user,parent) != first):
             raise RuntimeError("guest terminal continuity")
-    if restoring and not returned:
+    if restoring:
         from vander import APIError
         try:
             list(user.events(op["id"]))
@@ -251,6 +251,9 @@ finally:
     if not setup_only:
         serve("restored", "previous.zip")
         cli("drain", "restored")
+        with closing(sqlite3.connect(root / "restored/data.db")) as db:
+            totals = db.execute("SELECT count(*),count(frames) FROM operations WHERE action='terminal'").fetchone()
+            manage.check(totals == (3, 0), "rollback retained terminal history")
         manage.check(digests("restored/data.db")[credential] == previous[credential], "rollback resurrection")
         final = json.loads(cli("diagnose", "restored"))
         manage.check(final["sandboxes"] == {"TERMINATED": 5}, "rollback admission")
