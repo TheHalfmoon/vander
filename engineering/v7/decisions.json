@@ -283,5 +283,83 @@
     "classification": "C",
     "remaining": "Exercise genuine browser and VM capture with enrolled identities and backup erasure",
     "external_dependency": "Independent privacy review and key custody"
+  },
+  "R050": {
+    "sha": "d058406ee7dc1679624ad1787d35019de886b235",
+    "evidence": "engineering/v7/desktop.md",
+    "review_evidence": "engineering/v7/vm-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Persist takeover audit and operator state across supervisor loss, integrate account charging",
+    "external_dependency": "X11 source qualification and independent deployment review"
+  },
+  "R051": {
+    "sha": "264d953e632f18b7be019e611c4e9ca5c5494e77",
+    "evidence": "engineering/v7/fanout.md",
+    "review_evidence": "engineering/v7/vm-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Interrupt an active sibling restore, verify secure disposal and diagnose intermittent stop timeout",
+    "external_dependency": "Independent host qualification"
+  },
+  "R052": {
+    "sha": "df8a5ade479448376f5bcdc56484030f089dc9f4",
+    "evidence": "engineering/v7/volumes.md",
+    "review_evidence": "engineering/v7/ops-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Extend trusted numeric fixture to general guest volumes with crash cleanup",
+    "external_dependency": "Storage isolation qualification"
+  },
+  "R053": {
+    "sha": "0ca1303d9f7f22d9fc2bb9ca16117d09554b640a",
+    "evidence": "engineering/v7/placement.md",
+    "review_evidence": "engineering/v7/ops-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Bind process reservations to guest dispatch, verified stop and fresh inventory",
+    "external_dependency": "Physical multi-host exercise"
+  },
+  "R054": {
+    "sha": "22b9f7ff0cc3bf42cacb4d17b97ad5dd03ac3916",
+    "evidence": "engineering/v7/deploy.md",
+    "review_evidence": "engineering/v7/ops-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Drive real installation and independently verify boot and deployment receipts",
+    "external_dependency": "Independent fleet credentials and hardware"
+  },
+  "R055": {
+    "sha": "fed909b747fdb2ebfd9efcf14f419a48076b20ac",
+    "evidence": "engineering/v7/provider.md",
+    "review_evidence": "engineering/v7/ops-review.md",
+    "review_sha": "7131952aeb6899efaa874b52c8ab2d8989de79ff",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Exercise provider transports, host installer and protect trust history across database recovery",
+    "external_dependency": "Approved provider accounts, independent time and trust storage"
   }
 }
