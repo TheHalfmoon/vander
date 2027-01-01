@@ -74,6 +74,9 @@ class Recovery:
                  service.budget(db, "box/" + box["id"])["held"] == service.hold, 409, "HOLD")
             need(not db.execute("SELECT 1 FROM samples WHERE id=? UNION ALL SELECT 1 FROM journal WHERE id=?",
                                 (operation, operation)).fetchone(), 409, "ALREADY_SETTLED")
+            # Empty scope proves termination only. A prepaid worker may have
+            # completed billable work before its measurement transaction.
+            need(not hasattr(service, "record_completion"), 409, "MEASUREMENT_REQUIRED")
             jobs.fail(service, db, job, "WITNESSED_STOP")
             service.stop(db, box, box["state"] == "STOPPING" or box["expires"] <= now)
             db.execute("INSERT INTO audit VALUES(?,?,?,?,?)",
