@@ -1,4 +1,4 @@
-"""Validate the pre-guardian V7 cohort against the exact historical source."""
+"""Validate each V7 cohort against the exact historical source."""
 from hashlib import sha256
 import json
 from math import ceil
@@ -14,15 +14,15 @@ def stats(rows, key):
     return [round(values[ceil(len(values)*p)-1]/1000, 2) for p in (.50, .95, .99)]
 
 
-def main():
+def cohort(revision, prefix, sizes):
     pooled = []
-    for mode, n in (("unprepared",10), ("prepared",20), ("staged",20), ("warm",20)):
-        data = json.loads((HERE/f"run-{mode}.json").read_bytes())
+    for mode, n in sizes:
+        data = json.loads((HERE/f"{prefix}-{mode}.json").read_bytes())
         assert data["mode"] == mode and data["failures"] == 0
         assert data["requested"] == len(data["samples"]) == n
         assert len(data["source"]) == 6
         for path, digest in data["source"].items():
-            blob = subprocess.check_output(["git","show",BASE+":"+path],cwd=HERE.parents[1])
+            blob = subprocess.check_output(["git","show",revision+":"+path],cwd=HERE.parents[1])
             assert sha256(blob).hexdigest() == digest, path
         rows = data["samples"]
         pooled.extend(rows)
@@ -39,4 +39,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    print("Historical baseline")
+    cohort(BASE, "run", (("unprepared",10), ("prepared",20), ("staged",20), ("warm",20)))
+    print("Separate guardian rehearsal")
+    cohort("587c3097b767e8063dc8af9413967f554532c583", "guard",
+           (("prepared",5), ("staged",5), ("warm",5)))
