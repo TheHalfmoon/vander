@@ -33,10 +33,11 @@ GROUPS = {
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
     "distribution": "cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
-    "lab": "__init__.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
+    "lab": "__init__.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
-GROUPS["control"] += " wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
+GROUPS["control/migrations"] = "001_up.sql 001_down.sql"
+GROUPS["control"] += " migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
 GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"

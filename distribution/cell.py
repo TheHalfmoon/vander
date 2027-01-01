@@ -160,12 +160,10 @@ def vm_action(home, cfg, args, tmp, db, limits):
     check(assets.is_absolute() and assets.is_dir() and not assets.resolve().is_relative_to(home.resolve()),
           "External VM assets required")
     if action in ("setup", "upgrade", "serve"):
-        from lab.cell import prepare
         check(os.access("/dev/kvm", os.R_OK | os.W_OK) and Path("/usr/bin/systemd-run").is_file(),
               "KVM access and systemd-run required")
         check(shutil.disk_usage("/tmp").free > 768 << 20, "Insufficient guest staging space")
-        with tempfile.TemporaryDirectory(dir="/tmp") as stage_dir:
-            prepare(assets, Path(stage_dir))
+        # MicroVM constructs and verifies its sealed template before publication.
     if action == "setup":
         check(args.cap >= 600, "Minimum VM budget is 600")
         (home / "owner").write_text(secrets.token_urlsafe(48))
@@ -186,7 +184,12 @@ def vm_action(home, cfg, args, tmp, db, limits):
     with closing(MicroVM(db, (home / "owner").read_text(), cap=cfg["cap"], mode=VM,
                          assets=assets, limits=limits)) as service:
         if action == "serve":
-            with Server(service, cfg["port"]) as server:
+            idle = cfg.get("vm_idle")
+            if idle is not None:
+                check(type(idle) is int and 2 <= idle <= 40, "Invalid VM sleep policy")
+                service.idle, service.auto_wake = idle, True
+            signing = os.environ.pop("VANDER_STATEMENT_HEX", None)
+            with Server(service, cfg["port"], statement_key=bytes.fromhex(signing) if signing is not None else None) as server:
                 print(f"Vander {VM} http://127.0.0.1:{server.server_port}", flush=True)
                 try:
                     server.serve_forever()
@@ -331,6 +334,7 @@ def main():
             p.add_argument("--port", type=int, default=8787)
             p.add_argument("--cap", type=int, default=1000000)
             p.add_argument("--workers", type=int, default=1)
+            p.add_argument("--vm-idle", type=int, choices=range(2,41), metavar="2..40")
             p.add_argument("--slots", type=int, default=2)
             p.add_argument("--seconds", type=int, default=3)
             p.add_argument("--retention", type=int, default=3600)
@@ -357,8 +361,9 @@ def main():
                    limits=dict(workers=args.workers, slots=args.slots, seconds=args.seconds, retention=args.retention),
                    template="python-v1")
         check((args.mode == VM) == bool(args.assets), "Only firecracker-dev requires --assets")
+        check(args.mode == VM or args.vm_idle is None, "Idle policy requires VM backend")
         if args.mode == VM:
-            cfg.update(assets=str(args.assets.resolve(strict=True)), cap=args.cap, template="summary-v1")
+            cfg.update(vm_idle=args.vm_idle, assets=str(args.assets.resolve(strict=True)), cap=args.cap, template="summary-v1")
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
             candidate = Path(tmp) / "cell"
             candidate.mkdir(mode=0o700)

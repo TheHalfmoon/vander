@@ -50,8 +50,9 @@ def exercise(root, assets, package, setup_only):
     manage.bundle(files, root / "previous.zip")
     cli("sign", "previous.zip", "1.json", "private", "1")
     cli("sign", "release.zip", "2.json", "private", "2")
+    cli("sign", "previous.zip", "3.json", "private", "3")
     (root / "private").unlink()
-    setup = ["public", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
+    setup = ["public", "--workers", "2", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
     cli("setup", "node", "previous.zip", "1.json", *setup, reject=True)
     installed = json.loads((root / "node/cell.json").read_text())
@@ -59,7 +60,8 @@ def exercise(root, assets, package, setup_only):
     manage.check(owner not in json.dumps(installed), "credential in config")
     def serve(home, package_name):
         digest = json.loads((root / home / "cell.json").read_text())["active"]["sha"]
-        with subprocess.Popen(prefix + ["serve", home], cwd=root, stdout=subprocess.PIPE, text=True) as proc:
+        signing = os.urandom(32).hex()
+        with subprocess.Popen(prefix + ["serve", home], cwd=root, env=dict(os.environ, VANDER_STATEMENT_HEX=signing), stdout=subprocess.PIPE, text=True) as proc:
             try:
                 manage.check(select.select([proc.stdout], [], [], 30)[0], "startup timeout")
                 url = "http://127.0.0.1:" + port
@@ -74,28 +76,60 @@ def exercise(root, assets, package, setup_only):
                     code = """
 import sys, os
 sys.path.insert(0, os.environ['CLIENT_DIR'])
-from firecracker import journey
+from firecracker import journey, summary, FIRST, SECOND, expected
 from vander import Client
 url = os.environ['VANDER_URL']
 admin = Client(sys.stdin.readline().strip(),url)
-key = admin.issue('demo','demo-task',ttl_s=180)
+import json, uuid
+from pathlib import Path
+sys.path.insert(0,str(Path(os.environ['CLIENT_DIR']).parent))
+from control.evidence import verify
+restoring = os.environ["CELL"] == "restored"
+if not restoring:
+    for route, fields in [('organizations',dict(org='team')),
+                          ('projects',dict(org='team',project='measure')),
+                          ('tasks',dict(org='team',project='measure',task='trial',agent='reviewer'))]:
+        admin.request('POST','/'+route,body=dict(fields,cap_u=6000),key=uuid.uuid4().hex)
+key = admin.issue('measure','trial',scopes=['read','run','stop','files','fork'],ttl_s=180)
 try:
     os.environ['VANDER_KEY'] = key['token']
     user = Client(key['token'],url)
-    import json
-    from pathlib import Path
     snapshot = Path("receipt.json")
-    if os.environ["CELL"] == "restored":
-        if user.receipt("demo-task") != json.loads(snapshot.read_text()):
-            raise RuntimeError("historical receipt mismatch")
-    journey()
-    if os.environ["CELL"] == "node":
-        snapshot.write_text(json.dumps(user.receipt("demo-task")))
+    if restoring and user.receipt("trial") != json.loads(snapshot.read_text()):
+        raise RuntimeError("historical receipt mismatch")
+    opts = dict(task="trial", budget_u=2000, ttl_s=45, template="summary-v1")
+    with user.sandbox(**opts) as parent:
+        first = summary(user,parent,FIRST)
+        if first != expected(FIRST,1):
+            raise RuntimeError("first result")
+        user.pause(parent)
+        user.resume(parent)
+        if summary(user,parent) != first:
+            raise RuntimeError("resume continuity")
+        if not restoring:
+            user.pause(parent)
+            child = user.fork(parent,**opts)["resource"]
+            try:
+                if summary(user,child) != first or summary(user,child,SECOND) != expected(SECOND,2):
+                    raise RuntimeError("child checkpoint")
+                user.resume(parent)
+                if summary(user,parent) != first or user.read(parent,"data.json") == user.read(child,"data.json"):
+                    raise RuntimeError("write isolation")
+            finally:
+                user.stop(child)
+    receipt = user.receipt("trial")
+    proof = admin.request("GET","/tasks/trial/statement")
+    if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
+            or len(receipt['attempts']) != (3 if restoring else 2)
+            or user.request('GET','/balance')['held_u'] != 0):
+        raise RuntimeError("settlement mismatch")
+    if not restoring:
+        snapshot.write_text(json.dumps(receipt))
 finally:
     admin.revoke(key['id'])
 """
                     subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=root, timeout=80, check=True,
-                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
+                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -127,11 +161,17 @@ finally:
     final = json.loads(cli("diagnose", "restored"))
     manage.check(final["sandboxes"].get("TERMINATED", 0) ==
                  before["sandboxes"].get("TERMINATED", 0) + int(not setup_only), "restored admission")
+    # Authorize a return to earlier code without rewinding the database or sequence.
+    cli("upgrade", "restored", "previous.zip", "3.json")
+    cli("upgrade", "restored", "release.zip", "2.json", reject=True)
+    rollback = json.loads(cli("diagnose", "restored"))
+    manage.check(rollback["sequence"] == 3 and all(rollback[k] == final[k]
+                 for k in ("sandboxes", "vm_samples", "net_u")), "rollback lost history")
     for home in ("node", "restored"):
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
     print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only,
-                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True)))
+                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, terminal=final["sandboxes"])))
 
 
 if __name__ == "__main__":
