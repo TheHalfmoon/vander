@@ -189,6 +189,8 @@ if __name__=='__main__':
     p.add_argument('--wake-on-command',action='store_true')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
+    p.add_argument('--tenant-schema',choices=('expanded','previous'),
+                   help='Check exact PG18 schema and login privileges before serving')
     pg=p.add_mutually_exclusive_group()
     pg.add_argument('--reuse-postgres',action='store_true')
     pg.add_argument('--pool-size',type=int)
@@ -199,6 +201,11 @@ if __name__=='__main__':
     limits=Limits(args.workers,args.slots,args.seconds,args.retention)
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
+    if args.tenant_schema:
+        if not args.provisioned or not args.db.startswith(('postgresql:','postgres:')):
+            p.error('--tenant-schema requires --provisioned and a dedicated PostgreSQL database')
+        from .migration import preflight
+        preflight(args.db,previous=args.tenant_schema=='previous')
     if args.linux_fixture and args.backend!='simulation':
         p.error('Choose one backend')
     if args.backend=='linux-dev':

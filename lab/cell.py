@@ -183,6 +183,9 @@ class Cell:
                 adopt(self, data)
             self.launch(data is not None)
         elif action == "pause" and self.guest:
+            # Refuse before freezing if there is no space for RAM and state.
+            if shutil.disk_usage(self.root).free < (smoke.RAM + 64) * smoke.MIB:
+                return dict(self.command("sample", None), refusal="SNAPSHOT_SPACE")
             self.guest.pause()
             self.tick = self.guest.ticks()[-1]
             self.mark("quiesce")

@@ -461,12 +461,20 @@ class MicroVM(Service):
             need(time.monotonic()-start<=timeout,503,'TIMEOUT')
             pulse=time.monotonic()+.5
             with self.tx() as db:
-                sample=record(self,db,bid,action,reply)
+                refused=reply.get('refusal')
+                if refused:
+                    need(action=='pause' and refused=='SNAPSHOT_SPACE' and reply['pids']>0
+                         and reply['snapshot_bytes']==0,503,'BAD_REFUSAL')
+                sample=record(self,db,bid,'sample' if refused else action,reply)
                 current=jobs.active(db,bid)
                 if j:
                     need(current and current['id']==j['id'] and current['lease']==lease and current['state']=='launched',409,'FENCED')
                     if action!='stop':
                         need(jobs.valid(db,current,int(self.clock())),409,'EXPIRED')
+                if refused:
+                    jobs.fail(self,db,current,refused)
+                    db.execute("UPDATE boxes SET touched=? WHERE id=?",(int(self.clock()),bid))
+                    continue
                 if action=='stop':
                     if current and not j:
                         jobs.fail(self,db,current,'STOPPED')
