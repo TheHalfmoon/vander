@@ -75,5 +75,18 @@
     "remaining": "Authenticate source descriptors and reconcile exact linked components, static members, musl and seven notice gaps",
     "external_dependency": "Publisher build attestations and redistribution grants",
     "review_sha": "71ed8357e6e9131dfcd67b7a23ba14f3b6c00b60"
+  },
+  "R024": {
+    "sha": "c3bf8da3fe843587fc51bf2e6f49b7b1ede0b579",
+    "evidence": "engineering/v7/upgrade.md",
+    "review_evidence": "engineering/v7/upgrade-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Approve local package domain inventory and qualify external distribution. VM releases stay forward-only.",
+    "external_dependency": "Approved distribution domain and production authorization",
+    "review_sha": "193d38226bcaf189c2fe43891bdb1d894e92ea6c"
   }
 }
