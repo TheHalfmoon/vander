@@ -25,6 +25,10 @@ function route(){
 addEventListener('hashchange',route)
 el('language').onclick=()=>{
   ar=!ar
+  const next=new URL(location.href)
+  if(ar) next.searchParams.set('lang','ar')
+  else next.searchParams.delete('lang')
+  history.replaceState(null,'',next)
   document.documentElement.lang=t('en','ar')
   document.documentElement.dir=t('ltr','rtl')
   el('overview').href=t('/overview','/overview?lang=ar')

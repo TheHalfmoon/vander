@@ -73,6 +73,11 @@ def check(port, owner, live, screenshots):
         find("nav .cta").click()
         expect(find("#console")).to_be_visible()
         expect(find("html")).to_have_attribute("dir", "rtl")
+        for direction in ('ltr', 'rtl'):
+            find('#language').click()
+            page.reload()
+            expect(find('html')).to_have_attribute('dir', direction)
+            expect(find('#console')).to_be_visible()
         if not live:
             def vm_mode(route):
                 response = route.fetch()

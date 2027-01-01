@@ -74,7 +74,18 @@ def tracked():
             continue
         mode, oid, stage = metadata.split()
         check(mode in (b"100644", b"100755") and stage == b"0", "Invalid index entry")
-        files[name] = git("cat-file", "blob", oid.decode())
+        files[name] = oid
+    # One Git process also avoids paying WSL mount traversal once per member.
+    raw = subprocess.check_output(["git", "cat-file", "--batch"], cwd=ROOT,
+                                  input=b"".join(oid + b"\n" for oid in files.values()))
+    stream = io.BytesIO(raw)
+    for name, expected in files.items():
+        oid, kind, size = stream.readline().split()
+        check(oid == expected and kind == b"blob" and size.isdigit(), "Unexpected Git object")
+        data = stream.read(int(size))
+        check(len(data) == int(size) and stream.read(1) == b"\n", "Truncated Git object")
+        files[name] = data
+    check(not stream.read(1), "Extra Git response")
     return files
 
 
