@@ -33,7 +33,7 @@ GROUPS = {
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
     "distribution": "upgrade.py test_upgrade.py cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
-    "lab": "__init__.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
+    "lab": "__init__.py guardian.py test_guardian.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
 GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"

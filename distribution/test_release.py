@@ -26,6 +26,10 @@ class Delivery(unittest.TestCase):
         self.owner = secrets.token_hex(32)
         self.service = Service(self.db, self.owner)
 
+    def test_required_members_are_packaged(self):
+        self.assertFalse(manage.REQUIRED - manage.ALLOWED)
+        self.assertIn("lab/guardian.py", manage.REQUIRED)
+
     def test_reproducible_upgrade_and_rollback(self):
         files = {x: (manage.ROOT / x).read_bytes() for x in manage.ALLOWED
                  if (manage.ROOT / x).is_file()}
