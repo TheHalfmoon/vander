@@ -43,6 +43,15 @@ def document(service):
         'Local operator bearer secret. This fixture has no MFA or remote session provider.')
     schemas = spec['components']['schemas']
     paths = spec['paths']
+    if getattr(service, 'renewable_grants', False):
+        from copy import deepcopy
+        renew = deepcopy(paths['/v1/sandboxes/{box}/resume'])
+        renew['post'].update(operationId='renew', summary='Renew your active execution grant',
+                             description='Use the current revision. Read the new revision after renewal or settlement.')
+        paths['/v1/sandboxes/{box}/renew'] = renew
+        for endpoint, scopes in [('pause', 'run stop'), ('fork', 'run fork')]:
+            paths['/v1/sandboxes/{box}/'+endpoint]['post']['x-scope'] = scopes
+        spec['info']['description'] += ' Renewable grants advance the revision after each settlement.'
     del schemas['Preview']
     schemas['Error']['properties']['code']['not'] = dict(const='KEY_ALREADY_ISSUED')
     schemas['Error']['properties']['request_id'] = IDENTIFIER

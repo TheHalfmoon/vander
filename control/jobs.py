@@ -95,6 +95,8 @@ def claim(s):
             return
         data=json.loads(j['payload'])
         timeout=min(s.limits.seconds,data['timeout_s'],b['expires']-now-1)
+        if getattr(s,'renewable_grants',False):
+            timeout=min(timeout,s.grant_deadline(db,b,j['actor'],now)-now-3)
         if timeout<=0:
             fail(s,db,j,'EXPIRED')
             return
@@ -153,6 +155,8 @@ def execute(s, *, claimed=None, runner=None):
             db.execute("UPDATE jobs SET state='succeeded' WHERE id=?",(oid,))
             append(db,oid,'timeout' if stats['exit_code']==124 else 'exit','',stats['exit_code'])
             s.audit(db,'worker','settle',oid)
+            if getattr(s, 'renewable_grants', False):
+                need(valid(db, j, int(s.clock())), 409, 'FENCED')
         return True
     except Exception as error:
         # A losing duplicate cannot fail the winning dispatch. If commit itself

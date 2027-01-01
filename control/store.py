@@ -59,6 +59,7 @@ def day(now):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
 
 class Store:
+    profile_prefix=''
     def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True,limits=None):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
@@ -77,12 +78,13 @@ class Store:
             if k!='tariff':
                 need(type(v) is int and 0<v<=1000000)
         self.hold=max(140,(self.units(12400000,4096*6000000)+DEN-1)//DEN)
+        profile=self.profile_prefix+mode
         with self.tx(init=bootstrap) as db:
             if bootstrap:
                 if mode!='simulation' and not db.execute('SELECT 1 FROM profile').fetchone():
                     need(not db.execute('SELECT 1 FROM boxes').fetchone(),409,'FRESH_DB_REQUIRED')
-                db.execute('INSERT INTO profile VALUES(1,?) ON CONFLICT DO NOTHING',(mode,))
-            need(db.execute('SELECT backend FROM profile WHERE id=1').fetchone()['backend']==mode,409,'BACKEND_MISMATCH')
+                db.execute('INSERT INTO profile VALUES(1,?) ON CONFLICT DO NOTHING',(profile,))
+            need(db.execute('SELECT backend FROM profile WHERE id=1').fetchone()['backend']==profile,409,'BACKEND_MISMATCH')
             if not bootstrap:
                 need(json.loads(db.execute('SELECT config FROM settings WHERE id=1').fetchone()['config'])==self.prices,409,'TARIFF_MISMATCH')
                 return

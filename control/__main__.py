@@ -200,6 +200,7 @@ if __name__=='__main__':
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--hosted',action='store_true',help='Require enrolled hosted identity on provisioned PG18')
     p.add_argument('--wake-on-command',action='store_true')
+    p.add_argument('--renewable-grants',action='store_true',help='Dedicated SQLite simulation or linux-dev grant profile')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
     p.add_argument('--tenant-schema',choices=('expanded','previous'),
@@ -231,6 +232,13 @@ if __name__=='__main__':
     from .pool import PooledPostgres
     factory=PooledPostgres if args.pool_size is not None else SerialPostgres if args.reuse_postgres else Service
     extra={}
+    if args.renewable_grants:
+        if (args.backend not in ('simulation','linux-dev') or args.linux_fixture or args.wake_on_command
+                or args.db.startswith(('postgres:', 'postgresql:')) or args.pool_size is not None
+                or args.reuse_postgres or args.provisioned):
+            p.error('--renewable-grants requires dedicated SQLite simulation or linux-dev without automatic wake')
+        from .grants import RenewableService
+        factory=RenewableService
     if args.vm_idle is not None and args.backend!='firecracker-dev':
         p.error('--vm-idle requires firecracker-dev')
     if args.backend=='firecracker-dev':
