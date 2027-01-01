@@ -18,8 +18,8 @@ class ShadowInvoice(unittest.TestCase):
                      memory_bytes=0 if i in (0,2,5) else 1024, peak_bytes=2048,
                      pids=int(i not in (0,2,5)), phase="cold" if i<3 else "restored")
                 for i in range(6)]
-        self.report = dict(run_id=self.run_id, samples=rows, cold=dict(reaped=True),
-                           restored=dict(reaped=True), final=dict(pids_current=0),
+        self.report = dict(run_id=self.run_id, samples=rows, cold=dict(reaped=True,cpu_us=400000),
+                           restored=dict(reaped=True,cpu_us=600000), final=dict(pids_current=0,cpu_stat=dict(usage_usec=1000000)),
                            files_removed=True, snapshot_bytes=268435456, snapshot_us=1000,
                            allocated_bytes=1048577, snapshot_retained_us=1000000)
 
@@ -91,3 +91,18 @@ class ShadowInvoice(unittest.TestCase):
         db = sqlite3.connect(self.path)
         self.addCleanup(db.close)
         self.assertEqual(db.execute("SELECT count(*), sum(spent) FROM shadow_runs").fetchone(),(1,7))
+
+    def test_counter_mismatch(self):
+        for i in range(4):
+            run_id=f"{i:032x}"
+            reserve(self.path,run_id)
+            report=json.loads(json.dumps(self.report))
+            report['run_id']=run_id
+            if i==0:
+                report['samples'][0]['cpu_us']=1
+            elif i==1:
+                report['final']['cpu_stat']['usage_usec']+=1
+            else:
+                report[['cold','restored'][i-2]]['cpu_us']+=1
+            result=settle(self.path,report)
+            self.assertEqual((result['status'],result['spent_u']),('waived',0))

@@ -82,6 +82,7 @@ def _measure(report, prices):
         raise ValueError("missing samples")
     for key in ("cold", "restored", "before_stop", "final"):
         _check_events(report.get(key, {}))
+    cold_end = None
     phase = "cold"
     live = set()
     reaped = set()
@@ -100,6 +101,10 @@ def _measure(report, prices):
             raise ValueError("invalid phase order")
         if row["phase"] != phase and phase not in reaped:
             raise ValueError("cold terminal sample missing")
+        if not i and (current or count):
+            raise ValueError("nonzero initial scope")
+        if phase != row["phase"]:
+            cold_end = cpu
         phase = row["phase"]
         if count:
             if phase in reaped:
@@ -114,7 +119,11 @@ def _measure(report, prices):
         raise ValueError("missing active phase")
     if pids or reaped != live:
         raise ValueError("restored terminal sample missing")
-    # Fresh group starts with zero cumulative CPU, reused across restore.
+    counter = report["final"].get("cpu_stat")
+    if (not isinstance(counter,dict) or _uint(counter.get("usage_usec"))!=cpu
+            or _uint(report["cold"].get("cpu_us"))!=cold_end
+            or _uint(report["restored"].get("cpu_us"))!=cpu-cold_end):
+        raise ValueError("phase CPU mismatch")
     ram = RAM_MIB * (active_ns // 1000)
     size = _uint(report.get("snapshot_bytes"))
     latency = _uint(report.get("snapshot_us"))

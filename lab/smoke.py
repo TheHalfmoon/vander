@@ -135,20 +135,22 @@ def instance(scope,root,name,nonce,report):
     require(not sock.exists(),'unexpected API socket')
     start=time.monotonic_ns()
     log=root/(name+'.log')
-    with log.open('xb') as out:
+    (root/(name+'.vmm')).touch(exist_ok=False)
+    with log.open('xb') as out,(root/(name+'.err')).open('xb') as errors:
         # The single-use bootstrap cannot exec the VMM before cgroup membership.
-        gate="import os,sys\nif os.read(0,1)==b'1': os.execv('./firecracker',sys.argv[1:])"
-        proc=subprocess.Popen(['/usr/bin/python3','-IS','-c',gate,'firecracker','--api-sock','api.socket','--id',name],
-                              cwd=root,stdin=subprocess.PIPE,stdout=out,stderr=out,env={'LANG':'C'})
+        gate='IFS= read -r permit && [ "$permit" = 1 ] && exec ./firecracker --api-sock api.socket --id "$1" --log-path "$1.vmm"'
+        proc=subprocess.Popen(['/bin/dash','-c',gate,'fixture',name],
+                              cwd=root,stdin=subprocess.PIPE,stdout=out,stderr=errors,env={'LANG':'C'})
         try:
             scope.attach(proc.pid)
-            proc.stdin.write(b'1')
+            proc.stdin.write(b'1\n')
             proc.stdin.close()
             guest=Fixture(proc,root,name,nonce)
             await_listener(guest,start)
             report['api_us']=elapsed(start)
             yield guest
         except BaseException:
+            print((root/(name+'.err')).read_bytes()[-500:].decode('ascii','replace').replace(nonce,'[nonce]'),file=sys.stderr)
             print(log.read_bytes()[-1400:].decode('ascii','replace').replace(nonce,'[nonce]'),file=sys.stderr)
             raise
         finally:
@@ -249,6 +251,7 @@ def trial(assets,run_id):
         with sampling(scope,report) as (phase,sample):
             start=time.monotonic_ns()
             with instance(scope,root,'cold',nonce,report['cold']) as guest:
+                sample()
                 guest.boot()
                 guest.wait()
                 report['ready_us']=elapsed(start)
@@ -274,6 +277,7 @@ def trial(assets,run_id):
             with instance(scope,root,'restored',nonce,report['restored']) as guest:
                 require(hashes==[digest(f) for f in files],'snapshot changed')
                 load=time.monotonic_ns()
+                sample()
                 guest.load()
                 guest.resume()
                 restored=guest.wait(first)

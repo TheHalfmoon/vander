@@ -67,8 +67,8 @@ int main(void) {
     char line[96];
     snprintf(line, sizeof(line), "VANDER_READY %s\n", nonce);
     emit(fd, line);
-    for (unsigned i = 1; i <= 180; i++) {
-        struct timespec delay = {.tv_sec = 0, .tv_nsec = 250000000};
+    for (unsigned i = 1; i <= 900; i++) {
+        struct timespec delay = {.tv_sec = 0, .tv_nsec = 50000000};
         while (nanosleep(&delay, &delay) != 0)
             if (errno != EINTR) idle();
         snprintf(line, sizeof(line), "VANDER_TICK %s %u\n", nonce, i);
