@@ -85,3 +85,24 @@ These retests verify acceptance of the plan and examples. Actual control service
 - PT-5-2 · Nit, R005/044, same clients and verify.py. Compare cumulative units and gross across the two samples. Reject a consistent 171 interim debit followed by a 114 final.
 
 The full fixture test now has fifteen negative cases per client, plus baseline recovery, valid reordering and exact shared cap. No integration test uses these fixtures as proof of production ledger enforcement.
+
+
+## Bound decision · rounds six and seven
+
+[Reviewed commit 45b6845](https://github.com/TheHalfmoon/vander/commit/45b684574a62b53171be38e810ba1abab27601ad) is the frozen scope for both rounds. Preflight read all 35 tracked text files, including the 55-line master index, before each dispatch. Review scope narrowed to the outstanding shared-cap and monotonic-counter fixes, affected examples, W00 and offline handoff. No unbuilt subsystem was certified.
+
+1. Fresh Design Critic using the feature-spec standard passed W00 and independently exercised both boundary values, reversed attempts, debit regression and separate counter regressions in both clients and the wire validator. No material finding.
+2. Fresh Implementation Readiness reviewer using its standard started from the GitHub branch with only repository instructions, verified the exact SHA, ran W00 on Windows with Python 3.14.7 and Node 24.19.0, observed clean status before and after, ran all fifteen corruptions per client plus positive controls and reproduced the W16 figures. No material finding. Two consecutive clean retests of the revised scope. The strongest fallback remains stock Firecracker with jailer.
+
+The principal also ran W00 and the receipt suite on Windows and Linux under WSL2 with Python 3.14.4 and Node 22.22.1 on the Linux side. Confirmed signed-off scope only for planning replay. Verified 161 pinned paths against upstream trees and 48 symbol anchors against blob-checked source samples. Executed negative controls for duplicate IDs, circular dependencies, omitted fields, schema references, price, dashboard, links and manifest. Separate PostgreSQL and preflight outcomes are in the [protocol record](bench.md). No live KVM result.
+
+|Dimension|Decision|Reason or boundary|
+|---|---|---|
+|Planning|CONDITIONAL GO|Use this version for the bounded study. Supplier eligibility, artifact verification and prices must be rechecked at execution.|
+|Engineering|CONDITIONAL GO|Start W00 and W03 mocks. W01, W02 and W08 gate all VM starts. No production dispatch with mock authorization.|
+|Pilot|HOLD|Missing isolation, signed supply chain, real metering, stop, recovery and independent operational evidence.|
+|Commercial|HOLD|Negative contribution in the target scenario. No matched paid jobs, validated repeat demand, processor, legal or regional clearance.|
+
+**Accounting.** 71/71 grouped requirements dispositioned (31 recorded, 15 planned, 13 evidence gates, 12 deferred). 71/71 link to a design or evidence file and a work order with owner, rationale, dependencies and named verification. Counts refer to the normalized register and do not score product completion or independently prove the absence of omissions. 44/44 panel findings dispositioned (22 + 10 + 7 + 3 + 2). All were accepted and addressed at planning or fixture scope. Two further clean retests completed. No known material correctable planning issue remains in reviewed scope. Production tests, procurement and approval triggers remain open.
+
+**Change boundary.** Only this review record and its regenerated manifest entry follow the reviewed commit. Verify with `git diff --name-only 45b684574a62b53171be38e810ba1abab27601ad HEAD` in a checkout containing both commits. Any further substantive edit reopens the affected review. [Pull request](https://github.com/TheHalfmoon/vander/pull/1) is the delivery record. Readback and local cleanup receipts necessarily follow publication.
