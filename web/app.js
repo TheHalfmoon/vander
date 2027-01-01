@@ -315,7 +315,7 @@ async function refresh(){
     if(box.state==='READY'&&can('files')) await fileTree()
     if(box.state==='TERMINATED') clearEditor()
     el('editor').hidden=!can('files')||box.state!=='READY'
-    el('fork').hidden=vm||!can('run')||!can('fork')||box.state!=='READY'
+    el('fork').hidden=!can('run')||!can('fork')||(vm?(!can('files')||info.workers<2||box.state!=='PAUSED'):box.state!=='READY')
     el('pause').hidden=!can('run')||box.state!=='READY'
     el('resume').hidden=!can('run')||box.state!=='PAUSED'
     el('stop').hidden=!can('stop')||['TERMINATED','PURGED'].includes(box.state)
@@ -343,6 +343,33 @@ form('issue',async()=>{
     scopes:presets[el('preset').value],ttl_s:3600},owner)
   await connect(key.token,key.id)
 })
+const catalogNames={organizations:['org'],projects:['org','project'],tasks:['org','project','task','agent']}
+function showFields(){
+  for(const name of catalogNames.tasks){
+    const input=el(name+'Name')
+    input.disabled=input.parentElement.hidden=!catalogNames[el('kind').value].includes(name)
+    input.pattern=el('orgName').pattern
+  }
+}
+el('kind').onchange=showFields
+showFields()
+form('register',async()=>{
+  const kind=el('kind').value
+  const data={cap_u:Number(el('catalogCap').value)}
+  for(const name of catalogNames[kind]) data[name]=el(name+'Name').value.trim()
+  const owner=el('owner').value.trim()
+  el('owner').value=''
+  set('savedResource','')
+  const saved=await api('/'+kind,'POST',data,owner)
+  set('savedResource',t('Saved ','تم الحفظ ')+saved.id+' · '+usd(saved.cap_u))
+  if(kind==='tasks'){
+    el('task').value=data.task
+    el('project').value=data.project
+  }else{
+    el('kind').value=kind==='organizations'?'projects':'tasks'
+    showFields()
+  }
+})
 form('revoke',async()=>{
   const owner=el('owner').value.trim()
   el('owner').value=''
@@ -355,10 +382,11 @@ async function provision(fork){
   if(!el('create').reportValidity()||!discard()) return
   const options={task,template:el('template').value,
     budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)}
-  if(fork&&!confirm(t('Copy saved files to a new sandbox? ','نسخ الملفات المحفوظة إلى بيئة جديدة؟ ')+el('estimate').textContent)) return
+  if(fork&&!confirm((vm?t('Restore this checkpoint into a separately billed VM? ','هل تريد استعادة نقطة الحفظ في آلة مستقلة بتكلفة منفصلة؟ '):t('Copy saved files to a new sandbox? ','نسخ الملفات المحفوظة إلى بيئة جديدة؟ '))+el('estimate').textContent)) return
   const op=fork?await edit('/fork','POST',options):await api('/sandboxes','POST',options)
   selected={id:await settle(op)}
   clearEditor()
+  if(vm&&fork) el('command').value='last-result'
   log((fork?t('Forked ','تم نسخ '):t('Created ','تم إنشاء '))+selected.id)
   await refresh()
   if(vm) el('selected').scrollIntoView({block:'start'})

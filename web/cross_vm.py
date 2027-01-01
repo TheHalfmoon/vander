@@ -18,7 +18,7 @@ def host(assets):
     with tempfile.TemporaryDirectory() as tmp:
         command = [sys.executable, "-B", "-m", "control", "--backend", "firecracker-dev",
                    "--db", str(Path(tmp) / "cell.db"), "--assets", str(assets.resolve(strict=True)),
-                   "--port", "0"]
+                   "--workers", "2", "--port", "0"]
         with subprocess.Popen(command, env=dict(os.environ, VANDER_OWNER=owner),
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as server:
             try:
