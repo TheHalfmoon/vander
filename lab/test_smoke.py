@@ -3,7 +3,7 @@ import tempfile
 import time
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from .smoke import Fixture, await_listener, stage
 
 class Smoke(TestCase):
@@ -34,6 +34,11 @@ class Smoke(TestCase):
         self.guest.console.write_text(('VANDER_TICK '+self.nonce+' 1\n')*2)
         with self.assertRaisesRegex(RuntimeError,'order'):
             self.guest.ticks()
+
+    def test_late_handshake(self):
+        with patch('lab.smoke.UnixAPI'),patch('lab.smoke.elapsed',side_effect=[2999999,3000000]):
+            with self.assertRaisesRegex(RuntimeError,'deadline'):
+                self.guest.ping()
 
     def test_listener(self):
         self.guest.state=Mock(side_effect=[FileNotFoundError(),ConnectionRefusedError(),None])

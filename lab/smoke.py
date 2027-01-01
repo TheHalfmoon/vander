@@ -77,7 +77,9 @@ class Fixture:
         while self.process.poll() is None and elapsed(start)<3000000:
             try:
                 UnixAPI(self.peer).ready()
-                return elapsed(start)
+                duration=elapsed(start)
+                require(duration<3000000,'vsock handshake deadline')
+                return duration
             except (FileNotFoundError,ConnectionRefusedError,ConnectionResetError):
                 time.sleep(.01)
         raise RuntimeError('vsock handshake deadline')
