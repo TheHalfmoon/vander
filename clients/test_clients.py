@@ -126,3 +126,26 @@ class QueueIntegration(unittest.TestCase):
                 finally:
                     server.shutdown()
                     thread.join()
+
+class Retry(unittest.TestCase):
+    def test_deadline(self):
+        from unittest.mock import patch
+        response = Mock(status=503)
+        response.getheader.return_value = '1'
+        with patch('vander.time.monotonic',side_effect=[0,0,0,29.5]), patch('vander.http.client.HTTPConnection') as factory:
+            factory.return_value.getresponse.return_value = response
+            with self.assertRaisesRegex(TimeoutError,'deadline'):
+                Client('test').system()
+            self.assertEqual(factory.call_count,1)
+
+    def test_retry(self):
+        from unittest.mock import patch
+        response = Mock(status=200)
+        response.read.return_value = b'{"resource":"id"}'
+        with patch('vander.http.client.HTTPConnection') as factory:
+            conn=factory.return_value
+            conn.getresponse.side_effect=[ConnectionResetError(),response]
+            result=Client('test').request('POST','/sandboxes',body={'a':1},key='stable',revision=8)
+            self.assertEqual(result['resource'],'id')
+            self.assertEqual(conn.request.call_count,2)
+            self.assertEqual(conn.request.call_args_list[0],conn.request.call_args_list[1])

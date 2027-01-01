@@ -70,3 +70,30 @@ class Workloads(unittest.TestCase):
             jobs = [pool.submit(self.invoke, ["cat", "x"], {"x": str(i)}) for i in range(8)]
             for i, job in enumerate(jobs):
                 self.assertEqual(job.result(), [("stdout", str(i))])
+
+    def test_terminal(self):
+        frames = []
+        def answer():
+            self.assertEqual(frames[-1], ("stdout", "choose sum, count or quit\n"))
+            return {2:"count", 4:"sum", 6:"quit"}[len(frames)]
+        result = run(["pty-demo"], {}, 2, lambda *line: frames.append(line), reply=answer)
+        self.assertEqual(result["exit_code"], 0)
+        self.assertEqual([line for _, line in frames[::2]], ["tty ready\n", "3\n", "21\n", "closed\n"])
+        self.assertGreater(result["peak_kib"], 0)
+
+    def test_terminal_limits(self):
+        before = set(os.listdir("/proc/self/fd"))
+        for argv in (["pty-demo","sh"], ["pty-demo","sum\nquit"], ["pty-demo"]+["count"]*8):
+            with self.assertRaises(ValueError):
+                self.invoke(argv)
+        for value in ("\x03", "quit\n", "sum", 1):
+            with self.assertRaises(ValueError):
+                run(["pty-demo"], {}, 2, lambda *_: None, reply=lambda: value)
+        frames = []
+        start = time.monotonic()
+        with self.assertRaisesRegex(RuntimeError, "Lease cancelled"):
+            run(["pty-demo","wait"], {}, 3, lambda *line: frames.append(line),
+                cancelled=lambda: len(frames)>=2)
+        self.assertLess(time.monotonic()-start, 1.5)
+        self.assertEqual(run(["pty-demo","wait"], {}, .25, lambda *_: None)["exit_code"], 124)
+        self.assertEqual(set(os.listdir("/proc/self/fd")), before)

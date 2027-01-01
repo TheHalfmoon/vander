@@ -17,6 +17,8 @@ for (const id of ['invite', 'control', 'review', 'revoke', 'audit']) {
           info.joined?'Joined':'No viewer', info.recording?'Recording':'Not recording',
           info.recording_disabled?'Recording disabled':'', info.retained+' stored',
           info.dropped+' dropped', info.revoke_ns===null?'':'Last gate revoke '+info.revoke_ns+' ns',
+          info.desktop ? info.desktop.frames+' desktop frames, '+info.desktop.png_bytes+' PNG bytes' : '',
+          info.desktop ? info.desktop.app_cpu_us+' app CPU us, '+info.desktop.app_peak_kib+' KiB peak' : '',
           ...info.events.map(event=>event[2])
         ].filter(Boolean).join(' · ')
         return

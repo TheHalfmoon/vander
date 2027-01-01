@@ -1,0 +1,73 @@
+{
+  "e2b-python@2.68.1": {
+    "lifecycle": [
+      [
+        "POST",
+        "/v2/sandboxes",
+        {
+          "templateID": "python-v1",
+          "timeout": 600,
+          "autoPause": false,
+          "autoPauseMemory": true,
+          "allow_internet_access": false
+        }
+      ],
+      [
+        "DELETE",
+        "/sandboxes/fixture-box",
+        null
+      ]
+    ],
+    "unsupported": [
+      "POST",
+      "/sandboxes/unsupported/pause",
+      {
+        "memory": true,
+        "requireHealthyGuest": false
+      }
+    ],
+    "denied": [
+      "POST",
+      "/v2/sandboxes",
+      {
+        "templateID": "python-v1",
+        "timeout": 600,
+        "autoPause": false,
+        "autoPauseMemory": true,
+        "allow_internet_access": false
+      }
+    ]
+  },
+  "daytona-api@v0.190.0": {
+    "lifecycle": [
+      [
+        "POST",
+        "/sandbox",
+        {
+          "snapshot": "python-v1",
+          "public": false,
+          "networkBlockAll": true
+        }
+      ],
+      [
+        "DELETE",
+        "/sandbox/fixture-box",
+        null
+      ]
+    ],
+    "unsupported": [
+      "POST",
+      "/sandbox/unsupported/stop",
+      null
+    ],
+    "denied": [
+      "POST",
+      "/sandbox",
+      {
+        "snapshot": "python-v1",
+        "public": false,
+        "networkBlockAll": true
+      }
+    ]
+  }
+}

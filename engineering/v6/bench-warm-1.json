@@ -1,0 +1,504 @@
+{
+  "start": "2027-01-01T17:33:01.165659+00:00",
+  "mode": "warm",
+  "requested": 6,
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "python": "3.14.4",
+  "cpus": 12,
+  "samples": [
+    {
+      "create_submit_us": 4067,
+      "create_wait_us": 54,
+      "create_ready_us": 4223,
+      "write_us": 8683,
+      "first_submit_us": 7605,
+      "first_wait_us": 30298,
+      "first_stream_us": 4317,
+      "to_output_us": 55224,
+      "pause_us": 563445,
+      "resume_us": 499864,
+      "last_submit_us": 10706,
+      "last_wait_us": 99424,
+      "last_stream_us": 8043,
+      "rewrite_us": 19425,
+      "second_submit_us": 15614,
+      "second_wait_us": 64198,
+      "second_stream_us": 4112,
+      "stop_us": 248312,
+      "usage_us": 10915,
+      "receipt_us": 9733,
+      "task_us": 1609299,
+      "client_thread_cpu_us": 69114,
+      "controller_and_client_cpu_us": 261724,
+      "http_calls": 49,
+      "http_us": 248743,
+      "request_us": 101063,
+      "sdk_transport_us": 147680,
+      "outside_http_us": 1360556,
+      "transactions": 69,
+      "open_lock_us": 45537,
+      "transaction_body_us": 91182,
+      "commit_close_us": 12167,
+      "vmm_cpu_us": 833230,
+      "peak_kib": 361528,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 399460608,
+      "stored_mib_us": 116858414,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 874338,
+      "full_ready_us": 878561
+    },
+    {
+      "create_submit_us": 3525,
+      "create_wait_us": 5,
+      "create_ready_us": 3586,
+      "write_us": 6263,
+      "first_submit_us": 6485,
+      "first_wait_us": 27534,
+      "first_stream_us": 2075,
+      "to_output_us": 46008,
+      "pause_us": 647527,
+      "resume_us": 402208,
+      "last_submit_us": 6030,
+      "last_wait_us": 28120,
+      "last_stream_us": 3359,
+      "rewrite_us": 6427,
+      "second_submit_us": 5092,
+      "second_wait_us": 55577,
+      "second_stream_us": 2910,
+      "stop_us": 169044,
+      "usage_us": 1965,
+      "receipt_us": 2216,
+      "task_us": 1376622,
+      "client_thread_cpu_us": 40318,
+      "controller_and_client_cpu_us": 144832,
+      "http_calls": 46,
+      "http_us": 143220,
+      "request_us": 53015,
+      "sdk_transport_us": 90205,
+      "outside_http_us": 1233402,
+      "transactions": 64,
+      "open_lock_us": 17386,
+      "transaction_body_us": 46176,
+      "commit_close_us": 7685,
+      "vmm_cpu_us": 836959,
+      "peak_kib": 361548,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 401196544,
+      "stored_mib_us": 102368240,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 966259,
+      "full_ready_us": 969845
+    },
+    {
+      "create_submit_us": 2440,
+      "create_wait_us": 6,
+      "create_ready_us": 2482,
+      "write_us": 5759,
+      "first_submit_us": 5232,
+      "first_wait_us": 57318,
+      "first_stream_us": 2419,
+      "to_output_us": 73280,
+      "pause_us": 726293,
+      "resume_us": 571101,
+      "last_submit_us": 8743,
+      "last_wait_us": 28138,
+      "last_stream_us": 4852,
+      "rewrite_us": 6356,
+      "second_submit_us": 6064,
+      "second_wait_us": 56152,
+      "second_stream_us": 3089,
+      "stop_us": 242966,
+      "usage_us": 2883,
+      "receipt_us": 2566,
+      "task_us": 1732731,
+      "client_thread_cpu_us": 53301,
+      "controller_and_client_cpu_us": 159363,
+      "http_calls": 51,
+      "http_us": 172015,
+      "request_us": 62526,
+      "sdk_transport_us": 109489,
+      "outside_http_us": 1560716,
+      "transactions": 70,
+      "open_lock_us": 19316,
+      "transaction_body_us": 52335,
+      "commit_close_us": 10190,
+      "vmm_cpu_us": 1227283,
+      "peak_kib": 361784,
+      "snapshot_bytes": 268449007,
+      "spent_u": 9,
+      "ram_mib_us": 501057280,
+      "stored_mib_us": 149194411,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 1333869,
+      "full_ready_us": 1336351
+    },
+    {
+      "create_submit_us": 2722,
+      "create_wait_us": 3,
+      "create_ready_us": 2837,
+      "write_us": 4288,
+      "first_submit_us": 6385,
+      "first_wait_us": 28215,
+      "first_stream_us": 2366,
+      "to_output_us": 44149,
+      "pause_us": 631543,
+      "resume_us": 402221,
+      "last_submit_us": 5327,
+      "last_wait_us": 27813,
+      "last_stream_us": 2417,
+      "rewrite_us": 5809,
+      "second_submit_us": 4828,
+      "second_wait_us": 56519,
+      "second_stream_us": 2293,
+      "stop_us": 244564,
+      "usage_us": 3418,
+      "receipt_us": 2400,
+      "task_us": 1433422,
+      "client_thread_cpu_us": 40850,
+      "controller_and_client_cpu_us": 140309,
+      "http_calls": 47,
+      "http_us": 126920,
+      "request_us": 44371,
+      "sdk_transport_us": 82549,
+      "outside_http_us": 1306502,
+      "transactions": 66,
+      "open_lock_us": 16592,
+      "transaction_body_us": 41469,
+      "commit_close_us": 6634,
+      "vmm_cpu_us": 769476,
+      "peak_kib": 362040,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 391543040,
+      "stored_mib_us": 97501688,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 1029940,
+      "full_ready_us": 1032777
+    },
+    {
+      "create_submit_us": 5423,
+      "create_wait_us": 7,
+      "create_ready_us": 5707,
+      "write_us": 8881,
+      "first_submit_us": 8329,
+      "first_wait_us": 31978,
+      "first_stream_us": 6699,
+      "to_output_us": 61677,
+      "pause_us": 645654,
+      "resume_us": 405291,
+      "last_submit_us": 6912,
+      "last_wait_us": 28805,
+      "last_stream_us": 3368,
+      "rewrite_us": 6198,
+      "second_submit_us": 5921,
+      "second_wait_us": 59164,
+      "second_stream_us": 3503,
+      "stop_us": 172473,
+      "usage_us": 4369,
+      "receipt_us": 3406,
+      "task_us": 1406903,
+      "client_thread_cpu_us": 47083,
+      "controller_and_client_cpu_us": 172613,
+      "http_calls": 46,
+      "http_us": 172840,
+      "request_us": 66311,
+      "sdk_transport_us": 106529,
+      "outside_http_us": 1234063,
+      "transactions": 64,
+      "open_lock_us": 22794,
+      "transaction_body_us": 65789,
+      "commit_close_us": 11186,
+      "vmm_cpu_us": 764918,
+      "peak_kib": 361536,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 376687360,
+      "stored_mib_us": 104922049,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 871404,
+      "full_ready_us": 877111
+    },
+    {
+      "create_submit_us": 3235,
+      "create_wait_us": 6,
+      "create_ready_us": 3296,
+      "write_us": 8842,
+      "first_submit_us": 7858,
+      "first_wait_us": 95534,
+      "first_stream_us": 8739,
+      "to_output_us": 124391,
+      "pause_us": 578369,
+      "resume_us": 408312,
+      "last_submit_us": 6806,
+      "last_wait_us": 58295,
+      "last_stream_us": 2847,
+      "rewrite_us": 6346,
+      "second_submit_us": 6456,
+      "second_wait_us": 59936,
+      "second_stream_us": 3475,
+      "stop_us": 176462,
+      "usage_us": 3553,
+      "receipt_us": 3483,
+      "task_us": 1438882,
+      "client_thread_cpu_us": 56284,
+      "controller_and_client_cpu_us": 212155,
+      "http_calls": 48,
+      "http_us": 204878,
+      "request_us": 80688,
+      "sdk_transport_us": 124190,
+      "outside_http_us": 1234004,
+      "transactions": 69,
+      "open_lock_us": 30121,
+      "transaction_body_us": 77646,
+      "commit_close_us": 12698,
+      "vmm_cpu_us": 808304,
+      "peak_kib": 361804,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 409666048,
+      "stored_mib_us": 97564396,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 954620,
+      "full_ready_us": 957916
+    }
+  ],
+  "source": {
+    "control/microvm.py": "ed1b915998b427c7ec1699b97da5fe76206d567da70bcfcbe68096d48d048a30",
+    "lab/cell.py": "4fe8ef478165c21f460159fdcd1917746135de95d5bddcf59a39a60cb804c00a",
+    "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+    "clients/vander.py": "44a379e6face5cf34522f09fe7a9a35b2ece6f5c1e22744d0a4db3872c520417",
+    "engineering/v4/bench.py": "1df4bbd26bdf76b5c9528171d3c1eaf82759b1d1071ba87e54a2be9fee4a35ed",
+    "engineering/v6/bench.py": "fa9862aab8043938a25e33eee9276b73999eacd3a9f1e11ac55500b3db04cf26"
+  },
+  "startup_us": 2132092,
+  "template_us": 2063970,
+  "build_us": 2022543,
+  "initrd_sha256": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940",
+  "sealed_bytes": 78301800,
+  "summary": {
+    "create_submit_us": {
+      "p50": 3235,
+      "p95": 5423,
+      "p99": 5423
+    },
+    "create_wait_us": {
+      "p50": 6,
+      "p95": 54,
+      "p99": 54
+    },
+    "create_ready_us": {
+      "p50": 3296,
+      "p95": 5707,
+      "p99": 5707
+    },
+    "write_us": {
+      "p50": 6263,
+      "p95": 8881,
+      "p99": 8881
+    },
+    "first_submit_us": {
+      "p50": 6485,
+      "p95": 8329,
+      "p99": 8329
+    },
+    "first_wait_us": {
+      "p50": 30298,
+      "p95": 95534,
+      "p99": 95534
+    },
+    "first_stream_us": {
+      "p50": 2419,
+      "p95": 8739,
+      "p99": 8739
+    },
+    "to_output_us": {
+      "p50": 55224,
+      "p95": 124391,
+      "p99": 124391
+    },
+    "pause_us": {
+      "p50": 631543,
+      "p95": 726293,
+      "p99": 726293
+    },
+    "resume_us": {
+      "p50": 405291,
+      "p95": 571101,
+      "p99": 571101
+    },
+    "last_submit_us": {
+      "p50": 6806,
+      "p95": 10706,
+      "p99": 10706
+    },
+    "last_wait_us": {
+      "p50": 28138,
+      "p95": 99424,
+      "p99": 99424
+    },
+    "last_stream_us": {
+      "p50": 3359,
+      "p95": 8043,
+      "p99": 8043
+    },
+    "rewrite_us": {
+      "p50": 6346,
+      "p95": 19425,
+      "p99": 19425
+    },
+    "second_submit_us": {
+      "p50": 5921,
+      "p95": 15614,
+      "p99": 15614
+    },
+    "second_wait_us": {
+      "p50": 56519,
+      "p95": 64198,
+      "p99": 64198
+    },
+    "second_stream_us": {
+      "p50": 3089,
+      "p95": 4112,
+      "p99": 4112
+    },
+    "stop_us": {
+      "p50": 176462,
+      "p95": 248312,
+      "p99": 248312
+    },
+    "usage_us": {
+      "p50": 3418,
+      "p95": 10915,
+      "p99": 10915
+    },
+    "receipt_us": {
+      "p50": 2566,
+      "p95": 9733,
+      "p99": 9733
+    },
+    "task_us": {
+      "p50": 1433422,
+      "p95": 1732731,
+      "p99": 1732731
+    },
+    "client_thread_cpu_us": {
+      "p50": 47083,
+      "p95": 69114,
+      "p99": 69114
+    },
+    "controller_and_client_cpu_us": {
+      "p50": 159363,
+      "p95": 261724,
+      "p99": 261724
+    },
+    "http_calls": {
+      "p50": 47,
+      "p95": 51,
+      "p99": 51
+    },
+    "http_us": {
+      "p50": 172015,
+      "p95": 248743,
+      "p99": 248743
+    },
+    "request_us": {
+      "p50": 62526,
+      "p95": 101063,
+      "p99": 101063
+    },
+    "sdk_transport_us": {
+      "p50": 106529,
+      "p95": 147680,
+      "p99": 147680
+    },
+    "outside_http_us": {
+      "p50": 1234063,
+      "p95": 1560716,
+      "p99": 1560716
+    },
+    "transactions": {
+      "p50": 66,
+      "p95": 70,
+      "p99": 70
+    },
+    "open_lock_us": {
+      "p50": 19316,
+      "p95": 45537,
+      "p99": 45537
+    },
+    "transaction_body_us": {
+      "p50": 52335,
+      "p95": 91182,
+      "p99": 91182
+    },
+    "commit_close_us": {
+      "p50": 10190,
+      "p95": 12698,
+      "p99": 12698
+    },
+    "vmm_cpu_us": {
+      "p50": 808304,
+      "p95": 1227283,
+      "p99": 1227283
+    },
+    "peak_kib": {
+      "p50": 361548,
+      "p95": 362040,
+      "p99": 362040
+    },
+    "snapshot_bytes": {
+      "p50": 268449007,
+      "p95": 268449007,
+      "p99": 268449007
+    },
+    "spent_u": {
+      "p50": 6,
+      "p95": 9,
+      "p99": 9
+    },
+    "ram_mib_us": {
+      "p50": 399460608,
+      "p95": 501057280,
+      "p99": 501057280
+    },
+    "stored_mib_us": {
+      "p50": 102368240,
+      "p95": 149194411,
+      "p99": 149194411
+    },
+    "resume_to_ping_us": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "prefetch_us": {
+      "p50": 954620,
+      "p95": 1333869,
+      "p99": 1333869
+    },
+    "full_ready_us": {
+      "p50": 957916,
+      "p95": 1336351,
+      "p99": 1336351
+    }
+  },
+  "wall_us": 15061142,
+  "pacing_us": 0,
+  "tasks_per_min": 23.903,
+  "failures": 0,
+  "controller_sdk": {
+    "peak_rss_kib": 36780,
+    "cpu_s": 1.796075,
+    "input_blocks": 0,
+    "output_blocks": 0
+  },
+  "children": {
+    "peak_rss_kib": 99648,
+    "cpu_s": 11.762453,
+    "input_blocks": 152038,
+    "output_blocks": 0
+  }
+}

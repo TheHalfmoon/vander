@@ -104,8 +104,12 @@ class Edge:
                         (time.time_ns(), w.key(), event, int(allow), size))
 
     def admit(self, w, evidence):
+        with self.lock:
+            return self._admit(w, not self.halted and preboot(w, evidence, self.verify), "preboot")
+
+    def _admit(self, w, allowed, event):
         with self.lock, self.db:
-            allowed = not self.halted and preboot(w, evidence, self.verify)
+            allowed = allowed and not self.halted
             if allowed:
                 allowed = self.db.execute("""INSERT INTO epochs VALUES(?,?)
                     ON CONFLICT(sandbox) DO UPDATE SET highest=excluded.highest
@@ -114,7 +118,7 @@ class Edge:
                 for prior in list(self.active):
                     if prior.sandbox == w.sandbox:
                         self._drop(prior)
-            self._audit(w, "preboot", allowed)
+            self._audit(w, event, allowed)
             self.db.commit()
             if allowed:
                 self.active[w] = self.clock()
@@ -170,13 +174,34 @@ class Edge:
         return (item is not None and item[:3] == (w, principal, action)
                 and 0 <= self.clock()-item[3] < 30 * 10**9 and self._valid(w, principal, action))
 
-    def preview(self, w, principal, token, url, origin, port, method="GET"):
+    def preview(self, w, principal, token, url, origin, port, method="GET", *, read=None):
+        denied = (404, HEADERS, b"")
         with self.lock, self.db:
+            grant = self.tokens.get(digest(token))
             allowed = (self._consume(w, principal, "preview", token)
                        and url == ORIGIN + "/" + w.key() and origin == ORIGIN
                        and type(port) is int and port == 8080 and method == "GET")
             self._audit(w, "preview", allowed)
-            return (200, HEADERS, b"Private fixture") if allowed else (404, HEADERS, b"")
+            if not allowed:
+                return denied
+        # Buffer one bounded reply outside the lock so revocation can win while waiting.
+        try:
+            payload = read() if read else b"Private fixture"
+        except (OSError, ValueError):
+            payload = None
+        with self.lock, self.db:
+            allowed = (type(payload) is bytes and 0 < len(payload) <= 65536
+                       and 0 <= self.clock()-grant[3] < 30 * 10**9
+                       and self._valid(w, principal, "preview"))
+            if allowed:
+                allowed = self._charge(w, len(payload))
+            self._audit(w, "preview-delivery", allowed, len(payload) if allowed else 0)
+            return (200, HEADERS, payload) if allowed else denied
+
+    def _charge(self, w, size):
+        self.db.execute("INSERT OR IGNORE INTO transfers VALUES(?,0)", (w.key(True),))
+        return self.db.execute("""UPDATE transfers SET used=used+?
+            WHERE task=? AND used<=?""", (size, w.key(True), LIMIT-size)).rowcount == 1
 
     def package(self, w, principal, token, target, addresses, redirect=False):
         """Only a pinned synthetic package. Broker credentials never enter a guest."""
@@ -192,8 +217,6 @@ class Edge:
                 except PermissionError:
                     allowed = False
             if allowed:
-                self.db.execute("INSERT OR IGNORE INTO transfers VALUES(?,0)", (w.key(True),))
-                allowed = self.db.execute("""UPDATE transfers SET used=used+?
-                   WHERE task=? AND used<=?""", (len(payload), w.key(True), LIMIT-len(payload))).rowcount == 1
+                allowed = self._charge(w, len(payload))
             self._audit(w, "package", allowed, len(payload) if allowed else 0)
             return payload if allowed else None

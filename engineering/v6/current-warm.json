@@ -1,0 +1,418 @@
+{
+  "start": "2027-01-01T17:56:07.128972+00:00",
+  "mode": "warm",
+  "requested": 4,
+  "kernel": "6.18.33.1-microsoft-standard-WSL2",
+  "python": "3.14.4",
+  "cpus": 12,
+  "samples": [
+    {
+      "create_submit_us": 2878,
+      "create_wait_us": 4,
+      "create_ready_us": 3055,
+      "write_us": 5617,
+      "first_submit_us": 5927,
+      "first_wait_us": 56773,
+      "first_stream_us": 3949,
+      "to_output_us": 75379,
+      "pause_us": 797217,
+      "resume_us": 482492,
+      "last_submit_us": 8514,
+      "last_wait_us": 31439,
+      "last_stream_us": 6987,
+      "rewrite_us": 5790,
+      "second_submit_us": 5507,
+      "second_wait_us": 57922,
+      "second_stream_us": 2886,
+      "stop_us": 244959,
+      "usage_us": 3237,
+      "receipt_us": 2709,
+      "task_us": 1725284,
+      "client_thread_cpu_us": 59937,
+      "controller_and_client_cpu_us": 182927,
+      "http_calls": 51,
+      "http_us": 167349,
+      "request_us": 55706,
+      "sdk_transport_us": 111643,
+      "outside_http_us": 1557935,
+      "transactions": 70,
+      "open_lock_us": 24315,
+      "transaction_body_us": 49138,
+      "commit_close_us": 7428,
+      "vmm_cpu_us": 2187861,
+      "peak_kib": 361624,
+      "snapshot_bytes": 268449007,
+      "spent_u": 16,
+      "ram_mib_us": 781556480,
+      "stored_mib_us": 107554757,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 2283277,
+      "full_ready_us": 2286332
+    },
+    {
+      "create_submit_us": 4228,
+      "create_wait_us": 5,
+      "create_ready_us": 4380,
+      "write_us": 10931,
+      "first_submit_us": 8979,
+      "first_wait_us": 29677,
+      "first_stream_us": 4565,
+      "to_output_us": 58688,
+      "pause_us": 728231,
+      "resume_us": 486625,
+      "last_submit_us": 8508,
+      "last_wait_us": 57021,
+      "last_stream_us": 4010,
+      "rewrite_us": 8126,
+      "second_submit_us": 8836,
+      "second_wait_us": 30890,
+      "second_stream_us": 3496,
+      "stop_us": 174035,
+      "usage_us": 4625,
+      "receipt_us": 5347,
+      "task_us": 1578607,
+      "client_thread_cpu_us": 62088,
+      "controller_and_client_cpu_us": 174759,
+      "http_calls": 48,
+      "http_us": 193315,
+      "request_us": 68818,
+      "sdk_transport_us": 124497,
+      "outside_http_us": 1385292,
+      "transactions": 68,
+      "open_lock_us": 27279,
+      "transaction_body_us": 60488,
+      "commit_close_us": 8699,
+      "vmm_cpu_us": 1614412,
+      "peak_kib": 361528,
+      "snapshot_bytes": 268449007,
+      "spent_u": 12,
+      "ram_mib_us": 591588864,
+      "stored_mib_us": 128398999,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 1659545,
+      "full_ready_us": 1663925
+    },
+    {
+      "create_submit_us": 4062,
+      "create_wait_us": 5,
+      "create_ready_us": 4143,
+      "write_us": 8990,
+      "first_submit_us": 7507,
+      "first_wait_us": 30965,
+      "first_stream_us": 3836,
+      "to_output_us": 55500,
+      "pause_us": 645450,
+      "resume_us": 402970,
+      "last_submit_us": 8445,
+      "last_wait_us": 58702,
+      "last_stream_us": 4830,
+      "rewrite_us": 9167,
+      "second_submit_us": 10596,
+      "second_wait_us": 60303,
+      "second_stream_us": 5856,
+      "stop_us": 259754,
+      "usage_us": 4695,
+      "receipt_us": 5484,
+      "task_us": 1531928,
+      "client_thread_cpu_us": 66059,
+      "controller_and_client_cpu_us": 190532,
+      "http_calls": 48,
+      "http_us": 197872,
+      "request_us": 67861,
+      "sdk_transport_us": 130011,
+      "outside_http_us": 1334056,
+      "transactions": 67,
+      "open_lock_us": 21726,
+      "transaction_body_us": 62829,
+      "commit_close_us": 9300,
+      "vmm_cpu_us": 759010,
+      "peak_kib": 361808,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 391911168,
+      "stored_mib_us": 95457510,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 884447,
+      "full_ready_us": 888590
+    },
+    {
+      "create_submit_us": 2817,
+      "create_wait_us": 4,
+      "create_ready_us": 2871,
+      "write_us": 5823,
+      "first_submit_us": 6989,
+      "first_wait_us": 55743,
+      "first_stream_us": 3171,
+      "to_output_us": 74648,
+      "pause_us": 557524,
+      "resume_us": 481966,
+      "last_submit_us": 5572,
+      "last_wait_us": 28111,
+      "last_stream_us": 2353,
+      "rewrite_us": 5381,
+      "second_submit_us": 5109,
+      "second_wait_us": 55907,
+      "second_stream_us": 2368,
+      "stop_us": 165387,
+      "usage_us": 3870,
+      "receipt_us": 2922,
+      "task_us": 1391232,
+      "client_thread_cpu_us": 46912,
+      "controller_and_client_cpu_us": 149350,
+      "http_calls": 47,
+      "http_us": 135107,
+      "request_us": 43462,
+      "sdk_transport_us": 91645,
+      "outside_http_us": 1256125,
+      "transactions": 67,
+      "open_lock_us": 11516,
+      "transaction_body_us": 41592,
+      "commit_close_us": 6654,
+      "vmm_cpu_us": 754676,
+      "peak_kib": 361788,
+      "snapshot_bytes": 268449007,
+      "spent_u": 6,
+      "ram_mib_us": 375384576,
+      "stored_mib_us": 131339079,
+      "resume_to_ping_us": 0,
+      "prefetch_us": 1044278,
+      "full_ready_us": 1047149
+    }
+  ],
+  "source": {
+    "control/microvm.py": "ac3ec911c66a65155c23ebd624a33a50c7e28d80754b80c21f0ce95e8d4cb846",
+    "lab/cell.py": "f22f13791eb1ba5ff72967a725a4e708862ff33fb7460441dfb8d62a6f60f2da",
+    "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+    "clients/vander.py": "38df010409e11053d117816cbad3572ec7fa0802ef0f43faa6c66d9f6f707d4c",
+    "engineering/v4/bench.py": "1df4bbd26bdf76b5c9528171d3c1eaf82759b1d1071ba87e54a2be9fee4a35ed",
+    "engineering/v6/bench.py": "30a0ffd347ed37f23d8eafa36c27775b58c75bc0bf2700a40cdfaf67b3106054"
+  },
+  "startup_us": 1429254,
+  "template_us": 1387784,
+  "build_us": 1319894,
+  "initrd_sha256": "886e08ad0aa0cd8b4319a926f09b4f5454a26417dd53dfba49a3ee83d79f2940",
+  "sealed_bytes": 78301800,
+  "summary": {
+    "create_submit_us": {
+      "p50": 2878,
+      "p95": 4228,
+      "p99": 4228
+    },
+    "create_wait_us": {
+      "p50": 4,
+      "p95": 5,
+      "p99": 5
+    },
+    "create_ready_us": {
+      "p50": 3055,
+      "p95": 4380,
+      "p99": 4380
+    },
+    "write_us": {
+      "p50": 5823,
+      "p95": 10931,
+      "p99": 10931
+    },
+    "first_submit_us": {
+      "p50": 6989,
+      "p95": 8979,
+      "p99": 8979
+    },
+    "first_wait_us": {
+      "p50": 30965,
+      "p95": 56773,
+      "p99": 56773
+    },
+    "first_stream_us": {
+      "p50": 3836,
+      "p95": 4565,
+      "p99": 4565
+    },
+    "to_output_us": {
+      "p50": 58688,
+      "p95": 75379,
+      "p99": 75379
+    },
+    "pause_us": {
+      "p50": 645450,
+      "p95": 797217,
+      "p99": 797217
+    },
+    "resume_us": {
+      "p50": 481966,
+      "p95": 486625,
+      "p99": 486625
+    },
+    "last_submit_us": {
+      "p50": 8445,
+      "p95": 8514,
+      "p99": 8514
+    },
+    "last_wait_us": {
+      "p50": 31439,
+      "p95": 58702,
+      "p99": 58702
+    },
+    "last_stream_us": {
+      "p50": 4010,
+      "p95": 6987,
+      "p99": 6987
+    },
+    "rewrite_us": {
+      "p50": 5790,
+      "p95": 9167,
+      "p99": 9167
+    },
+    "second_submit_us": {
+      "p50": 5507,
+      "p95": 10596,
+      "p99": 10596
+    },
+    "second_wait_us": {
+      "p50": 55907,
+      "p95": 60303,
+      "p99": 60303
+    },
+    "second_stream_us": {
+      "p50": 2886,
+      "p95": 5856,
+      "p99": 5856
+    },
+    "stop_us": {
+      "p50": 174035,
+      "p95": 259754,
+      "p99": 259754
+    },
+    "usage_us": {
+      "p50": 3870,
+      "p95": 4695,
+      "p99": 4695
+    },
+    "receipt_us": {
+      "p50": 2922,
+      "p95": 5484,
+      "p99": 5484
+    },
+    "task_us": {
+      "p50": 1531928,
+      "p95": 1725284,
+      "p99": 1725284
+    },
+    "client_thread_cpu_us": {
+      "p50": 59937,
+      "p95": 66059,
+      "p99": 66059
+    },
+    "controller_and_client_cpu_us": {
+      "p50": 174759,
+      "p95": 190532,
+      "p99": 190532
+    },
+    "http_calls": {
+      "p50": 48,
+      "p95": 51,
+      "p99": 51
+    },
+    "http_us": {
+      "p50": 167349,
+      "p95": 197872,
+      "p99": 197872
+    },
+    "request_us": {
+      "p50": 55706,
+      "p95": 68818,
+      "p99": 68818
+    },
+    "sdk_transport_us": {
+      "p50": 111643,
+      "p95": 130011,
+      "p99": 130011
+    },
+    "outside_http_us": {
+      "p50": 1334056,
+      "p95": 1557935,
+      "p99": 1557935
+    },
+    "transactions": {
+      "p50": 67,
+      "p95": 70,
+      "p99": 70
+    },
+    "open_lock_us": {
+      "p50": 21726,
+      "p95": 27279,
+      "p99": 27279
+    },
+    "transaction_body_us": {
+      "p50": 49138,
+      "p95": 62829,
+      "p99": 62829
+    },
+    "commit_close_us": {
+      "p50": 7428,
+      "p95": 9300,
+      "p99": 9300
+    },
+    "vmm_cpu_us": {
+      "p50": 759010,
+      "p95": 2187861,
+      "p99": 2187861
+    },
+    "peak_kib": {
+      "p50": 361624,
+      "p95": 361808,
+      "p99": 361808
+    },
+    "snapshot_bytes": {
+      "p50": 268449007,
+      "p95": 268449007,
+      "p99": 268449007
+    },
+    "spent_u": {
+      "p50": 6,
+      "p95": 16,
+      "p99": 16
+    },
+    "ram_mib_us": {
+      "p50": 391911168,
+      "p95": 781556480,
+      "p99": 781556480
+    },
+    "stored_mib_us": {
+      "p50": 107554757,
+      "p95": 131339079,
+      "p99": 131339079
+    },
+    "resume_to_ping_us": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "prefetch_us": {
+      "p50": 1044278,
+      "p95": 2283277,
+      "p99": 2283277
+    },
+    "full_ready_us": {
+      "p50": 1047149,
+      "p95": 2286332,
+      "p99": 2286332
+    }
+  },
+  "wall_us": 12116148,
+  "pacing_us": 0,
+  "tasks_per_min": 19.808,
+  "failures": 0,
+  "controller_sdk": {
+    "peak_rss_kib": 38228,
+    "cpu_s": 1.388796,
+    "input_blocks": 0,
+    "output_blocks": 0
+  },
+  "children": {
+    "peak_rss_kib": 99464,
+    "cpu_s": 9.774588000000001,
+    "input_blocks": 152038,
+    "output_blocks": 0
+  }
+}

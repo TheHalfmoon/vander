@@ -5,6 +5,8 @@ import json
 import os
 import re
 import sys
+import socket
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -77,39 +79,66 @@ class Client:
         if body is not None:
             payload = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
+        deadline = time.monotonic() + 30
         for attempt in range(3):
-            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=left)
+            timer = response = None
+            sent = False
+            delay = .1 * (attempt + 1)
             try:
+                conn.connect()
+                # A peer sending a slow trickle must not reset the request deadline.
+                def interrupt(sock=conn.sock):
+                    try:
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                timer = threading.Timer(max(0, deadline - time.monotonic()), interrupt)
+                timer.daemon = True
+                timer.start()
                 conn.request(method, "/v1" + path, payload, headers)
                 response = conn.getresponse()
-            except (OSError, http.client.HTTPException) as e:
-                conn.close()
+                if 200 <= response.status < 300:
+                    if method == "GET" and path.partition("?")[0].endswith("/events"):
+                        value = response
+                    else:
+                        value = None if response.status == 204 else json.loads(response.read())
+                    if time.monotonic() >= deadline:
+                        break
+                    sent = True
+                    yield value
+                    return
+                retry = response.getheader("Retry-After", "")
+                if (response.status not in (429, 503) or attempt == 2 or
+                        retry and (not retry.isascii() or not retry.isdigit() or len(retry)>2 or int(retry)>5)):
+                    try:
+                        detail = json.loads(response.read(65536))
+                    except ValueError:
+                        detail = {}
+                    raise APIError(response.status, detail if isinstance(detail, dict) else {}, key)
+                delay = float(retry or .2)
+            except (OSError, http.client.HTTPException) as exc:
+                if sent:
+                    raise
                 if attempt == 2:
-                    raise ConnectionError(f"Ambiguous response, replay key={key}") from e
-                time.sleep(0.1 * (attempt + 1))
-                continue
-            if response.status not in (429, 503) or attempt == 2:
+                    raise ConnectionError(f"Ambiguous response, replay key={key}") from exc
+            finally:
+                if timer is not None:
+                    timer.cancel()
+                if response is not None:
+                    response.close()
+                conn.close()
+            if time.monotonic() + delay >= deadline:
                 break
-            delay = response.getheader("Retry-After", "")
-            if delay and (not delay.isdigit() or len(delay) > 2 or int(delay) > 5):
-                break
-            conn.close()
-            time.sleep(float(delay or 0.2))
-        try:
-            if not 200 <= response.status < 300:
-                try:
-                    detail = json.loads(response.read(65536))
-                except ValueError:
-                    detail = {}
-                raise APIError(response.status, detail if isinstance(detail, dict) else {}, key)
-            yield response
-        finally:
-            response.close()
-            conn.close()
+            time.sleep(delay)
+        raise TimeoutError(f"Request deadline, replay key={key}")
 
     def request(self, method, path, **kwargs):
-        with self._open(method, path, **kwargs) as r:
-            return None if r.status == 204 else json.load(r)
+        with self._open(method, path, **kwargs) as value:
+            return value
 
     def issue(self, project, task, scopes=("run", "files", "read", "stop"), ttl_s=900, key=None):
         return self.request("POST", "/keys", body=dict(project=project, task=task,
@@ -133,13 +162,17 @@ class Client:
     def cancel(self, operation, key=None):
         return self.request("POST", "/operations/" + identifier(operation) + "/cancel", key=key)
 
-    def wait(self, op, timeout_s=30):
-        deadline = time.monotonic() + timeout_s
+    def wait(self, op, timeout_s=30, *, poll_s=None):
+        if poll_s is not None and not .025 <= poll_s <= 1:
+            raise ValueError("Polling interval must be 25–1000 ms")
+        started = time.monotonic()
+        deadline = started + timeout_s
         original = op["id"], op["resource"]
         while op["status"] == "pending":
             if time.monotonic() >= deadline:
                 raise TimeoutError("Poll " + original[0])
-            time.sleep(0.1)
+            elapsed = time.monotonic() - started
+            time.sleep(poll_s or (.025 if elapsed < .075 else .075 if elapsed < 1 else .15))
             op = self.poll(original[0])
             if original != (op["id"], op["resource"]):
                 raise RuntimeError("Operation identity changed")
@@ -179,6 +212,13 @@ class Client:
         if action not in ("fork", "preview") and op["resource"] != box:
             raise RuntimeError("Resource mismatch")
         return op
+
+    def fork(self, box, *, task, budget_u, ttl_s=45, template="python-v1", key=None, revision=None):
+        op = self.mutate(box, "fork", dict(task=task, budget_u=budget_u, ttl_s=ttl_s,
+                                         template=template), key, revision)
+        if op["resource"] == box:
+            raise RuntimeError("Fork returned parent")
+        return self.wait(op)
 
     def pause(self, box):
         return self.wait(self.mutate(box, "pause"))

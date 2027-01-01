@@ -35,7 +35,7 @@ These are hand-authored migration recipes. Rewrite the source calls as operation
 
 ## Rehearsal and recovery
 
-Run `python -B -m unittest migration.test_adapter -v`. Five tests exercise the real Vander Python client through an in-memory transport. The four inputs share expected create, revision check, command and delete requests. Tests also inject denial, exit 7, timeout and cancellation and require cleanup. Fixtures are synthetic. Upstream SDK invocation, recorded wire parity and production eligibility remain open.
+Run `python -B -m unittest migration.test_adapter -v`. Five tests exercise the real Vander Python client through an in-memory transport. The four inputs share expected create, revision check, command and delete requests. Tests also inject denial, exit 7, timeout and cancellation and require cleanup. Fixtures are synthetic. For the separate pinned Python client capture, narrow supported subset and limitations, see the [W19 verification guide](../engineering/v6/compatibility.md). Production eligibility remains open.
 
 For an approved disposable local lab, call `replay(client, profile, recipes[profile], task="demo-task", budget_u=50000, key=unique_id)` with a scoped [Vander client](../clients/README.md). This creates a sandbox. The key applies only to creation. Never automatically retry an entire recipe. On ambiguous failure reconcile the operation and receipt before any new attempt. Output contains native intermediate Vander results. A nonzero exit, timeout or cancelled stream ends execution early. API errors propagate. The client attempts termination on context exit. Verify final usage and released holds even when cleanup raises.
 

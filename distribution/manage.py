@@ -17,26 +17,27 @@ GROUPS = {
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
-    "control": "pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "control": "test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
-    "edge": "__init__.py policy.py preboot.md test_policy.py",
-    "enterprise": "__init__.py bridge.py test_bridge.py README.md",
+    "edge": "__init__.py gateway.py test_gateway.py test_vm_gateway.py policy.py preboot.md test_policy.py",
+    "enterprise": "__init__.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
-    "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
-    "migration": "README.md adapter.py test_adapter.py golden.json",
+    "interactive": "desktop.py desktop.c test_desktop.py session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
+    "migration": "README.md adapter.py test_adapter.py golden.json sdk_capture.py sdk_check.py sdk-lock.json sdk-wire.json test_sdk.py",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
-    "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
+    "runtime": "jailer.py jailer_test.py contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
     "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
     "distribution": "cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
-    "lab": "__init__.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
+    "lab": "__init__.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
-GROUPS["control"] += " admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
+GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql"
+GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
 GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"
@@ -49,8 +50,8 @@ REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
 
 REQUIRED.update({"runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
-                 "control/microvm.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
-                 "lab/__init__.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
+                 "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
+                 "lab/__init__.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
                  "lab/payload.py", "lab/scope.py", "lab/smoke.py", "lab/deadline.py", "clients/firecracker.py",
                  "supply/origin.py", "supply/components.lock.json", "runtime/firecracker.py", "runtime/contract.py"})
 
@@ -89,9 +90,21 @@ def tracked():
     return files
 
 
+# These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
+ORIGINS = {
+    "runtime/upstream_LICENSE": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
+    "supply/firecracker/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "supply/firecracker/NOTICE": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2",
+    "supply/firecracker/contract.json": "6ff0bcf9766435728d60400ca1c30a8ba2429c55881b2bf63aa84f2f2dc9d868",
+    "supply/components.lock.json": "bd777c3ba6395983e3b56c2da5339c25280f9a168f89af97c75bd76d5de9fe09",
+    "lab/kernel.json": "b88663c79b24c1526e0086c1ab2884e829b7fcf79ff39faeb23992201a9533ef",
+}
+
+
 def validate(files):
     check(REQUIRED <= set(files) <= ALLOWED, "Missing or unexpected package member")
-    check(files["runtime/upstream_LICENSE"].strip(), "Empty upstream license")
+    for name, pin in ORIGINS.items():
+        check(hashlib.sha256(files.get(name, b"")).hexdigest() == pin, "Origin mismatch " + name)
     check(sum(map(len, files.values())) <= 16 << 20, "Oversized source package")
 
 
@@ -110,7 +123,7 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def install(package, dest, expected):
+def members(package, expected):
     with package.open("rb") as stream:
         data = stream.read(20 << 20)
     check(len(data) < 20 << 20 and hashlib.sha256(data).hexdigest() == expected, "Package digest mismatch")
@@ -120,6 +133,33 @@ def install(package, dest, expected):
         check(sum(e.file_size for e in z.infolist()) <= 16 << 20, "Size limit")
         files = {name: z.read(name) for name in names}
     validate(files)
+    return files
+
+
+def inventory(package, expected):
+    """Deterministic CycloneDX file inventory of a digest-verified development release."""
+    files = members(package, expected)
+    def hashes(value):
+        return [{"alg": "SHA-256", "content": value}]
+    components = []
+    for path, data in sorted(files.items()):
+        item = {"type": "file", "name": path, "bom-ref": "file:" + path,
+                "hashes": hashes(hashlib.sha256(data).hexdigest())}
+        if path.startswith("supply/firecracker/") and path != "supply/firecracker/README.md":
+            item["externalReferences"] = [{"type": "vcs", "url":
+                "https://github.com/firecracker-microvm/firecracker/tree/2877ca690fcb45557ec9322bd5cca36a5883d941"}]
+        if path in ("runtime/upstream_memory.py", "runtime/upstream_memory_test.py", "runtime/upstream_LICENSE"):
+            item["externalReferences"] = [{"type": "vcs", "url":
+                "https://github.com/e2b-dev/runtime/tree/c775685f83091842c5887ef5a14116efda6a157b"}]
+        components.append(item)
+    product = {"type": "application", "name": "Vander development cell",
+               "bom-ref": "sha256:" + expected, "version": expected, "hashes": hashes(expected)}
+    return {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+            "metadata": {"component": product}, "components": components}
+
+
+def install(package, dest, expected):
+    files = members(package, expected)
     dest.mkdir(mode=0o700)
     for name, data in files.items():
         path = dest / name
@@ -252,7 +292,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     cmd = parser.add_subparsers(dest="action", required=True)
     cmd.add_parser("bundle").add_argument("dest", type=Path)
-    for name in ["install", "backup", "restore"]:
+    for name in ["install", "backup", "restore", "inventory"]:
         p = cmd.add_parser(name)
         p.add_argument("source", type=Path)
         p.add_argument("dest", type=Path)
@@ -261,6 +301,12 @@ if __name__ == "__main__":
     a = parser.parse_args()
     if a.action == "bundle":
         bundle(tracked(), a.dest)
+    elif a.action == "inventory":
+        import json
+        report = inventory(a.source, a.digest)
+        with a.dest.open("x", encoding="utf8", newline="\n") as output:
+            json.dump(report, output, indent=2)
+            output.write("\n")
     elif a.action == "install":
         install(a.source, a.dest, a.digest)
     else:

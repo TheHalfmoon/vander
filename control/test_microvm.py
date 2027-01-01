@@ -198,3 +198,117 @@ class Journey(unittest.TestCase):
         sync=threading.Barrier(2)
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(run,[1,2]))
+
+    def test_fork(self):
+        c,_=self.provision('same')
+        token=self.owner.issue('same','same',scopes=['run','read','files','stop','fork'])
+        full=Client(token['token'],self.endpoint)
+        spec=dict(task='same',budget_u=1200,ttl_s=45,template='summary-v1')
+        def value(box,argv):
+            return json.loads(list(full.run(box,argv))[0]['data'])
+        def run(box):
+            return value(box,['json-summary','data.json'])
+        with full.sandbox(**spec) as parent:
+            full.write(parent,'data.json','[9,2]')
+            first=run(parent)
+            with self.assertRaises(APIError):
+                full.mutate(parent,'fork',spec)
+            full.pause(parent)
+            with self.assertRaises(APIError):
+                c.mutate(parent,'fork',spec)
+            key=uid()
+            rev=full.inspect(parent)['revision']
+            def submit(_):
+                return full.mutate(parent,'fork',spec,key,rev)
+            with ThreadPoolExecutor(3) as pool:
+                tickets=list(pool.map(submit,range(3)))
+            self.assertEqual(tickets,[tickets[0]]*3)
+            child=tickets[0]['resource']
+            self.assertNotEqual(child,parent)
+            try:
+                full.wait(tickets[0])
+                self.assertEqual(full.inspect(parent)['state'],'PAUSED')
+                self.assertEqual(value(child,['last-result']),first)
+                self.assertEqual(run(child)['sequence'],2)
+                full.write(child,'data.json','[80]')
+                full.resume(parent)
+                self.assertEqual(value(parent,['last-result']),first)
+                with ThreadPoolExecutor(2) as pool:
+                    a,b=pool.map(run,[parent,child])
+                self.assertEqual((a['sum'],a['sequence'],b['sum'],b['sequence']),(11,2,80,3))
+                self.assertEqual(full.usage(parent)['held_u']+full.usage(child)['held_u'],1200)
+            finally:
+                full.stop(child)
+        receipt=full.receipt('same')
+        self.assertEqual(len(receipt['attempts']),2)
+        self.assertEqual(full.request('GET','/balance')['held_u'],0)
+        self.assertEqual(archive(self.s,'same',os.urandom(32))['net_u'],receipt['net_u'])
+
+    def test_idle(self):
+        self.s.auto_wake=True
+        self.s.idle=2
+        c,_=self.provision('idle')
+        with c.sandbox(task='idle',budget_u=2000) as box:
+            c.write(box,'data.json','[8]')
+            first=json.loads(list(c.run(box,['json-summary','data.json']))[0]['data'])
+            until=time.monotonic()+9
+            while c.inspect(box)['state']!='PAUSED' and time.monotonic()<until:
+                time.sleep(.15)
+            self.assertEqual(c.inspect(box)['state'],'PAUSED')
+            self.assertEqual(c.samples(box)['items'][-1]['pids'],0)
+            time.sleep(.6)
+            self.assertGreater(c.usage(box)['stored_mib_us'],0)
+            last=json.loads(list(c.run(box,['last-result']))[0]['data'])
+            self.assertEqual(last,first)
+            self.assertEqual(c.inspect(box)['state'],'READY')
+            c.pause(box)
+            with self.assertRaises(APIError):
+                c.start(box,['last-result'])
+        self.assertEqual(c.usage(box)['held_u'],0)
+
+    def test_sleep_refusal(self):
+        from unittest.mock import patch
+        from .microvm import Channel
+        c,_=self.provision('disk')
+        actual=Channel.call
+        def low_space(channel,action,data=None,timeout=15):
+            if action=='pause':
+                return dict(actual(channel,'sample'),refusal='SNAPSHOT_SPACE')
+            return actual(channel,action,data,timeout)
+        with c.sandbox(task='disk',budget_u=2000) as box:
+            c.write(box,'data.json','[9]')
+            first=json.loads(list(c.run(box,['json-summary','data.json']))[0]['data'])
+            with patch.object(Channel,'call',low_space), self.assertRaisesRegex(RuntimeError,'SNAPSHOT_SPACE'):
+                c.pause(box)
+            self.assertEqual(c.inspect(box)['state'],'READY')
+            self.assertEqual(c.usage(box)['held_u'],600)
+            self.assertEqual(json.loads(list(c.run(box,['last-result']))[0]['data']),first)
+            c.pause(box)
+            root=Path(self.s.checkpoints[box]['root'])
+            self.assertTrue((root/'memory').is_file())
+            c.resume(box)
+            self.assertFalse((root/'memory').exists())
+            self.assertEqual(json.loads(list(c.run(box,['last-result']))[0]['data']),first)
+        self.assertFalse(root.exists())
+
+    def test_orphan_branch(self):
+        c,_=self.provision('orphan')
+        full=Client(self.owner.issue('orphan','orphan',scopes=['run','read','files','stop','fork'])['token'],self.endpoint)
+        opts=dict(task='orphan',budget_u=1200,ttl_s=45,template='summary-v1')
+        with full.sandbox(**opts) as parent:
+            c.write(parent,'data.json','[83]')
+            first=json.loads(list(c.run(parent,['json-summary','data.json']))[0]['data'])
+            c.pause(parent)
+            root=Path(self.s.checkpoints[parent]['root'])
+            child=full.fork(parent,**opts)['resource']
+        try:
+            self.assertFalse(root.exists())
+            self.assertEqual(c.usage(parent)['held_u'],0)
+            self.assertEqual(c.usage(child)['held_u'],600)
+            self.assertEqual(json.loads(list(c.run(child,['last-result']))[0]['data']),first)
+            c.write(child,'data.json','[24]')
+            self.assertEqual(json.loads(list(c.run(child,['json-summary','data.json']))[0]['data'])['sum'],24)
+        finally:
+            c.stop(child)
+        self.assertEqual(c.request('GET','/balance')['held_u'],0)
+        self.assertFalse(self.s.checkpoints)

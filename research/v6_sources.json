@@ -1,0 +1,44 @@
+[
+  {
+    "source": "nightona-co/nightona",
+    "commit": "3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c",
+    "path": "apps/api/src/sandbox/managers/sandbox.manager.ts",
+    "blob": "183628f680c6d10ed7435ca10c972912dcacca30",
+    "sha256": "8d21fa5fbe80fb1d23031e824e540e7e3a0cba4a48639e2b22aba43d9b9880ba"
+  },
+  {
+    "source": "nightona-co/nightona",
+    "commit": "3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c",
+    "path": "apps/proxy/pkg/proxy/proxy.go",
+    "blob": "3232dc2e2a9b572d0531a44e2d184b1dae92e312",
+    "sha256": "e1892fdcb48a3ee04a6a24656b27a0dd6750c5d1fda48d86cb04d106ffeb53a8"
+  },
+  {
+    "source": "nightona-co/nightona",
+    "commit": "3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c",
+    "path": "apps/runner/pkg/runner/v2/executor/snapshot.go",
+    "blob": "37604e277df306352c0ca6ae93e797131796450b",
+    "sha256": "2ff9d80ca3776db1b9082d8365df537b761db266bbedb941ad325bd2ba4ca439"
+  },
+  {
+    "source": "e2b-dev/runtime",
+    "commit": "c775685f83091842c5887ef5a14116efda6a157b",
+    "path": "packages/api/internal/handlers/sandbox_fork.go",
+    "blob": "0927a58a01ca899d253ea91f7e3202e8cdbb8586",
+    "sha256": "e6de66a5e8f4880d6bb995b932ad9f212b4b81a29ae645f13b57f5b3f96d32d4"
+  },
+  {
+    "source": "e2b-dev/runtime",
+    "commit": "c775685f83091842c5887ef5a14116efda6a157b",
+    "path": "packages/orchestrator/pkg/sandbox/snapshot.go",
+    "blob": "5df22aa746d4f3b90989694d25ccfdbf3ee72a18",
+    "sha256": "edb59a65ffa62479845f8746d0da7d6dc732e98c3b73058ccb50b10b81176ebc"
+  },
+  {
+    "source": "e2b-dev/runtime",
+    "commit": "c775685f83091842c5887ef5a14116efda6a157b",
+    "path": "packages/orchestrator/pkg/tcpfirewall/proxy.go",
+    "blob": "48b0fbaa79a76e9a5b1363a710b0f372b46875b4",
+    "sha256": "cee8c607c8b724ba60d3327fe0d798583049ec633b6f4f4fbfb87f77126f9465"
+  }
+]

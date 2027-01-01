@@ -11,6 +11,7 @@ import time
 from .service import Service,operation
 from .store import DEFAULT,DEN,Problem,day,need,uid,validate
 from . import jobs
+from runtime.upstream_memory import fork_fits
 
 ROOT=Path(__file__).resolve().parents[1]
 CG=Path('/sys/fs/cgroup')
@@ -46,12 +47,20 @@ def gone(boot,group):
         return False
 
 class Channel:
-    def __init__(self,assets):
+    def __init__(self,assets,*,announce=False):
+        if isinstance(assets,subprocess.Popen):
+            self.process=assets
+            return
         env={k:os.environ[k] for k in ('HOME','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS') if k in os.environ}
         env.update(PATH='/usr/bin:/bin',LANG='C.UTF-8')
+        if isinstance(assets, Path):
+            arguments, descriptors = [str(assets)], ()
+        else:
+            descriptors = tuple(assets.fds)
+            arguments = ['--pre-stage' if announce else '--sealed', assets.initrd_sha256, *map(str, descriptors)]
         self.process=subprocess.Popen(['/usr/bin/systemd-run','--quiet','--user','--scope',
             '-p','Delegate=yes','-p','RuntimeMaxSec=60s','-p','TimeoutStopSec=2s',
-            '/usr/bin/python3','-B','-m','lab.cell',str(assets)],env=env,cwd=ROOT,
+            '/usr/bin/python3','-B','-m','lab.cell',*arguments],env=env,cwd=ROOT,pass_fds=descriptors,
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
 
     def bind(self):
@@ -123,7 +132,9 @@ class MicroVM(Service):
         self.assets=Path(assets).resolve(strict=True)
         self.shutdown=threading.Event()
         self.threads={}
+        self.checkpoints={}
         self.guard=threading.Lock()
+        self.staged=None
         self.owner_fd=os.open(Path(path).resolve(),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
         try:
             fcntl.flock(self.owner_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -138,6 +149,8 @@ class MicroVM(Service):
                     db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
                 for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
                     self.recover(db,b)
+            from lab.cell import Template
+            self.template=Template(self.assets)
         except BaseException:
             os.close(self.owner_fd)
             raise
@@ -145,10 +158,56 @@ class MicroVM(Service):
     def close(self):
         self.shutdown.set()
         with self.guard:
+            self.discard_staged()
             active=list(self.threads.values())
         for thread in active:
             thread.join()
+        self.template.close()
         os.close(self.owner_fd)
+
+    def discard_staged(self):
+        # Caller holds guard. No VM can exist until worker commits the binding.
+        if self.staged:
+            channel, _, timer = self.staged
+            self.staged = None
+            timer.cancel()
+            channel.close()
+
+    def pre_stage(self):
+        """Operator-only, one empty sidecar. No pre-boot, identity or guest bytes."""
+        with self.guard:
+            need(not self.shutdown.is_set() and self.staged is None and
+                 len(self.threads)<self.limits.workers,409,'STAGE_BUSY')
+            deadline = time.monotonic()+3
+            channel = Channel(self.template, announce=True)
+            try:
+                output = channel.process.stdout
+                need(select.select([output],[],[],3)[0] and
+                     output.readline(64)==b'{"prepared":true}\n',503,'STAGE_FAILED')
+                def expire():
+                    with self.guard:
+                        if self.staged and self.staged[0] is channel:
+                            self.discard_staged()
+                remaining = deadline-time.monotonic()
+                need(remaining>0 and not self.shutdown.is_set(),503,'STAGE_EXPIRED')
+                timer = threading.Timer(remaining,expire)
+                self.staged = channel, deadline, timer
+                timer.start()
+            except BaseException:
+                self.staged = None
+                channel.close()
+                raise
+
+    def next_channel(self):
+        with self.guard:
+            if self.staged:
+                channel, deadline, timer = self.staged
+                if time.monotonic()<deadline and channel.process.poll() is None:
+                    self.staged = None
+                    timer.cancel()
+                    return Channel(channel.process)
+                self.discard_staged()
+        return Channel(self.template)
 
     def grouped(self,db,clause,args):
         result=super().grouped(db,clause,args)
@@ -233,14 +292,25 @@ class MicroVM(Service):
         self.audit(db,'controller','fenced-waiver',bid)
 
     def seal(self,db,bid):
+        self.checkpoints.pop(bid,None)
+        db.execute('DELETE FROM sleepers WHERE box=?',(bid,))
         db.execute('DELETE FROM files WHERE box=?',(bid,))
         db.execute("UPDATE boxes SET state='TERMINATED',revision=revision+1,hold_day=NULL WHERE id=?",(bid,))
 
     def write(self,db,method,path,data,match,task,scopes,now,actor):
         if not task:
             return super().write(db,method,path,data,match,task,scopes,now,actor)
-        if path.endswith('/fork'):
-            raise Problem(422,'VM_FORK_DISABLED')
+        fork=re.fullmatch(r'/v1/sandboxes/([0-9a-f]{32})/fork',path)
+        if fork:
+            need(method=='POST',405,'METHOD')
+            need({'fork','run','files'}<=set(scopes),403,'SCOPE')
+            parent=self.getbox(db,fork[1],task)
+            need(parent['state']=='PAUSED' and parent['expires']>now and fork[1] in self.checkpoints,409,'CHECKPOINT')
+            need(not jobs.active(db,fork[1]),409,'BUSY')
+            need(fork_fits(1,self.limits.workers),429,'HOST_FULL')
+            need(match=='"'+str(parent['revision'])+'"',412,'REVISION')
+            need(db.execute("""SELECT 1 FROM vm_sessions v JOIN credentials c ON c.id=v.owner
+                    WHERE v.box=? AND c.expires>? AND c.revoked=0""",(fork[1],now)).fetchone(),409,'EXPIRED')
         if path.endswith('/cancel'):
             need('stop' in scopes and method=='POST',403,'SCOPE')
             op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()
@@ -251,17 +321,22 @@ class MicroVM(Service):
             need(job and job['id']==op['id'],409,'ALREADY_COMPLETE')
             db.execute("UPDATE jobs SET state='stopping',reason='CANCELLED' WHERE id=?",(job['id'],))
             return 202,dict(operation(op),status='pending')
-        if path=='/v1/sandboxes':
+        if path=='/v1/sandboxes' or fork:
             need(db.execute("SELECT count(*) n FROM boxes WHERE state!='TERMINATED'").fetchone()['n']<self.limits.workers,429,'HOST_FULL')
             need(day(now)==day(now+65),409,'ROLLOVER')
             if data.get('template')=='summary-v1':
                 data=dict(data,template='python-v1')
-            _,op=super().write(db,method,path,data,match,task,scopes,now,actor)
+            _,op=super().write(db,method,'/v1/sandboxes',data,match,task,scopes,now,actor)
             bid,oid=op['resource'],op['id']
             deadline=now+min(45,data['ttl_s'])
             db.execute("UPDATE boxes SET state='STARTING',expires=? WHERE id=?",(deadline,bid))
             db.execute('INSERT INTO vm_sessions(box,owner,epoch,boot) VALUES(?,?,?,?)',
                        (bid,actor,uid(),BOOT.read_text().strip()))
+            if fork:
+                db.execute("UPDATE boxes SET parent=? WHERE id=?",(fork[1],bid))
+                db.execute("UPDATE vm_sessions SET sequence=(SELECT sequence FROM vm_sessions WHERE box=?) WHERE box=?",(fork[1],bid))
+                db.execute("INSERT INTO files SELECT ?,path,content FROM files WHERE box=?",(bid,fork[1]))
+                self.audit(db,actor,'fork',bid)
             db.execute("UPDATE operations SET frames='[]' WHERE id=?",(oid,))
         else:
             m=re.fullmatch(r'/v1/sandboxes/([^/]+)(?:/(files|commands|pause|resume))?',path)
@@ -276,9 +351,12 @@ class MicroVM(Service):
                 return super().write(db,method,path,data,match,task,scopes,now,actor)
             need(not jobs.active(db,bid),409,'BUSY')
             need(b['state'] in ('READY','PAUSED'),409,'STATE')
+            waking=(action=='commands' and b['state']=='PAUSED' and self.auto_wake and
+                    db.execute("SELECT 1 FROM sleepers WHERE box=? AND revision=?",(bid,b['revision'])).fetchone())
             if action!='terminate':
+                need(not db.execute("SELECT 1 FROM boxes WHERE parent=? AND state='STARTING'",(bid,)).fetchone(),409,'FORK_BUSY')
                 need(match=='"'+str(b['revision'])+'"',412,'REVISION')
-                need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
+                need(b['state']==('PAUSED' if action=='resume' or waking else 'READY'),409,'STATE')
             if action=='commands':
                 need(db.execute("SELECT count(*) n FROM operations WHERE box=? AND action='commands'",
                                 (bid,)).fetchone()['n']<MAX_COMMANDS,422,'JOB_LIMIT')
@@ -309,7 +387,7 @@ class MicroVM(Service):
     def worker(self,bid):
         channel=None
         try:
-            channel=Channel(self.assets)
+            channel=self.next_channel()
             group=channel.bind()
             with self.tx() as db:
                 need(db.execute("UPDATE vm_sessions SET scope=? WHERE box=? AND scope IS NULL",(group,bid)).rowcount==1,409,'ALREADY_CLAIMED')
@@ -349,13 +427,32 @@ class MicroVM(Service):
                         jobs.fail(self,db,j,j['reason'] or 'STOPPED')
                     action='stop'
                     j=None
+                elif not j and self.auto_wake and b['state']=='READY' and now-b['touched']>=self.idle:
+                    # Reserve a durable operation before releasing the DB lock.
+                    oid=uid()
+                    owner=db.execute("SELECT owner FROM vm_sessions WHERE box=?",(bid,)).fetchone()['owner']
+                    db.execute("INSERT INTO operations VALUES(?,?,'pause','[]')",(oid,bid))
+                    db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",
+                               (oid,bid,owner,'{"idle":true}',b['expires']))
+                    self.audit(db,'clock','idle',bid)
+                    continue
                 elif j:
                     need(j['state']=='queued',409,'ALREADY_CLAIMED')
                     payload=json.loads(j['payload'])
                     action=db.execute('SELECT action FROM operations WHERE id=?',(j['id'],)).fetchone()['action']
                     action={'create':'boot','commands':'run','terminate':'stop'}.get(action,action)
-                    lease=uid()
-                    db.execute("UPDATE jobs SET state='launched',lease=?,payload=NULL WHERE id=?",(lease,j['id']))
+                    if action=='boot' and b['parent']:
+                        ref=self.checkpoints.get(b['parent'])
+                        need(ref,409,'CHECKPOINT_LOST')
+                        payload=dict(values=ref)
+                    if action=='run' and b['state']=='PAUSED':
+                        need(self.auto_wake and db.execute("SELECT 1 FROM sleepers WHERE box=? AND revision=?",
+                             (bid,b['revision'])).fetchone(),409,'MANUAL_PAUSE')
+                        # Keep the command queued until a verified resume commits.
+                        action,payload,j='resume',{},None
+                    else:
+                        lease=uid()
+                        db.execute("UPDATE jobs SET state='launched',lease=?,payload=NULL WHERE id=?",(lease,j['id']))
                     self.audit(db,'supervisor',action,bid)
             if action=='sample' and time.monotonic()<pulse:
                 time.sleep(.05)
@@ -366,22 +463,38 @@ class MicroVM(Service):
             need(time.monotonic()-start<=timeout,503,'TIMEOUT')
             pulse=time.monotonic()+.5
             with self.tx() as db:
-                sample=record(self,db,bid,action,reply)
+                refused=reply.get('refusal')
+                if refused:
+                    need(action=='pause' and refused=='SNAPSHOT_SPACE' and reply['pids']>0
+                         and reply['snapshot_bytes']==0,503,'BAD_REFUSAL')
+                sample=record(self,db,bid,'sample' if refused else action,reply)
                 current=jobs.active(db,bid)
                 if j:
                     need(current and current['id']==j['id'] and current['lease']==lease and current['state']=='launched',409,'FENCED')
                     if action!='stop':
                         need(jobs.valid(db,current,int(self.clock())),409,'EXPIRED')
+                if refused:
+                    jobs.fail(self,db,current,refused)
+                    db.execute("UPDATE boxes SET touched=? WHERE id=?",(int(self.clock()),bid))
+                    continue
                 if action=='stop':
                     if current and not j:
                         jobs.fail(self,db,current,'STOPPED')
                     need(not reply['pids'],503,'NOT_FENCED')
                     self.finish(db,b,sample)
                 elif action in ('boot','pause','resume'):
+                    if action=='pause':
+                        self.checkpoints[bid]=reply['checkpoint']
+                        if payload.get('idle'):
+                            db.execute("INSERT INTO sleepers VALUES(?,?)",(bid,b['revision']+1))
+                    elif action=='resume':
+                        self.checkpoints.pop(bid,None)
+                        db.execute("DELETE FROM sleepers WHERE box=?",(bid,))
                     state='PAUSED' if action=='pause' else 'READY'
                     db.execute("UPDATE boxes SET state=?,revision=revision+?,touched=? WHERE id=?",
                                (state,int(action!='boot'),int(self.clock()),bid))
                 elif action=='run':
+                    db.execute("UPDATE boxes SET touched=? WHERE id=?",(int(self.clock()),bid))
                     result=reply['result']
                     seq=db.execute('SELECT sequence FROM vm_sessions WHERE box=?',(bid,)).fetchone()['sequence']
                     need(result['sequence']==seq+int(payload['values'] is not None),503,'SEQUENCE')

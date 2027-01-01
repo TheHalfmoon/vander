@@ -15,5 +15,6 @@ Call `runner.worker.run(argv, files, timeout_s, emit, cancelled=None)` with a te
 * `json-summary data.json` reports count, sum, min and max for a JSON array of signed 64-bit integers. Invalid input returns exit 65.
 * `cat`, `wc` and `sha256sum` take one uploaded filename. `echo` prints literal arguments. `pwd` reports /workspace.
 * `stream-demo` emits three lines across stdout and stderr. `wait` sleeps ten seconds for deadline tests.
+* `pty-demo sum count` exchanges a fixed menu with a private Linux pseudoterminal. Supply up to seven `sum` or `count` choices. The worker automatically sends `quit`. A lone `wait` leaves the menu idle for cancellation or timeout. A trusted local caller can instead pass `["pty-demo"]` and a short `reply=` callback that returns one allowed choice per prompt, ending with `quit`. See the [terminal drill](../engineering/v6/pty.md).
 
 Callbacks receive channel and text, preserving LF. Keep callbacks short. Cancellation is checked about every 80 ms while draining and raises RuntimeError. The in-namespace timer kills a workload at its deadline (exit 124). A separate GNU timeout guards the entire command with 250 ms setup allowance and a 100 ms kill grace. Monitor failure raises RuntimeError. Unsupported input raises ValueError.

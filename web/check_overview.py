@@ -83,6 +83,14 @@ def check(port, owner, live, screenshots):
                 response = route.fetch()
                 route.fulfill(response=response, json=dict(response.json(), mode="firecracker-dev"))
             page.route(origin + "/v1/system", vm_mode)
+        find("#catalog summary").click()
+        for name,fields in [('org', ['org']), ('project', ['project']), ('task', ['task','agent'])]:
+            for field in fields:
+                find("#"+field+"Name").fill("test-"+field)
+            find("#owner").fill(owner)
+            click("#register button")
+            expect(find("#savedResource")).to_contain_text("test-"+name)
+        expect(find("#task")).to_have_value("test-task")
         find("#owner").fill(owner)
         click("#issue button")
         expect(find("#vmguide")).to_be_visible()
@@ -101,6 +109,11 @@ def check(port, owner, live, screenshots):
         if live:
             verify_result()
         click("#pause")
+        if live:
+            click("#fork")
+            verify_result()
+            click("#stop")
+            click("#list button:has-text('PAUSED')")
         click("#resume")
         expect(find("#command")).to_have_value("last-result")
         if live:
@@ -110,7 +123,7 @@ def check(port, owner, live, screenshots):
         click("#stop")
         click("#receipt")
         expect(find("#invoice")).to_contain_text("net_u")
-        find("#access summary").click()
+        find("#access > summary").click()
         find("#owner").fill(owner)
         click("#revoke button")
         assert not errors, errors

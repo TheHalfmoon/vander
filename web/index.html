@@ -106,7 +106,21 @@ GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 <option value="developer" data-ar="إدارة البيئات والملفات دون النسخ">Manage sandboxes and files without forks</option>
 <option value="observer" data-ar="عرض النشاط والتكاليف فقط">View activity and costs only</option></select></label>
 <button class="primary" data-ar="إصدار وربط مفتاح لساعة">Issue and connect for 1 hour</button></form>
-</div><form id="revoke" class="row"><label><span data-ar="معرّف المفتاح للإلغاء">Key ID to revoke</span><input id="keyid" required></label><button class="danger" data-ar="إلغاء المفتاح">Revoke key</button></form>
+</div>
+<details id="catalog"><summary data-ar="إضافة مؤسسة أو مشروع أو مهمة">Add an organization, project or task</summary>
+<form id="register">
+<p data-ar="أنشئ المؤسسة أولاً، ثم المشروع، ثم المهمة. أدخل رمز المالك أعلاه لكل خطوة. لا يمكن تغيير اسم المورد لاحقاً.">Create the organization first, then its project, then the task. Enter the owner token above for each step. Names are permanent.</p>
+<div class="pair"><label><span data-ar="نوع المورد">Resource</span><select id="kind">
+<option value="organizations" data-ar="مؤسسة">Organization</option><option value="projects" data-ar="مشروع">Project</option><option value="tasks" data-ar="مهمة">Task</option></select></label>
+<label><span data-ar="المؤسسة">Organization</span><input required pattern="[a-z0-9\-]{1,48}" id="orgName" dir="ltr"></label></div>
+<div class="pair"><label hidden><span data-ar="المشروع">Project</span><input id="projectName" dir="ltr" disabled required></label>
+<label hidden><span data-ar="المهمة">Task</span><input id="taskName" dir="ltr" disabled required></label>
+<label hidden><span data-ar="الوكيل">Agent</span><input id="agentName" dir="ltr" disabled required></label>
+<label><span data-ar="حد الإنفاق بالميكرو دولار">Limit in microdollars</span><input type="number" min="600" max="1000000000000" value="50000" required id="catalogCap"></label></div>
+<button data-ar="إنشاء المورد">Create resource</button>
+<output id="savedResource" aria-live="polite"></output>
+</form></details>
+<form id="revoke" class="row"><label><span data-ar="معرّف المفتاح للإلغاء">Key ID to revoke</span><input id="keyid" required></label><button class="danger" data-ar="إلغاء المفتاح">Revoke key</button></form>
 </details>
 <p data-ar="مسح الجلسة لا يوقف البيئات ولا يلغي المفاتيح.">Clearing the session leaves sandboxes and keys active.</p>
 <div hidden id="workspace">

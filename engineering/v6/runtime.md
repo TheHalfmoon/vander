@@ -1,0 +1,7 @@
+# Native execution boundary
+
+Fresh Ubuntu WSL2 confirmed non-root KVM API 12 and VM creation. About 7 GiB was available at the first check. A user scope with Delegate=yes applied CPU, memory and PID limits. The IO controller stopped at the user slice. SMT remains enabled. No system policy was modified.
+
+The local profile permits up to two trusted guests, a 45-second lifetime and fixed numeric workloads. The controller stages sealed images and binds a delegated scope before boot. The private sidecar speaks to a real Firecracker guest over vsock. An idle policy queues a pause only with no active job. Automatic sleep allows command wake. A manual pause requires explicit resume. A checkpoint retains the budget hold and consumes storage. Fork checks actor, task, scopes, state, capacity and active jobs before allocating a second reservation. The child starts from the paired local checkpoint with private writes. The drill verifies divergence, stop and reclamation. This is a single host and controller lifetime. There is no independent snapshot authority, secure off-host disposal, remote fencing or sibling fleet.
+
+Read [jailer findings](jailer.md), [preview boundary](network.md), [desktop](desktop.md), [PTY](pty.md) and [source decisions](source-reuse.md). Browser automation, Xvfb, restricted Linux PTY and the loopback preview are separate local paths. No arbitrary guest code, guest network or privileged launch is approved. On uncertain termination preserve accounting evidence and quarantine. Never infer death from loss of a controller connection.

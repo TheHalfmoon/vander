@@ -109,5 +109,25 @@ class Delivery(unittest.TestCase):
             self.assertFalse((self.d / "invalid").exists())
 
 
+
+class Inventory(unittest.TestCase):
+    def test_origins_and_members(self):
+        import hashlib
+        files = {x: (manage.ROOT / x).read_bytes() for x in manage.ALLOWED if (manage.ROOT / x).is_file()}
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "release.zip"
+            manage.bundle(files, archive)
+            digest = manage.checksum(archive)
+            inventory = manage.inventory(archive, digest)
+            self.assertEqual(inventory, manage.inventory(archive, digest))
+            expected = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+            self.assertEqual({f["name"]: f["hashes"][0]["content"] for f in inventory["components"]}, expected)
+            with self.assertRaises(ValueError):
+                manage.inventory(archive, "0"*64)
+            for path in manage.ORIGINS:
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    manage.validate({**files, path: files[path] + b"!"})
+
+
 if __name__ == "__main__":
     unittest.main()

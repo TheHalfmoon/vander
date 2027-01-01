@@ -53,14 +53,35 @@ export class Client {
     if(method!=='GET')headers['Idempotency-Key']=key??crypto.randomUUID()
     if(revision!==undefined)headers['If-Match']='"'+revision+'"'
     if(body!==undefined)headers['Content-Type']='application/json'
+    const data=JSON.stringify(body)
+    const signal=AbortSignal.timeout(30000)
+    const deadline=performance.now()+30000
+    const expired=()=>new Error('Request deadline, replay key='+headers['Idempotency-Key'])
     for(let n=0;n<3;n++){
-      const res=await fetch(this.#base+path,{method,headers,body:JSON.stringify(body),
-        redirect:'error',signal:AbortSignal.timeout(30000)})
-      if(res.ok)return res
+      if(signal.aborted||performance.now()>=deadline)throw expired()
+      let res:Response
+      try{
+        res=await fetch(this.#base+path,{method,headers,body:data,redirect:'error',signal})
+        if(signal.aborted||performance.now()>=deadline)throw expired()
+        if(res.ok){
+          if(res.status===204||path.split('?')[0].endsWith('/events'))return res
+          const bytes=await res.arrayBuffer()
+          if(signal.aborted||performance.now()>=deadline)throw expired()
+          return new Response(bytes,{headers:res.headers,status:res.status})
+        }
+      }catch(err){
+        if(signal.aborted||performance.now()>=deadline)throw expired()
+        if(!(err instanceof TypeError)||n===2)throw err
+        const delay=100*(n+1)
+        if(performance.now()+delay>=deadline)throw expired()
+        await new Promise(done=>setTimeout(done,delay))
+        continue
+      }
       const detail=await res.json().catch(()=>({}))
       const retry=Number(res.headers.get('Retry-After')??'0.2')
       if(![429,503].includes(res.status)||!Number.isFinite(retry)||retry>5||retry<0||n===2)
         throw new HTTPError(res.status,detail,headers['Idempotency-Key'])
+      if(signal.aborted||performance.now()+retry*1000>=deadline)throw expired()
       await new Promise(done=>setTimeout(done,retry*1000))
     }
     throw new Error('Unreachable')
@@ -147,6 +168,11 @@ export class Client {
   }
   usage(box:string):Promise<Usage>{return this.#json('GET','/sandboxes/'+id(box)+'/usage')}
   receipt(task:string){return this.#json('GET','/tasks/'+id(task)+'/receipt')}
+  async fork(box:string,task:string,budget_u:number,ttl_s=45,template='python-v1',key?:string,revision?:number){
+    const op=await this.mutate(box,'fork',{task,budget_u,ttl_s,template},key,revision)
+    if(op.resource===box)throw new Error('Fork returned parent')
+    return this.wait(op)
+  }
   async pause(box:string){return this.wait(await this.mutate(box,'pause'))}
   async resume(box:string){return this.wait(await this.mutate(box,'resume'))}
   async stop(box:string,key?:string){

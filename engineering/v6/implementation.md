@@ -1,0 +1,10 @@
+# Implementation record
+
+The [implementation](https://github.com/TheHalfmoon/vander/commit/3e515666f63af4190d6528424002cdfa91fa6da2) is a trusted development build. Follow [resume](resume.md) to reproduce. Technical evidence is organized by failure boundary.
+
+* W03 retains the Python transaction owner. [Cutover](pg.md) tests restricted old-reader delivery, while [isolation](isolation.md) covers controller death on either side of commit and reversible row policies. [Identity](identity.md) covers local MFA enrollment. [Wire](wire.md) and client tests cover the versioned HTTP contract, lost responses and a shared retry deadline.
+* W04–W08 and W12–W14 connect the [runtime](runtime.md), [ledger experiment](ledger.md), [measurements](performance.md) and [network checks](network.md). Go exercises reservation inside a caller transaction. It has no independent authority to admit a real billable request. Python and TypeScript remain the SDK entry points. C stays in the fixed guest and Xvfb panel. Replacing the controller in Rust, C++ or eBPF needs a comparable benchmark and a six-month payback case. No rewrite claim is made.
+* W09–W11 and W19 separate [terminal](pty.md), [desktop](desktop.md) and [pinned compatibility](compatibility.md) from simulated provider and payment paths. The overview and console exercise English and Arabic layouts, permissions and live guest commands. The engineering dashboard switches its summary language and keeps technical records in English.
+* W15–W18 use the [signed install](self-hosted.md), private inventory rehearsal and existing economic stress tests. A remote provider, paid demand and independent release review remain unverified.
+
+The [decision record](blockers.md) controls claims. The [71 original and ten extension rows](requirements.csv) preserve historic fields. Use v6_evidence, observed and missing_implementation alongside the original criteria. The [30-row subset](closure.csv) and [20 orders](work-orders.csv) distinguish case coverage from formal acceptance.

@@ -102,19 +102,34 @@ class Service(Store):
         need(type(data) is dict)
         need(token and token.isascii(),401,'AUTH')
         owner=secrets.compare_digest(token,self.owner)
-        with self.tx(shared=not owner) as db:
+        key_path=path=='/v1/keys' or path.startswith('/v1/keys/')
+        with self.tx(shared=not owner and not key_path) as db:
+            from . import owners
+            binding=None
             now=int(self.clock())
             if owner:
                 actor,task,scopes='owner',None,[]
+                if key_path:
+                    owners.restrict_bootstrap(db,path,data)
                 need(path in ('/v1/organizations','/v1/projects','/v1/tasks') or path=='/v1/keys' or path.startswith('/v1/keys/') or path.endswith('/preview'),403,'SCOPE')
             else:
-                row=db.execute('SELECT * FROM credentials WHERE digest=? AND expires>? AND revoked=0',(digest(token),now)).fetchone()
+                row=db.execute('SELECT * FROM credentials WHERE digest=? AND expires>?',(digest(token),now)).fetchone()
                 need(row,401,'AUTH')
-                actor,task,scopes=row['id'],row['task'],row['scopes'].split()
-                need(not path.startswith('/v1/keys') and path not in ('/v1/organizations','/v1/projects','/v1/tasks'),403,'SCOPE')
-                self.lock_task(db,task)
-                now=int(self.clock())
-                need(row['expires']>now,401,'AUTH')
+                if row['scopes']=='owner-mfa':
+                    actor,binding=owners.authorize(db,row,method,path,data)
+                    task,scopes=None,[]
+                else:
+                    need(not row['revoked'],401,'AUTH')
+                    actor,task,scopes=row['id'],row['task'],row['scopes'].split()
+                    need(not key_path and path not in ('/v1/organizations','/v1/projects','/v1/tasks'),403,'SCOPE')
+                    self.lock_task(db,task)
+                    now=int(self.clock())
+                    need(row['expires']>now,401,'AUTH')
+                    project=db.execute("SELECT project FROM tasks WHERE id=?",(task,)).fetchone()['project']
+                    if owners.enrolled(db,project):
+                        need(db.execute("""SELECT 1 FROM bindings b JOIN members m ON b.member=m.member
+                            AND b.project=m.project WHERE b.credential=? AND b.project=? AND m.role='owner'""",
+                            (actor,project)).fetchone(),403,'MEMBERSHIP')
             if task:
                 self.reconcile(db,now,task)
             if method=='GET':
@@ -130,6 +145,9 @@ class Service(Store):
                     raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])
                 return old['status'],result
             status,result=self.write(db,method,path,data,match,task,scopes,now,actor)
+            if binding and status==201:
+                db.execute('INSERT INTO bindings VALUES(?,?,?,?)',
+                           (binding['project'],binding['member'],result['id'],'key/'+digest(actor+key)))
             stored={'id':result['id']} if status==201 else result
             db.execute('INSERT INTO requests VALUES(?,?,?,?,?)',(actor,key,fp,status,json.dumps(stored)))
             self.audit(db,actor,method+' '+path.split('/')[-1] if task else 'key-change',

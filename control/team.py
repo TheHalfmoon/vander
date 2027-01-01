@@ -18,6 +18,8 @@ def assign(service,project,member,role):
 def issue(service,project,member,task,request_id):
     need(re.fullmatch('[a-zA-Z0-9-]{1,80}',request_id))
     with service.tx() as db:
+        from .owners import enrolled
+        need(not enrolled(db, project),403,'OWNER_MFA')
         row=db.execute('SELECT role FROM members WHERE project=? AND member=?',(project,member)).fetchone()
         need(row and row['role'] in ROLES,403,'MEMBERSHIP')
         need(db.execute('SELECT 1 FROM tasks WHERE id=? AND project=?',(task,project)).fetchone(),404,'TASK')
