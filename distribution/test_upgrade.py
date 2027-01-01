@@ -181,6 +181,16 @@ cell.main()
                     self.assertFalse((copy/"migration.json.next").exists())
                     cfg = json.loads((copy/"cell.json").read_bytes())
                     self.assertEqual(cfg["highest"], 7 if phase == "complete" else 6)
+                    if repeat == "always" and phase != "source":
+                        retry = subprocess.run([sys.executable, "-I", "-B", "-c",
+                            script.replace("record['phase']==phase", "True"), phase, repeat,
+                            "backup", copy.name, copy.name+".db"], cwd=self.root, text=True,
+                            capture_output=True, timeout=30)
+                        self.assertNotEqual(retry.returncode, 0)
+                        self.assertIn("Migration recovery unavailable", retry.stderr)
+                        self.assertNotIn(str(copy), retry.stderr)
+                        self.assertNotIn("private-secret", retry.stderr)
+                        self.assertFalse((self.root/(copy.name+".db")).exists())
                     self.cli("backup", copy.name, copy.name+".db")
                     report = copy/"migration.json"
                     if repeat == "always" and phase == "source":

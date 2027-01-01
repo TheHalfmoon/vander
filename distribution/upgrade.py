@@ -62,6 +62,13 @@ def _write(home, record):
 
 def recover(home, cfg):
     """The atomically selected generation alone decides which side committed."""
+    try:
+        _recover(home, cfg)
+    except Exception:
+        raise ValueError("Migration recovery unavailable. Check storage and retry") from None
+
+
+def _recover(home, cfg):
     (home / (REPORT + ".next")).unlink(missing_ok=True)
     path = home / REPORT
     if not path.exists():
