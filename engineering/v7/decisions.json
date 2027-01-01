@@ -257,5 +257,31 @@
     "classification": "C",
     "remaining": "Connect verified installs to console, MCP and microVM execution",
     "external_dependency": "Package redistribution rights and production signing authority"
+  },
+  "R048": {
+    "sha": "9a29c9cc6fd2ec169fd792af1f517d2d2e794842",
+    "evidence": "engineering/v7/payment.md",
+    "review_evidence": "engineering/v7/payment-review.md",
+    "review_sha": "641028b810cd734a64a6dbe8a08eec2fe97bea76",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Add real provider transport and verify statement import against delayed external events",
+    "external_dependency": "Provider test account and independent settlement statement"
+  },
+  "R049": {
+    "sha": "4743c3673b7ef2aa3b059fb56ef97a7e6dbd603e",
+    "evidence": "engineering/v7/recording.md",
+    "review_evidence": "engineering/v7/record-review.md",
+    "review_sha": "641028b810cd734a64a6dbe8a08eec2fe97bea76",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Exercise genuine browser and VM capture with enrolled identities and backup erasure",
+    "external_dependency": "Independent privacy review and key custody"
   }
 }
