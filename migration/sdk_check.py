@@ -1,5 +1,6 @@
 """Offline provider wire fixture. Only --fetch retrieves pinned public packages."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -37,7 +38,8 @@ def stage(cache, *, fetch=False):
         yield name, data
 
 
-def capture(cache):
+@contextmanager
+def isolated_command(cache):
     with tempfile.TemporaryDirectory() as temp:
         for name, data in stage(cache):
             (Path(temp)/name).write_bytes(data)
@@ -50,8 +52,12 @@ def capture(cache):
                    "/usr/bin/prlimit", "--core=0", "--cpu=30", "--as=1073741824",
                    "/usr/bin/python3", "-I", "-S", "-B", "/capture.py",
                    str(os.stat("/proc/self/ns/net").st_ino)]
-        output = subprocess.check_output(command, env={"PATH":"/usr/bin:/bin", "HOME":"/tmp", "LANG":"C"},
-                                         timeout=45)
+        yield command, {"PATH":"/usr/bin:/bin", "HOME":"/tmp", "LANG":"C"}
+
+
+def capture(cache):
+    with isolated_command(cache) as (command, env):
+        output = subprocess.check_output(command, env=env, timeout=45)
     return json.loads(output)
 
 

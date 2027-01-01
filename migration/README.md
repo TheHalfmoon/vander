@@ -40,3 +40,5 @@ Run `python -B -m unittest migration.test_adapter -v`. Five tests exercise the r
 For an approved disposable local lab, call `replay(client, profile, recipes[profile], task="demo-task", budget_u=50000, key=unique_id)` with a scoped [Vander client](../clients/README.md). This creates a sandbox. The key applies only to creation. Never automatically retry an entire recipe. On ambiguous failure reconcile the operation and receipt before any new attempt. Output contains native intermediate Vander results. A nonzero exit, timeout or cancelled stream ends execution early. API errors propagate. The client attempts termination on context exit. Verify final usage and released holds even when cleanup raises.
 
 On source drift, remove the affected profile from use, preserve the original workflow, and retest against an approved pinned client and sanitized recordings before advertising compatibility. Keep rejection counts by profile without storing recipe contents.
+
+For the isolated SDK bridge to a running local service, see the [W19 lifecycle matrix](../engineering/v7/compatibility.md).
