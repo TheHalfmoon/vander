@@ -140,5 +140,18 @@
     "remaining": "Qualify independent processor records and custody against the supported offline model.",
     "external_dependency": "Independent processor and commercial validation",
     "review_sha": "12e291b8d7240cecad763119666af0978a931358"
+  },
+  "R036": {
+    "sha": "82be5536cbc6c1eeb1af28688a9bd157fb6bd8ef",
+    "evidence": "engineering/v7/intervals.md",
+    "review_evidence": "engineering/v7/interval-review.md",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Add continuous storage and aggregate memory evidence, automated independent anchoring and paired settlement recovery.",
+    "external_dependency": "Independent host and hardware durability qualification",
+    "review_sha": "78324f473a2e36c9f2da54fe76eef8e025d40390"
   }
 }
