@@ -23,3 +23,15 @@ The generator now requires the publication directory. The Ubuntu archive keyring
 The [notice register](../../supply/notice-register.json) supplies six additional attribution records using the pinned registry archives and repository revisions. Preserve their original terms. The available device_tree repository revision describes 1.0.3. Its metadata cannot supply a missing notice for 1.1.0. Seek an authoritative version-specific attribution and redistribution review. Windows import archives also need separate qualification before distribution. Never derive a grant from an SPDX declaration.
 
 The installer and upgrade validator pin both reports, the notice register and seven notice files. A missing or edited member invalidates the package. Previous releases without those records cannot be selected by this bootstrap. Preserve the old bootstrap for offline recovery and test a second compatible generation before authorizing a return. No automatic downgrade is permitted. The added audits reuse existing archive, SPDX and guest construction code. Upstream application code has not been imported into the service.
+
+## Restore missing release inputs from Git pins
+
+Use the [cache builder](source_cache.py) in a trusted Linux checkout. Point it at a private local filesystem that supports hard links. The command stages missing objects, verifies digests before creating their final names and refuses a changed existing object. No downloaded code is run. This verifies source bytes and archive membership. Exact publisher link inputs remain open.
+
+    python3 -B engineering/v8/source_cache.py ../cache --fetch
+    python3 -B -m supply.ubuntu_archive ../publication ../cache --fetch
+    python3 -B engineering/v8/source_cache.py ../cache --publication ../publication
+    python3 -B -m migration.sdk_check ../sdk7 --fetch
+    python3 -B -m unittest engineering.v8.test_source_cache
+
+An unprivileged WSL check verified the 197 registry archives, Cargo.lock derived from the pinned source, Firecracker release and five source inputs. The three Ubuntu source members matched the independently verified signed publication. A selective refill exercised a missing linux-signed.dsc from the frozen snapshot, a missing device_tree-1.1.0.crate and regeneration of Cargo.lock. Other inputs came from already pinned bytes. Five tests cover wrong data, bounds, symlinks, existing conflicts, publication races and reuse. Follow the [guest acquisition steps](../v7/provenance.md) separately.
