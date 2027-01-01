@@ -1,13 +1,23 @@
 """Local operator workflow for the single-writer Firecracker development service."""
+import hashlib
 import hmac
+import json
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from . import jobs
-from .store import DEN, need, uid
+from .store import DEN, Problem, need, uid
+
+MAX_LEDGER_ROWS = 8192
+APPEAL_SECONDS = 300
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS incidents(
  id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL,
  state TEXT NOT NULL CHECK(state IN ('reported','suspended','confirmed','reinstated')));
 CREATE INDEX IF NOT EXISTS incident_scope ON incidents(state,kind,target);
+CREATE TABLE IF NOT EXISTS incident_appeals(
+ incident TEXT PRIMARY KEY REFERENCES incidents, nonce TEXT NOT NULL,
+ issued INTEGER NOT NULL, decision BLOB NOT NULL, signature BLOB);
 CREATE TABLE IF NOT EXISTS incident_sessions(
  incident TEXT REFERENCES incidents, box TEXT REFERENCES vm_sessions,
  epoch TEXT NOT NULL, boot TEXT NOT NULL, scope TEXT, proof TEXT, gross_u INTEGER,
@@ -107,11 +117,15 @@ def _verify(vm, db, session):
     return v["scope"], proof, gross
 
 
-def _balances(vm, db):
+def _balances(db):
     # Dedicated development ledger. Other live sessions may still hold funds.
+    for table in ("movements", "budgets"):
+        need(not db.execute(f"SELECT 1 FROM {table} LIMIT 1 OFFSET ?",
+                            (MAX_LEDGER_ROWS,)).fetchone(), 409, "RECONCILIATION_LIMIT")
     totals = {}
     for row in db.execute("""SELECT m.*,b.task,t.org,t.project,t.agent FROM movements m
-                             JOIN boxes b ON b.id=m.box JOIN tasks t ON t.id=b.task"""):
+                             LEFT JOIN boxes b ON b.id=m.box LEFT JOIN tasks t ON t.id=b.task"""):
+        need(row["org"] is not None, 409, "ACCOUNTING_MISMATCH")
         period = "period/" + row["org"] + "/"
         for key in ("box/"+row["box"], "task/"+row["task"], "project/"+row["project"],
                     "agent/"+row["agent"], "org/"+row["org"], "wallet/"+row["org"],
@@ -134,19 +148,66 @@ def confirm(vm, token, case):
             scope, proof, gross = _verify(vm, db, session)
             db.execute("""UPDATE incident_sessions SET scope=?,proof=?,gross_u=?
                 WHERE incident=? AND box=?""", (scope, proof, gross, case, session["box"]))
-        _balances(vm, db)
+        _balances(db)
         if row["state"] == "suspended":
             _transition(vm, db, case, "confirmed")
 
 
-def reinstate(vm, token, case):
-    """Uphold an appeal. Independent cases and prior credential revocations still apply."""
+def configure_reviewer(vm, public_key):
+    """Trusted startup only. Never accept the pin through a case action."""
+    from .microvm import MicroVM
+    need(type(vm) is MicroVM and not vm.shutdown.is_set(), 409, "PROFILE")
+    need(type(public_key) is bytes and len(public_key) == 32, 400, "REVIEW_KEY")
+    with vm.guard:
+        need(not hasattr(vm, "_appeal_pin"), 409, "REVIEW_PINNED")
+        vm._appeal_pin = (Ed25519PublicKey.from_public_bytes(public_key),
+                          hashlib.sha256(public_key).hexdigest(), uid())
+
+
+def _decision(vm, row, nonce, issued):
+    pin = getattr(vm, "_appeal_pin", None)
+    need(pin, 403, "REVIEW_DISABLED")
+    key, fingerprint, instance = pin
+    body = dict(action="vander.incident.reinstate.v1", case=dict(row),
+                reviewer=fingerprint, instance=instance, nonce=nonce,
+                issued=issued, expires=issued+APPEAL_SECONDS)
+    return key, fingerprint, json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+
+
+def appeal_request(vm, token, case):
+    """Issue fresh bytes for independent review, superseding any pending request."""
     _authorize(vm, token)
     with vm.tx() as db:
-        state = _case(db, case)["state"]
-        if state == "reinstated":
-            return
-        need(state == "confirmed", 409, "INCIDENT_STATE")
+        row = _case(db, case)
+        need(row["state"] == "confirmed", 409, "INCIDENT_STATE")
+        nonce, issued = uid(), int(vm.clock())
+        _, _, decision = _decision(vm, row, nonce, issued)
+        result = db.execute("""INSERT INTO incident_appeals VALUES(?,?,?,?,NULL)
+            ON CONFLICT(incident) DO UPDATE SET nonce=excluded.nonce, issued=excluded.issued,
+            decision=excluded.decision WHERE signature IS NULL""", (case, nonce, issued, decision))
+        need(result.rowcount == 1, 409, "APPEAL_USED")
+        return decision
+
+
+def reinstate(vm, token, case, signature=None):
+    """Consume one independent approval atomically with the owner's transition."""
+    _authorize(vm, token)
+    with vm.tx() as db:
+        row = _case(db, case)
+        need(row["state"] == "confirmed", 409, "INCIDENT_STATE")
+        req = db.execute("SELECT * FROM incident_appeals WHERE incident=?", (case,)).fetchone()
+        need(req and req["signature"] is None and type(signature) is bytes and len(signature) == 64,
+             403, "APPEAL_REQUIRED")
+        key, fingerprint, decision = _decision(vm, row, req["nonce"], req["issued"])
+        need(decision == req["decision"], 403, "APPEAL_CHANGED")
+        try:
+            key.verify(signature, decision)
+        except InvalidSignature as exc:
+            raise Problem(403, "APPEAL_INVALID") from exc
+        _balances(db)
+        need(req["issued"] <= vm.clock() < req["issued"]+APPEAL_SECONDS, 403, "APPEAL_EXPIRED")
+        db.execute("UPDATE incident_appeals SET signature=? WHERE incident=?", (signature, case))
+        vm.audit(db, "reviewer/"+fingerprint, "incident-approved", case)
         _transition(vm, db, case, "reinstated")
 
 

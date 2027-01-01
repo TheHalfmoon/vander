@@ -1,6 +1,8 @@
 # R042 · Local abuse response
 
-Use the trusted process that owns a running `control.microvm.MicroVM` and its private SQLite cell. The operator supplies the existing cell owner credential. Task keys cannot perform case actions. The workflow covers the ordinary Firecracker development profile only. It has no public incident endpoint, distributed authority, automatic fraud detection, separate reviewer identities or external appeal desk. Use synthetic reports without sending traffic or storing customer content.
+Use the trusted process that owns a running `control.microvm.MicroVM` and its private SQLite cell. The operator supplies the existing cell owner credential. Task keys cannot perform case actions. The workflow covers the ordinary Firecracker development profile only. It has no public incident endpoint, distributed authority, automatic fraud detection or external appeal desk. Use synthetic reports without sending traffic or storing customer content.
+
+At startup the trusted host administrator pins an independently provisioned raw 32-byte Ed25519 public key once per VM controller. Verify its SHA-256 fingerprint with the designated reviewer. Keep the private key on the reviewer's side. Never let the owner credential select or replace the pin through a case action. Without setup, suspensions and confirmations still work and appeals stay disabled. Anyone controlling the host process or database remains trusted.
 
 ## Operator procedure
 
@@ -12,17 +14,23 @@ Use the trusted process that owns a running `control.microvm.MicroVM` and its pr
 ```python
 from control import incidents
 
+# Trusted host setup before accepting case actions
+incidents.configure_reviewer(vm, reviewer_public_bytes)
+
 case = incidents.report(vm, owner_token, "task", "demo-task", "spam")
 incidents.suspend(vm, owner_token, case)
 record = incidents.inspect(vm, owner_token, case)
 # Once the owning worker has stopped the sessions
 incidents.confirm(vm, owner_token, case)
 confirmed = incidents.inspect(vm, owner_token, case)
-# Only after upholding a mistaken-suspension appeal
-incidents.reinstate(vm, owner_token, case)
+request = incidents.appeal_request(vm, owner_token, case)
+# The reviewer checks the exact request and signs it separately if approved.
+incidents.reinstate(vm, owner_token, case, reviewer_signature)
 ```
 
-Transitions append an owner event and an outbox record in the same transaction. Repeated suspension or confirmation within the active state and repeated reinstatement do not duplicate transitions. Inspect returns case metadata, session proofs, gross units and ordered events. The local owner is a shared authority. Audit history identifies that role only.
+The reviewer checks the confirmed record, evidence, case ID, scope, reason, reviewer fingerprint and action `vander.incident.reinstate.v1` before signing the exact JSON bytes returned by `appeal_request`. Return the raw 64-byte signature to the operator. A pending request is valid for five minutes on the trusted controller clock. Each request replaces any pending challenge for the same case. A restart requires a new pin setup and request. Leave the case blocked if the reviewer declines.
+
+Successful reinstatement records the signed decision in `incident_appeals`, a reviewer approval event identified by key fingerprint, and the shared owner's transition with both outbox records in one transaction. Inspect returns case metadata, session proofs, gross units and ordered events. Repeated suspension and confirmation do not duplicate transitions. Reusing a completed approval fails with `INCIDENT_STATE`.
 
 ## Evidence and failure handling
 
@@ -32,12 +40,12 @@ The worker owns reclamation and settlement. A missing fence during stop leaves t
 
 ## Verification
 
+Confirmation and reinstatement each reconcile shared and per-box held and spent totals in one SQLite writer transaction. The development limit is 8,192 movements and 8,192 budgets per cell. Each size check reads at most 8,193 rows. If either table exceeds its cap, `RECONCILIATION_LIMIT` keeps the case blocked. Escalate to the host operator and preserve the ledger. Never truncate history to clear the limit. These caps bound shared reconciliation only. Session verification and writer contention still depend on workload.
+
 Run as an ordinary Linux user with delegated scopes, KVM and the prepared private asset directory.
 
 ```sh
 VANDER_CELL_ASSETS=../dev-assets python3 -B -m unittest -v control.test_incidents
 ```
 
-All three tests passed on Ubuntu WSL with KVM enabled. They exercised a live stop, missing guardian verification and restart recovery, a damaged receipt, inconsistent budget state, unauthorized actions, blocked replay and key replacement, overlapping cases, dynamic organization membership, and successful fresh launch after appeal. Without provisioned assets the two live tests skip.
-
-Review remediation compares every shared and per-box held and spent total against all committed movements in the same development transaction. The full scan is suitable for this small private ledger only. Wallet, organization and task residuals now block confirmation. All 14 stream, gateway and incident tests passed after correction in 30.641 seconds. Independent review predates the correction.
+Five incident tests passed on Ubuntu WSL with KVM enabled. They cover aggregate drift at the ledger limit, oversized tables, unauthorized and stale approvals, simultaneous redemption, overlapping cases, restart invalidation, live stop, receipt damage, quarantine recovery and a fresh launch after appeal. Without provisioned assets the two live tests skip. The sleeper restart test runs separately in `control.test_sleep`. The durable subclass remains outside the ordinary incident profile.
