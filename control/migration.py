@@ -64,6 +64,8 @@ def migrate(dsn, *, rollback=False):
             raise Incompatible("PG18 required")
         if rollback and db.execute("SELECT to_regnamespace('vander_identity')").fetchone()[0]:
             raise Incompatible("hosted identity requires expanded schema")
+        if rollback and db.execute("SELECT to_regnamespace('vander_prepaid')").fetchone()[0]:
+            raise Incompatible("prepaid grants require expanded schema")
         if rollback and db.execute("SELECT to_regnamespace('dispatch')").fetchone()[0]:
             raise Incompatible("reverse scoped dispatch before schema rollback")
         current = signature(db)

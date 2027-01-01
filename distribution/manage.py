@@ -36,7 +36,8 @@ GROUPS = {
     "lab": "__init__.py portable.py test_portable.py guardian.py test_guardian.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",
 }
-GROUPS["control/migrations"] = "001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"
+GROUPS["control"] += " pg_grants.py test_pg_grants.py"
+GROUPS["control/migrations"] = "005_grants.sql 001_up.sql 001_down.sql 002_scope.sql 002_down.sql 003_dispatch.sql 003_down.sql 004_identity.sql"
 GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.py admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
@@ -52,7 +53,7 @@ GROUPS["supply"] += " ubuntu_archive.py notice_audit.py link_audit.py test_link_
 GROUPS["supply"] += " link-proof.json notice-anes-LICENSE-APACHE.txt notice-anes-LICENSE-MIT.txt notice-crates.txt notice-register.json notice-vhost-LICENSE-BSD-3-Clause.txt notice-vhost-LICENSE.txt notice-winapi-LICENSE-APACHE.txt notice-winapi-LICENSE-MIT.txt ubuntu-proof.json"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
-REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
+REQUIRED = {"control/pg_grants.py", "control/migrations/005_grants.sql", "control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}

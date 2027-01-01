@@ -144,6 +144,19 @@ def execute(s, *, claimed=None, runner=None):
             from .terminal import driver
             need(runner is None,409,'TERMINAL_RUNNER')
             options['terminal_driver']=driver(s,oid,lease)
+        if getattr(s,'renewable_grants',False):
+            def authorize():
+                with s.job_tx(oid) as db:
+                    j=current(db)
+                    now=s.clock()
+                    need(valid(db,j,int(now)),409,'FENCED')
+                    b=db.execute('SELECT * FROM boxes WHERE id=?',(j['box'],)).fetchone()
+                    end=min(j['deadline'],s.grant_deadline(db,b,j['actor'],int(now)))
+                    # Leave room for GNU timeout, its kill grace and startup.
+                    need(b['state']=='READY' and end-s.clock()>=timeout+0.5,409,'WINDOW')
+            authorize()
+            if runner is None:
+                options['before_launch']=authorize
         stats=run(argv,files,timeout,emit,cancelled=cancelled,**options)
         with s.job_tx(oid) as db:
             j=current(db)
