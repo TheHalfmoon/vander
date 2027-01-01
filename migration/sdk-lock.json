@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-attrs/python3-attr_25.4.0-1build1_all.deb",
+    "name": "python3-attr_25.4.0-1build1_all.deb",
+    "sha512": "22f219cc6f25c39ed2657291bd69610736852eec90944afaacef723285358af0121981de6edd1b2289f4a9fbc99e3296a4236ea3357965d75847a579a7b25043"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-certifi/python3-certifi_2026.1.4%2bds-1_all.deb",
+    "name": "python3-certifi_2026.1.4+ds-1_all.deb",
+    "sha512": "97d5f9487ae45704982a9c67f56d226f1c51aefbe9768e426965785e6aa87bf3905ee969fa055ba85d30fc597c991da53eb59abb986670d1f949070962412e61"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-dateutil/python3-dateutil_2.9.0-4build1_all.deb",
+    "name": "python3-dateutil_2.9.0-4build1_all.deb",
+    "sha512": "42e5115154ba962e42ec6569d2c27ce17af43247441e5786baef34ef08a9d5a386ffe3ebf315ee8a022efd4b5b5904e102550c44ed7550e325a848b704a1b528"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/six/python3-six_1.17.0-2build1_all.deb",
+    "name": "python3-six_1.17.0-2build1_all.deb",
+    "sha512": "1e3a05c0fa31392f0e55875345b9b62a4eee4b96dd525ee96d85387c6d8e821e23a3d5a8111bd6b7a245a45857901a2eda672b56b925e9aabf966315035f342a"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-typing-extensions/python3-typing-extensions_4.15.0-2_all.deb",
+    "name": "python3-typing-extensions_4.15.0-2_all.deb",
+    "sha512": "bb54c059d9fe07c4bd2ba761700b75786e1a9990e18dbf0d729aca741e9a8adad75e4692495d62b791f35b5a232affb04e3113b91f5ed22f06aaecebe58f4b1e"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/python-annotated-types/python3-annotated-types_0.7.0-1_all.deb",
+    "name": "python3-annotated-types_0.7.0-1_all.deb",
+    "sha512": "3c9322874bef0e20c3ea691ca94d39e0025259461c29aca3b92fa3fa94fb94950b6824fd813cdd9521eec8bb8aed9efe6288b4d6f3439aaaeead29ef3531fc6b"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/python-anyio/python3-anyio_4.11.0-3_all.deb",
+    "name": "python3-anyio_4.11.0-3_all.deb",
+    "sha512": "f70075dbceae123a3bc044c604e0bcfa5949928beff9f89d8f86421b7e17a313a0ec10da8fc9107e341fcd1eb37331b08a6ec54de6f396042eb3d7ccc8665caf"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/python-h11/python3-h11_0.14.0-1.1_all.deb",
+    "name": "python3-h11_0.14.0-1.1_all.deb",
+    "sha512": "9a9ab3f99656f4644b5fc026f557841251e5965e39defcdc172905b9a4cf47afa73258a169f87d322d960b816d90addd77acded790fe546ab2d66af9b561a34e"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/h/httpcore/python3-httpcore_1.0.9-1_all.deb",
+    "name": "python3-httpcore_1.0.9-1_all.deb",
+    "sha512": "016f32c7c875c5042695e5db3d6269a53f785d411479e4a0ff4461a010f6190432c2232ed30f7f13048f7c228074f7b30f0d59e6572340df039e3516380b96f8"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/h/httpx/python3-httpx_0.28.1-1build1_all.deb",
+    "name": "python3-httpx_0.28.1-1build1_all.deb",
+    "sha512": "58eb25377d4c383bd667f115c8dead79db0cb449e2819086af6acf9634bc2e3718cf6ba997fd96a35257eec4e7c35b2517930e8c92354062eb309399ef691cfd"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/pydantic/python3-pydantic_2.12.5-2_amd64.deb",
+    "name": "python3-pydantic_2.12.5-2_amd64.deb",
+    "sha512": "8bf9c91ede9da81a2b80175bcf9bdf2213477e5593a35a658f1019fe1e5e85cb7a7466876153fed1a848f1dbd416dea37396cc236261b95d1ba4a583d4fb9583"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/pydantic-core/python3-pydantic-core_2.41.5-2build1_amd64.deb",
+    "name": "python3-pydantic-core_2.41.5-2build1_amd64.deb",
+    "sha512": "098f896edba50c59aeef87e1e7ff0320d4721cc9495dd8d38611f563633747dd89a77eaef7af98b87273d904d4c4835f4d2a04b64650703c4104df62cbce4f14"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/python-sniffio/python3-sniffio_1.3.1-1_all.deb",
+    "name": "python3-sniffio_1.3.1-1_all.deb",
+    "sha512": "5a01fdf942ab8c1c94f40875d85d272b9047f1dcbf3503ef3095f6a13eeacb717b87da16bdf97aff20fd5a9275a7c676930d828699be9dacfe3906a7d39b2eae"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/p/python-typing-inspection/python3-typing-inspection_0.4.2-1_all.deb",
+    "name": "python3-typing-inspection_0.4.2-1_all.deb",
+    "sha512": "259bf6ee8d9cade9bef5a571387bd764e98a6fa3caea2252506115e7ef38c351f99e1a10d49705b4155883458ad8cd9b7a74b50e6004df1a70da5e1767172b1e"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-idna/python3-idna_3.11-1ubuntu0.1_all.deb",
+    "name": "python3-idna_3.11-1ubuntu0.1_all.deb",
+    "sha512": "1b281769f6bc614c79464ea470dd9ca623e534f2d70c3915f5a8907702c7644fd99b494c8e7849a2b3f99314800af906863c131f78653bce423850f9a54b2bdc"
+  },
+  {
+    "url": "https://archive.ubuntu.com/ubuntu/pool/main/p/python-urllib3/python3-urllib3_2.6.3-1ubuntu1.2_all.deb",
+    "name": "python3-urllib3_2.6.3-1ubuntu1.2_all.deb",
+    "sha512": "b59bda9c3b5e1a46ac63b5dd36fa22da5817cdebb89a87826325c0a2ee9c245097fcdbd2e696c1afe5d3b4ba3be182a471b21839bc43efafddcdefc2aabc9d45"
+  },
+  {
+    "name": "e2b-2.68.1-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/7b/27/cd058e6c0979d4a32e2a89dbafe4891ebf88e631e4e123e851f01f6ffba6/e2b-2.68.1-py3-none-any.whl",
+    "sha256": "2beeb6db0be1a333fa62625e3fc9d8990e76103200ca3c61adba0ead3ddc0e42"
+  },
+  {
+    "name": "daytona_api_client-0.190.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/f8/a8/eb052fda782a806d3ba6bd551937f6709d1026548fe1954e4409d2205757/daytona_api_client-0.190.0-py3-none-any.whl",
+    "sha256": "dbd553e94cfb2d016beeace2cb6b239f36df753845e56b0d78693d529c5341ec"
+  }
+]
