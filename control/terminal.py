@@ -8,11 +8,14 @@ from . import jobs
 from .store import need
 
 
+def supported(s, db):
+    return (s.mode == "linux-dev" and isinstance(db, sqlite3.Connection)
+            and not getattr(s, "external_workers", False) and not hasattr(s, "dispatcher")
+            and not s.profile_prefix and sys.platform == "linux" and os.geteuid() != 0)
+
+
 def _supported(s, db):
-    need(s.mode == "linux-dev" and isinstance(db, sqlite3.Connection)
-         and not getattr(s, "external_workers", False) and not hasattr(s, "dispatcher")
-         and not s.profile_prefix and sys.platform == "linux" and os.geteuid() != 0,
-         422, "TERMINAL_UNAVAILABLE")
+    need(supported(s, db), 422, "TERMINAL_UNAVAILABLE")
 
 
 def open_session(s, db, oid, argv):

@@ -175,8 +175,12 @@ class Service(Store):
         budget=self.budget(db,'task/'+task)
         if path=='/v1/system':
             row=db.execute('SELECT project,agent,org FROM tasks WHERE id=?',(task,)).fetchone()
-            return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task,
-                        scopes=sorted(scopes),**vars(self.limits))
+            info=dict(row,mode='linux-fixture' if self.linux else self.mode,task=task,
+                      scopes=sorted(scopes),**vars(self.limits))
+            if info['mode']=='linux-dev':
+                from .terminal import supported
+                info['live_terminal']=supported(self,db)
+            return info
         if path=='/v1/alerts':
             return dict(items=[dict(r) for r in db.execute(
                 "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE ? ORDER BY happened,id",(task,'budget-%'))])

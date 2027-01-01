@@ -79,6 +79,8 @@ def document(service):
     schemas['Box']['properties']['state']['enum'] = (['STARTING', 'QUARANTINE'] if vm else []) + [
         'READY', 'PAUSED', 'STOPPING', 'TERMINATED']
     limits = {k: UINT for k in vars(service.limits)}
+    if backend == 'linux-dev':
+        limits.update(live_terminal=dict(type='boolean'))
     if vm:
         limits.update(template=TEXT, minimum_u=UINT, max_lifetime_s=UINT)
         schemas['Usage']['properties']['measured_u'] = UINT

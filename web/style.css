@@ -91,6 +91,11 @@ nav .word{order:-1}
 #console #command{background:#08251f;border-color:#679887;color:white}
 #output{min-height:115px;background:#061f1b;margin-bottom:0}
 #result{color:#c8ff98}.stderr{color:#ffb69e}
+#live{border-block-start:1px solid #cedad1;padding-block-start:16px}
+#resizeLive{align-items:end;margin-block:14px}
+#resizeLive label{margin:0;width:7em}
+#liveState.error{color:#922510}
+#transcript{min-height:7em}
 .scroll{overflow:auto;margin:18px 0}
 table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:start}
 th,td{padding:10px;text-align:start;border-bottom:1px solid #d4ded3}

@@ -136,10 +136,12 @@ class TerminalInput(unittest.TestCase):
         self.cleared()
 
     def test_external_and_scope_rejected(self):
+        self.assertIs(self.client.system()['live_terminal'], True)
         limited = Client(self.owner.issue("demo", "demo-task", scopes=["run", "files"])["token"],
                          self.url)
         self.denied(403, limited.start, self.box, ["pty-demo", "live"], revision=1)
         self.service.external_workers = True
+        self.assertIs(self.client.system()['live_terminal'], False)
         self.denied(422, self.start)
         with self.service.tx() as db:
             self.assertFalse(db.execute("SELECT 1 FROM jobs").fetchone())

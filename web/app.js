@@ -76,6 +76,7 @@ function estimate(){
 el('create').oninput=estimate
 estimate()
 function reset(){
+  forgetLive()
   setMode(false)
   token=''
   task=''
@@ -111,14 +112,15 @@ async function perform(action){
     el('language').disabled=false
   }
 }
-function fail(message){
+function fail(message,code){
   const e=new Error()
   e.publicMessage=message
+  e.code=code
   throw e
 }
 // Keep only request digests and replay metadata in memory during uncertain delivery.
 const uncertain=new Map()
-async function api(path,method='GET',body,auth=token,revision=null){
+async function api(path,method='GET',body,auth=token,revision=null,signal){
   if(!auth) fail(t('Enter a token.','أدخل رمز الوصول.'))
   const headers={Authorization:'Bearer '+auth}
   const payload=JSON.stringify(body)
@@ -136,12 +138,14 @@ async function api(path,method='GET',body,auth=token,revision=null){
   for(let attempt=0;attempt<3;attempt++){
     let response,result
     try{
+      const timeout=AbortSignal.timeout(15000)
       response=await fetch('/v1'+path,{method,headers,body:payload,
-        cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+        cache:'no-store',credentials:'omit',redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout})
       if(response.ok&&path.includes('/events?')) return response
       if(response.status!==204) result=await response.json()
       if(response.status>=500||response.status===429) throw new Error()
     }catch(error){
+      if(signal?.aborted) throw error
       if(attempt<2){
         await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)))
         continue
@@ -166,10 +170,14 @@ async function api(path,method='GET',body,auth=token,revision=null){
         STATE:t('Refresh to check whether the sandbox has expired.','حدّث الصفحة للتحقق من انتهاء صلاحية البيئة.'),
         REVISION:t('Refresh before editing again.','حدّث الصفحة قبل التعديل مرة أخرى.'),
         BUSY:t('Wait for the current job, then refresh.','انتظر انتهاء العملية ثم حدّث الصفحة.'),
+        TERMINAL_CLOSED:t('Session closed. Check the last output.','انتهت الجلسة. راجع آخر المخرجات.'),
+        INPUT_LIMIT:t('Input limit reached. Choose Quit.','بلغت حد الإدخال. اختر خروج.'),
+        TERMINAL_UNAVAILABLE:t('Live terminal unavailable. Refresh.','الطرفية التفاعلية غير متاحة. حدّث الصفحة.'),
+        GONE:t('Output expired. Start a new session.','انتهت صلاحية المخرجات. ابدأ جلسة جديدة.'),
         UNSUPPORTED_COMMAND:t('Try a command from the examples.','جرّب أمراً من الأمثلة.')
       }[result.code]
       if(response.status===401&&auth===token) reset()
-      fail([hint,response.status,result.code,result.request_id].filter(Boolean).join(' · '))
+      fail([hint,response.status,result.code,result.request_id].filter(Boolean).join(' · '),result.code)
     }
     return result
   }
@@ -262,6 +270,7 @@ async function refresh(){
   set('pending',el('receipt').disabled?t('Terminate all sandboxes to unlock the task receipt.','أنهِ جميع البيئات لإتاحة إيصال المهمة.'):'')
   set('list',entries.length?'':t('No sandboxes for this task yet.','لا توجد بيئات لهذه المهمة.'))
   const id=selected?.id
+  if(live && (live.box!==id || !entries.some(item=>item.id===id&&item.state==='READY'))) forgetLive()
   selected=null
   el('selected').hidden=true
   for(const item of entries){
@@ -285,6 +294,7 @@ async function refresh(){
     const [box,usage]=await Promise.all([api(path),api(path+'/usage')])
     if(box.id!==id) fail(t('Sandbox mismatch','بيئة غير مطابقة'))
     selected=box
+    configureLive(info,can)
     set('box',box.state+' · '+box.id)
     set('usage',JSON.stringify(usage,null,2))
     set('cpu',usage.cpu_us/1e6+' s')
@@ -457,35 +467,46 @@ for(const button of el('examples').children) button.onclick=()=>{
   el('command').value=button.textContent
   el('command').focus()
 }
+// Only advance the replay cursor after a complete frame has been validated.
+async function* frames(events,after){
+  let buffer=''
+  for await(const chunk of events.body.pipeThrough(new TextDecoderStream())){
+    buffer+=chunk
+    if(buffer.length>1048576) throw new Error()
+    const lines=buffer.split('\n')
+    buffer=lines.pop()
+    for(const line of lines){
+      if(!line.startsWith('data:')) continue
+      const frame=JSON.parse(line.slice(5))
+      if(frame.seq!==++after) throw new Error()
+      yield frame
+    }
+  }
+}
 form('run',async()=>{
   set('output','')
   set('result','')
   const argv=el('command').value.trim().split(/\s+/)
+  if(argv.length===2&&argv[0]==='pty-demo'&&argv[1]==='live'){
+    fail(t('Use Start session in Live terminal.','اختر بدء الجلسة في الطرفية التفاعلية.'))
+  }
   if(vm&&argv[0]==='json-summary'&&dirty) fail(t('Save data.json before running.','احفظ data.json قبل التشغيل.'))
   const op=await edit('/commands','POST',{argv,timeout_s:commandSeconds})
   const deadline=Date.now()+(4*commandSeconds+25)*1000
   let terminal=false, seq=0
   while(!terminal&&Date.now()<deadline){
     const events=await api('/operations/'+segment(op.id)+'/events?after='+seq)
-    let buffer=''
-    for await(const chunk of events.body.pipeThrough(new TextDecoderStream())){
-      buffer+=chunk
-      if(buffer.length>1048576) throw new Error()
-      const lines=buffer.split('\n')
-      buffer=lines.pop()
-      for(const line of lines){
-        if(!line.startsWith('data:')) continue
-        const frame=JSON.parse(line.slice(5))
-        if(frame.seq!==++seq||terminal) throw new Error()
-        terminal=['exit','timeout','cancelled'].includes(frame.channel)
-        const lineNode=document.createElement('span')
-        if(frame.channel==='stderr') lineNode.className='stderr'
-        lineNode.textContent=terminal?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data
-        el('output').append(lineNode)
-        el('output').scrollTop=el('output').scrollHeight
-        if(terminal) set('result',frame.channel==='exit'&&frame.exit_code===0?t('Succeeded','نجح الأمر'):t('Command failed','فشل الأمر'))
-        if(el('output').textContent.length>1048576) throw new Error()
-      }
+    for await(const frame of frames(events,seq)){
+      if(terminal) throw new Error()
+      seq=frame.seq
+      terminal=['exit','timeout','cancelled'].includes(frame.channel)
+      const lineNode=document.createElement('span')
+      if(frame.channel==='stderr') lineNode.className='stderr'
+      lineNode.textContent=terminal?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data
+      el('output').append(lineNode)
+      el('output').scrollTop=el('output').scrollHeight
+      if(terminal) set('result',frame.channel==='exit'&&frame.exit_code===0?t('Succeeded','نجح الأمر'):t('Command failed','فشل الأمر'))
+      if(el('output').textContent.length>1048576) throw new Error()
     }
     if(!terminal) await new Promise(resolve=>setTimeout(resolve,300))
   }
@@ -494,6 +515,131 @@ form('run',async()=>{
   log(t('Command finished','اكتمل الأمر'))
   await refresh()
 })
+let live=null
+function forgetLive(){
+  live?.controller.abort()
+  live=null
+  el('livePanel').hidden=true
+  el('launch').disabled=true
+  set('transcript','')
+  set('liveState','')
+}
+function configureLive(info,can){
+  const enabled=info.mode==='linux-dev'&&info.live_terminal===true&&selected.state==='READY'
+                &&can('read')&&can('run')&&can('files')
+  if(!enabled) forgetLive()
+  el('launch').disabled=!enabled||!!(live&&!live.done)
+  el('cancelLive').hidden=!can('stop')
+  set('liveHint',enabled
+    ?t('Use 3, 7 and 11 for up to seven calculations. Resize up to 16 times. Session limit is '+info.seconds+' seconds.',
+       'استخدم ٣ و٧ و١١ لإجراء سبع عمليات حسابية وتغيير الحجم حتى ١٦ مرة. مدة الجلسة بالثواني '+info.seconds+'.')
+    :t('Unavailable. Requires a ready local Linux sandbox with the built-in SQLite worker and read, run and files permissions.',
+       'غير متاحة. تتطلب بيئة لينكس محلية جاهزة مع عامل SQLite المدمج وصلاحيات القراءة والتشغيل والملفات.'))
+  if(live) drawLive()
+}
+function drawLive(){
+  const locked=live.done||!live.id||live.sending||live.closing
+  el('quit').disabled=locked||live.offline
+  el('sum').disabled=el('count').disabled=el('quit').disabled||live.calcs>=7
+  el('resize').disabled=el('rows').disabled=el('cols').disabled=el('quit').disabled||live.sizes>=16
+  el('cancelLive').disabled=live.done||!live.id||live.sending||live.cancelling
+  el('reconnect').hidden=!live.offline||live.done
+  el('launch').disabled=!live.done
+  set('liveState',live.offline&&!live.done
+    ?t('Stream interrupted. Reconnect to resume output.','انقطع البث. أعد الاتصال لمتابعة المخرجات.')
+    :live.error||t(...live.message))
+  el('liveState').classList.toggle('error',!!(live.error||live.offline))
+}
+function finishLive(session,message,error){
+  session.done=true
+  session.offline=false
+  session.message=message
+  session.error=error
+  drawLive()
+  if(session.id&&!busy) perform(refresh)
+}
+async function readLive(session){
+  session.offline=false
+  session.error=''
+  session.message=['Connected','متصل']
+  drawLive()
+  try{
+    const stream=await api(session.path+'/events?after='+session.seq,'GET',undefined,token,null,session.controller.signal)
+    for await(const frame of frames(stream,session.seq)){
+      if(session!==live) return
+      const end=['exit','timeout','cancelled'].includes(frame.channel)
+      const output=el('transcript')
+      const line=end?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data
+      if(typeof line!=='string'||output.textContent.length+line.length>1048576) throw new Error()
+      output.append(line)
+      output.scrollTop=output.scrollHeight
+      session.seq=frame.seq
+      if(end){
+        const message=frame.channel==='timeout'?['Time limit reached','انتهت المهلة']
+          :frame.channel==='cancelled'?['Job cancelled','أُلغيت العملية']
+          :frame.exit_code===0?['Session ended','انتهت الجلسة']:['Session failed','فشلت الجلسة']
+        return finishLive(session,message)
+      }
+    }
+  }catch(error){
+    if(session!==live){
+      if(!token&&error.code==='AUTH') status(error.publicMessage,true)
+      return
+    }
+    if(['GONE','SCOPE','NOT_FOUND'].includes(error.code)) return finishLive(session,[],error.publicMessage)
+  }
+  if(session===live){
+    session.offline=true
+    drawLive()
+  }
+}
+el('launch').onclick=()=>perform(async()=>{
+  forgetLive()
+  const session=live={box:selected.id,seq:0,calcs:0,sizes:0,controller:new AbortController(),
+                      message:['Starting…','جارٍ البدء…']}
+  el('livePanel').hidden=false
+  drawLive()
+  try{
+    const op=await edit('/commands','POST',{argv:['pty-demo','live'],timeout_s:commandSeconds})
+    if(session!==live) return
+    session.id=op.id
+    session.path='/operations/'+segment(op.id)
+    readLive(session)
+  }catch(error){
+    if(session===live) finishLive(session,[],error.publicMessage||t('Launch failed.','تعذر بدء الجلسة.'))
+    throw error
+  }
+})
+el('reconnect').onclick=()=>readLive(live)
+async function sendLive(data){
+  const session=live
+  session.sending=true
+  session.error=''
+  drawLive()
+  try{
+    await api(session.path+(data?'/terminal':'/cancel'),'POST',data,token,null,session.controller.signal)
+    if(session!==live||session.done) return
+    if(!data) session.cancelling=true
+    if(!data||data.input==='quit') session.closing=true
+    else if(data.input) session.calcs++
+    else session.sizes++
+    session.message=['Request accepted. Watch output for confirmation.','قُبل الطلب. تابع المخرجات للتأكد.']
+  }catch(error){
+    if(session===live&&!session.done){
+      session.error=error.publicMessage||t('Delivery failed. Retry.','تعذر الإرسال. أعد المحاولة.')
+      if(['TERMINAL_CLOSED','ALREADY_COMPLETE'].includes(error.code)) session.closing=true
+    }else if(!token&&error.code==='AUTH') status(error.publicMessage,true)
+  }finally{
+    session.sending=false
+    if(session===live) drawLive()
+  }
+}
+for(const input of ['sum','count','quit']) el(input).onclick=()=>sendLive({input})
+el('cancelLive').onclick=()=>sendLive()
+el('resizeLive').onsubmit=event=>{
+  event.preventDefault()
+  sendLive({rows:el('rows').valueAsNumber,cols:el('cols').valueAsNumber})
+}
 el('receipt').onclick=()=>perform(async()=>{
   const bill=await api('/tasks/'+segment(task)+'/receipt')
   set('invoice',JSON.stringify(bill,null,2))

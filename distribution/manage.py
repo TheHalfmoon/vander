@@ -31,7 +31,7 @@ GROUPS = {
     "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
-    "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
+    "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py check_terminal.py",
     "distribution": "upgrade.py test_upgrade.py cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
     "lab": "__init__.py portable.py test_portable.py guardian.py test_guardian.py test_pre_stage.py checkpoint.py test_template.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
     "clients/testdata": "journey.json firecracker.jsonl",

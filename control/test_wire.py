@@ -151,6 +151,10 @@ class Wire(unittest.TestCase):
 
     def test_queued_cancel(self):
         self.start('linux-dev')
+        info = self.call('system', 200)
+        self.assertIs(type(info['live_terminal']), bool)
+        self.assertNotIn('actor', info)
+        self.assertNotIn('token', info)
         ticket = self.call('exec', 202, dict(argv=['pwd'], timeout_s=1))
         self.assertEqual(ticket['status'], 'pending')
         key = uid()
