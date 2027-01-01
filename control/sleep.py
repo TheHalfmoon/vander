@@ -11,7 +11,7 @@ from pathlib import Path
 from lab import portable
 from . import jobs
 from .microvm import BOOT, MicroVM, latest, record
-from .store import need, uid
+from .store import Problem, need, uid
 from .vault import Vault
 
 
@@ -182,6 +182,7 @@ class DurableVM(MicroVM):
 
     def _restore(self, bid):
         channel = None
+        phase = "wake"
         try:
             channel = self.next_channel()
             group, epoch, key = channel.bind(), uid(), os.urandom(32)
@@ -231,13 +232,15 @@ class DurableVM(MicroVM):
                 self.audit(db,"supervisor","restored",bid)
             with self.tx() as db:
                 self._forget(db,row,"consumed")
+            phase = "resumed"
             self.drive(bid,continued)
         except Exception as error:
             with self.tx() as db:
-                self.audit(db,"supervisor","wake-failure/"+type(error).__name__,bid)
+                code = error.body["code"] if isinstance(error, Problem) else type(error).__name__
+                self.audit(db,"supervisor",phase+"-failure/"+code,bid)
                 current = jobs.active(db,bid)
                 if current:
-                    jobs.fail(self,db,current,"WAKE_FAILED")
+                    jobs.fail(self,db,current,"WAKE_FAILED" if phase=="wake" else "RESUMED_"+code)
         finally:
             try:
                 if channel:
