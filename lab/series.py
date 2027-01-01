@@ -23,11 +23,14 @@ def unique(pairs):
     return data
 
 
-def sanitize(stdout):
+VSOCK="wsl-trusted-vsock"
+PING=("cold_ping_us","resume_ping_us","restore_ping_us")
+
+def sanitize(stdout,profile=PROFILE):
     if not stdout or len(stdout) > 1 << 20:
         raise ValueError("unexpected output size")
     row = json.loads(stdout.splitlines()[-1], object_pairs_hook=unique)
-    if row["profile"] != PROFILE or row["production"] is not False:
+    if row["profile"] != profile or row["production"] is not False:
         raise ValueError("fixture profile")
     if (row["files_removed"] is not True or row["cold"]["reaped"] is not True
             or row["restored"]["reaped"] is not True or not integer(row["final"]["pids_current"])
@@ -36,7 +39,7 @@ def sanitize(stdout):
     if row["invoice"]["status"]!="settled" or row["invoice"]["held_u"]!=0 or row["invoice"]["spent_u"]>140:
         raise ValueError("shadow settlement")
     sample = {}
-    for metric in METRICS:
+    for metric in METRICS+(PING if profile==VSOCK else ()):
         value = row
         for key in metric.split("."):
             value = value[key]
@@ -46,17 +49,17 @@ def sanitize(stdout):
     return sample
 
 
-def summarize(samples):
+def summarize(samples,profile=PROFILE):
     if not samples:
         return {}
     summary = {}
-    for metric in METRICS:
+    for metric in METRICS+(PING if profile==VSOCK else ()):
         values = sorted(sample[metric] for sample in samples)
         summary[metric] = {f"p{p}": values[(p * len(values) + 99) // 100 - 1] for p in (50, 95, 99)}
     return summary
 
 
-def series(assets, count):
+def series(assets, count, linked=False):
     if type(count) is not int or not 1 <= count <= 20:
         raise ValueError("count must be between 1 and 20")
     path = assets.resolve(strict=True)
@@ -64,13 +67,16 @@ def series(assets, count):
         raise ValueError("assets directory required")
     command = ["systemd-run", "--user", "--scope", "-p", "Delegate=yes", "-p", "RuntimeMaxSec=60s", "-p", "TimeoutStopSec=2s",
                "--", "python3", "-B", "-m", "lab.smoke", str(path)]
+    profile=VSOCK if linked else PROFILE
+    if linked:
+        command.append("--vsock")
     samples = []
     failure = None
     for _ in range(count):
         try:
             proc = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, timeout=70, check=True)
-            samples.append(sanitize(proc.stdout))
+            samples.append(sanitize(proc.stdout,profile))
         except subprocess.TimeoutExpired:
             failure = "timeout"
         except (OSError, subprocess.CalledProcessError):
@@ -80,9 +86,9 @@ def series(assets, count):
         if failure:
             break
     failures = int(failure is not None)
-    return dict(profile=PROFILE, production=False, requested=count, attempted=len(samples) + failures,
+    return dict(profile=profile, production=False, requested=count, attempted=len(samples) + failures,
                 succeeded=len(samples), failures=failures, failure_code=failure, samples=samples,
-                percentile_method="nearest-rank; successful trials only", summary=summarize(samples))
+                percentile_method="nearest-rank; successful trials only", summary=summarize(samples,profile))
 
 
 def main(argv=None):
@@ -90,6 +96,7 @@ def main(argv=None):
     cli.add_argument("assets", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--count", type=int, choices=range(1, 21), default=5)
+    cli.add_argument("--vsock",action="store_true")
     args = cli.parse_args(argv)
     if not args.assets.is_dir():
         cli.error("assets directory required")
@@ -99,7 +106,7 @@ def main(argv=None):
     except OSError:
         cli.error("new writable output required")
     with os.fdopen(fd, "w", encoding="utf-8") as out:
-        report = series(args.assets, args.count)
+        report = series(args.assets, args.count, args.vsock)
         json.dump(report, out, sort_keys=True, indent=2, allow_nan=False)
         out.write("\n")
     if report["failures"]:

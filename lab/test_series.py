@@ -54,6 +54,14 @@ class SeriesTests(unittest.TestCase):
         self.assertEqual(run.call_count, 5)
         self.assertEqual(text, self.out.read_text())
 
+    def test_vsock_is_separate(self, run):
+        from .series import VSOCK
+        run.return_value=result(4)
+        self.assertEqual(series(self.assets,1,True)['failures'],1)
+        run.return_value=result(4,profile=VSOCK,cold_ping_us=10,resume_ping_us=11,restore_ping_us=12)
+        self.assertEqual(series(self.assets,1,True)['summary']['restore_ping_us']['p50'],12)
+        self.assertEqual(run.call_args.args[0][-1],"--vsock")
+
     def test_bounds(self, run):
         for n in (0, 21, True):
             with self.assertRaises(ValueError):

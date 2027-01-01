@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 
-def _archive(binary):
+def _archive(binary, modules=()):
     data = bytearray()
 
     def pad(alignment):
@@ -29,24 +29,42 @@ def _archive(binary):
     entry(3, "dev/console", stat.S_IFCHR | 0o600, major=5, minor=1)
     entry(4, "dev/ttyS0", stat.S_IFCHR | 0o600, major=4, minor=64)
     entry(5, "init", stat.S_IFREG | 0o755, binary)
+    for index, payload in enumerate(modules):
+        entry(6 + index, f"{index}.ko", stat.S_IFREG | 0o400, payload)
     entry(0, "TRAILER!!!", 0)
     pad(512)
     return bytes(data)
 
 
-def build(path):
-    """Write the initrd to path. Reproducibility assumes the same GCC and libc."""
+def build(path, modules=None):
+    """Optional vsock variant takes trusted raw .ko files in dependency order.
+
+    Only guest PID 1 loads them. The caller verifies kernel and module pins.
+    An explicit empty list selects vsock built into the guest kernel.
+    """
     target = Path(path)
+    flags, payloads = [], []
+    if modules is not None:
+        for module in modules:
+            if len(payloads) >= 32:
+                raise ValueError("too many guest modules")
+            with Path(module).open("rb") as stream:
+                data = stream.read(8 * 1024**2 + 1)
+            if (data[:6] != b"\x7fELF\x02\x01" or data[16:20] != b"\x01\x00\x3e\x00"
+                    or len(data) > 8 * 1024**2):
+                raise ValueError("expected raw x86-64 guest module")
+            payloads.append(data)
+        flags.append(f"-DVANDER_MODULE_COUNT={len(payloads)}")
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "init"
         subprocess.run(["gcc", "-std=c11", "-m64", "-Os", "-Wall", "-Wextra", "-Werror",
                         "-static", "-no-pie", "-s", "-Wl,--build-id=none",
-                        "-o", exe, Path(__file__).resolve().with_name("guest.c")],
+                        *flags, "-o", exe, Path(__file__).resolve().with_name("guest.c")],
                        check=True, env=dict(os.environ, SOURCE_DATE_EPOCH="0"))
         binary = exe.read_bytes()
         if binary[:6] != b"\x7fELF\x02\x01" or binary[18:20] != b"\x3e\x00":
             raise RuntimeError("expected Linux x86-64 ELF")
-        target.write_bytes(_archive(binary))
+        target.write_bytes(_archive(binary, payloads))
     return target
 
 

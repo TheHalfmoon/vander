@@ -71,10 +71,23 @@ class Fixture:
         finally:
             conn.close()
 
-    def boot(self):
+    def ping(self):
+        # Receive only a fresh bounded challenge response from our VMM.
+        start=time.monotonic_ns()
+        while self.process.poll() is None and elapsed(start)<3000000:
+            try:
+                UnixAPI(self.peer).ready()
+                return elapsed(start)
+            except (FileNotFoundError,ConnectionRefusedError,ConnectionResetError):
+                time.sleep(.01)
+        raise RuntimeError('vsock handshake deadline')
+
+    def boot(self,linked=False):
         self._send('PUT','/machine-config',dict(vcpu_count=1,mem_size_mib=RAM,smt=False))
         self._send('PUT','/boot-source',dict(kernel_image_path='kernel',initrd_path='initrd',
                    boot_args='console=ttyS0,115200 reboot=k panic=1 pci=off quiet rdinit=/init vander.nonce='+self.nonce))
+        if linked:
+            self._send('PUT','/vsock',dict(guest_cid=3,uds_path='guest.sock'))
         self._send('PUT','/actions',dict(action_type='InstanceStart'))
         self.state('Running')
 
@@ -219,7 +232,7 @@ def sampling(scope,report):
         require(not monitor.is_alive() and not errors,'sampling failed')
         sample()
 
-def trial(assets,run_id):
+def trial(assets,run_id,linked=False):
     require(os.getuid()!=0 and os.uname().machine=='x86_64','unprivileged x86_64 Linux required')
     bounded_unit()
     available=int(re.search(r'MemAvailable:\s+(\d+)',Path('/proc/meminfo').read_text())[1])
@@ -241,7 +254,18 @@ def trial(assets,run_id):
         require(kernel==dict(package='linux-image-'+KERNEL,sha256=ELF_PIN),'unexpected kernel pin')
         stage(assets/'vmlinux',root/'kernel',kernel['sha256'])
         report['kernel_sha256']=digest(root/'kernel')
-        build(root/'initrd')
+        if linked:
+            from supply.dev_modules import module_files
+            report['profile']='wsl-trusted-vsock'
+            private=root/'modules'
+            private.mkdir()
+            for source in module_files(assets/'modules'):
+                shutil.copyfile(source,private/source.name)
+            modules=module_files(private)
+            require(bool(modules),'missing guest modules')
+            build(root/'initrd',modules=modules)
+        else:
+            build(root/'initrd')
         report['initrd_sha256']=digest(root/'initrd')
         nonce=secrets.token_hex(16)
         def child_cost():
@@ -252,8 +276,10 @@ def trial(assets,run_id):
             start=time.monotonic_ns()
             with instance(scope,root,'cold',nonce,report['cold']) as guest:
                 sample()
-                guest.boot()
+                guest.boot(linked)
                 guest.wait()
+                if linked:
+                    report['cold_ping_us']=guest.ping()
                 report['ready_us']=elapsed(start)
                 guest.wait(-1)
                 guest.pause()
@@ -264,9 +290,13 @@ def trial(assets,run_id):
                 report['snapshot_us']=elapsed(start)
                 guest.resume()
                 second=guest.wait(first)
+                if linked:
+                    report['resume_ping_us']=guest.ping()
                 report['before_stop']=clean(scope)
             sample()
             report['cold']['cpu_us']=report['samples'][-1]['cpu_us']
+            if linked:
+                (root/'guest.sock').unlink(missing_ok=True)
             phase[0]='restored'
             files=[root/'state',root/'memory']
             require(files[1].stat().st_size==RAM*MIB,'memory size')
@@ -282,6 +312,8 @@ def trial(assets,run_id):
                 guest.resume()
                 restored=guest.wait(first)
                 report['restored_tick_us']=elapsed(load)
+                if linked:
+                    report['restore_ping_us']=guest.ping()
                 report['restore_with_verification_us']=elapsed(start)
                 report['ticks']=[first,second,restored,guest.wait(restored)]
             guest.restored_ok()
@@ -298,14 +330,14 @@ def trial(assets,run_id):
     return report
 
 if __name__=='__main__':
-    if len(sys.argv)!=2:
-        raise SystemExit('Pass staged assets directory only')
+    if len(sys.argv) not in (2,3) or len(sys.argv)==3 and sys.argv[2]!='--vsock':
+        raise SystemExit('Pass staged assets directory and optional --vsock only')
     from .account import reserve,settle
     with tempfile.TemporaryDirectory(dir='/tmp') as work:
         path=Path(work)/'meter.db'
         run=secrets.token_hex(16)
         hold=reserve(path,run)
-        report=trial(Path(sys.argv[1]).resolve(),run)
+        report=trial(Path(sys.argv[1]).resolve(),run,len(sys.argv)==3)
         invoice=settle(path,report)
         require(invoice==settle(path,report),'settlement replay changed')
         print(json.dumps(dict(report,reservation=hold,invoice=invoice)))
