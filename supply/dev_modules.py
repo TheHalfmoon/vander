@@ -8,10 +8,9 @@ import subprocess
 import tarfile
 import tempfile
 
-from .dev_assets import INDEX, KERNEL, checked
+from .dev_assets import INDEX, KERNEL, VERSION, checked
 
 PACKAGE = "linux-modules-" + KERNEL
-VERSION = "7.0.0-56.56"
 PIN = "2434e3476eb8f77d37905fd3faddf87026507e4a66aa3e04d12ddccf2e3d34ae"
 PINS = {
     "vsock.ko": "1f5a5b62acadfabfe8b5d07e1cb445973b3b1936d955ac60953c2ec4df21f4eb",
@@ -50,7 +49,8 @@ def metadata():
     for entry in index.decode().split("\n\n"):
         if entry.startswith("Package: " + PACKAGE + "\n"):
             fields = dict(s.split(": ", 1) for s in entry.splitlines() if ": " in s and not s.startswith(" "))
-            if fields["SHA256"] == PIN and fields["Architecture"] == "amd64" and fields["Version"] == VERSION:
+            if (fields.get("SHA256") == PIN and fields.get("Architecture") == "amd64"
+                    and fields.get("Version") == VERSION and fields.get("Source") == "linux"):
                 return int(fields["Size"])
     raise ValueError("guest kernel modules pin unavailable")
 

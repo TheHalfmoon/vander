@@ -41,6 +41,8 @@ GROUPS["control"] += " owners.py migration.py test_replica.py wire.py test_wire.
 GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
 GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
 GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"
+GROUPS["supply"] += " provenance.py inventory.py runtime.spdx.json notices.txt test_provenance.py"
+GROUPS["supply/firecracker"] += " THIRD-PARTY"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
@@ -48,7 +50,8 @@ REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
 
 
-REQUIRED.update({"runtime/upstream_memory.py", "runtime/upstream_LICENSE",
+REQUIRED.update({"supply/provenance.py", "supply/runtime.spdx.json", "supply/notices.txt",
+                 "supply/firecracker/THIRD-PARTY", "runtime/upstream_memory.py", "runtime/upstream_LICENSE",
                  "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
                  "control/microvm.py", "control/owners.py", "control/wire.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
                  "lab/__init__.py", "lab/checkpoint.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
@@ -92,6 +95,12 @@ def tracked():
 
 # These independent pins live in the trusted bootstrap. Updates require a reviewed bootstrap.
 ORIGINS = {
+    "lab/guest.c": "255947c95a0af26d13d64b1592d5ca16e680693d6f45af34bdaafde2a3f4f4f8",
+    "lab/initrd.py": "3c5f5305f3b6bae33be53f24f6482ec012286a670deb93fdc89628e7592abd64",
+    "supply/firecracker/THIRD-PARTY": "a6d3ebd1c2f37d4fd83d0676621f695fc0cc2d8c6e646cdbb831b46e0650c208",
+    "supply/notices.txt": "47cfe73da09fc6f88a740a94a188e437f6c375008b0a8b86412a422e5a66551a",
+    "supply/provenance.py": "57d202273144e1b37a2c5e53b94c7435def37c030a8ffee4254d73fa921e6414",
+    "supply/runtime.spdx.json": "39eb632fed0e0322f140eae5291467cb2d905bed7adbb2484a0551c340904b86",
     "runtime/upstream_LICENSE": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
     "supply/firecracker/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "supply/firecracker/NOTICE": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2",

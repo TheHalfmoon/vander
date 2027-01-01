@@ -41,7 +41,7 @@ class GuestModules(unittest.TestCase):
             modules.module_files(self.folder)
 
     def test_metadata(self):
-        data = (f"Package: {modules.PACKAGE}\nArchitecture: amd64\nSHA256: {modules.PIN}\n"
+        data = (f"Package: {modules.PACKAGE}\nSource: linux\nArchitecture: amd64\nSHA256: {modules.PIN}\n"
                 f"Version: {modules.VERSION}\nSize: 169707712\n").encode()
         release = f" {hashlib.sha256(data).hexdigest()} {len(data)} main/binary-amd64/Packages\n".encode()
         with patch.object(subprocess, "check_output", return_value=release):

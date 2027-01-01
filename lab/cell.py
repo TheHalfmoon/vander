@@ -48,6 +48,8 @@ def parse(frame):
 
 def prepare(assets, root):
     from .initrd import build
+    from supply.provenance import verify_assets, verify_initrd
+    verify_assets(assets)
     for tool in ("firecracker", "jailer"):
         smoke.stage(assets / tool, root / tool, smoke.LOCK["members"][tool + "-v1.19.0-x86_64"],
                     executable=tool == "firecracker")
@@ -57,6 +59,7 @@ def prepare(assets, root):
     for module in module_files(assets / "modules"):
         shutil.copyfile(module, private / module.name)
     build(root / "initrd", modules=module_files(private), workload=True)
+    verify_initrd(root / "initrd", workload=True)
 
 
 IMAGES = ("firecracker", "jailer", "kernel", "initrd")

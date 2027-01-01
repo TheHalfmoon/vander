@@ -163,6 +163,8 @@ def vm_action(home, cfg, args, tmp, db, limits):
         check(os.access("/dev/kvm", os.R_OK | os.W_OK) and Path("/usr/bin/systemd-run").is_file(),
               "KVM access and systemd-run required")
         check(shutil.disk_usage("/tmp").free > 768 << 20, "Insufficient guest staging space")
+        from supply.provenance import verify_assets
+        verify_assets(assets)
         # MicroVM constructs and verifies its sealed template before publication.
     if action == "setup":
         check(args.cap >= 600, "Minimum VM budget is 600")

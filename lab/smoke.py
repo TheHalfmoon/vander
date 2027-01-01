@@ -236,6 +236,8 @@ def sampling(scope,report):
 
 def trial(assets,run_id,linked=False):
     require(os.getuid()!=0 and os.uname().machine=='x86_64','unprivileged x86_64 Linux required')
+    from supply.provenance import verify_assets, verify_initrd
+    verify_assets(assets, require_modules=linked)
     bounded_unit()
     available=int(re.search(r'MemAvailable:\s+(\d+)',Path('/proc/meminfo').read_text())[1])
     require(available>=2*1024*1024 and shutil.disk_usage('/tmp').free>768*MIB,'insufficient headroom')
@@ -268,7 +270,7 @@ def trial(assets,run_id,linked=False):
             build(root/'initrd',modules=modules)
         else:
             build(root/'initrd')
-        report['initrd_sha256']=digest(root/'initrd')
+        report['initrd_sha256']=verify_initrd(root/'initrd', workload=False if linked else None)
         nonce=secrets.token_hex(16)
         def child_cost():
             usage=resource.getrusage(resource.RUSAGE_CHILDREN)

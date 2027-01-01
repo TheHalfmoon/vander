@@ -16,6 +16,7 @@ from .origin import LOCK, verify
 
 KERNEL = "7.0.0-56-generic"
 PACKAGE = "linux-image-" + KERNEL
+VERSION = "7.0.0-56.56"
 PIN = "8151b2f53785fdd46b228b1765ab64bc4ba43e6f5b700e83357f5844a3bbfdba"
 ELF_PIN = "9ed984b2913e7203479845d7dc26126d66c995306684ed26655386bd1df7e2f2"
 INDEX = "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_resolute-updates_"
@@ -41,7 +42,8 @@ def metadata():
     if not record:
         raise ValueError("kernel package unavailable")
     fields = dict(s.split(": ", 1) for s in record.splitlines() if ": " in s and not s.startswith(" "))
-    if fields["SHA256"] != PIN or fields["Architecture"] != "amd64":
+    if (fields.get("SHA256") != PIN or fields.get("Architecture") != "amd64"
+            or fields.get("Version") != VERSION or fields.get("Source") != "linux-signed"):
         raise ValueError("kernel pin changed")
     return fields
 

@@ -1,6 +1,5 @@
 """Build an uncompressed Linux newc archive with a static x86-64 init."""
 from pathlib import Path
-import os
 import stat
 import subprocess
 import sys
@@ -61,10 +60,10 @@ def build(path, modules=None, *, workload=False):
         flags.append(f"-DVANDER_MODULE_COUNT={len(payloads)}")
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "init"
-        subprocess.run(["gcc", "-std=c11", "-m64", "-Os", "-Wall", "-Wextra", "-Werror",
+        subprocess.run(["/usr/bin/gcc", "-std=c11", "-m64", "-Os", "-Wall", "-Wextra", "-Werror",
                         "-static", "-no-pie", "-s", "-Wl,--build-id=none",
                         *flags, "-o", exe, Path(__file__).resolve().with_name("guest.c")],
-                       check=True, env=dict(os.environ, SOURCE_DATE_EPOCH="0"))
+                       check=True, env=dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", SOURCE_DATE_EPOCH="0"))
         binary = exe.read_bytes()
         if binary[:6] != b"\x7fELF\x02\x01" or binary[18:20] != b"\x3e\x00":
             raise RuntimeError("expected Linux x86-64 ELF")
