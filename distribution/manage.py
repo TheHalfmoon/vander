@@ -19,6 +19,8 @@ GROUPS = {
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
     "control": "pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
+    "edge": "__init__.py policy.py preboot.md test_policy.py",
+    "enterprise": "__init__.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
     "interactive": "live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
@@ -106,7 +108,7 @@ def validate_db(db):
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
         fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
-        for table in ('journal','samples','audit'):
+        for table in ('journal','samples','audit','movements'):
             for action in ('UPDATE','DELETE'):
                 fixture.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"

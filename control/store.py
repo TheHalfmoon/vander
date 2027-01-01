@@ -162,9 +162,9 @@ class Store:
             if init:
                 for sql in (BASE/'schema.sql').read_text().split(';'):
                     if sql.strip():
-                        db.execute(sql)
+                        db.execute(sql.replace('CREATE VIEW IF NOT EXISTS','CREATE OR REPLACE VIEW') if pg else sql)
                 if not pg:
-                    for table in ('journal','samples','audit'):
+                    for table in ('journal','samples','audit','movements'):
                         for action in ('UPDATE','DELETE'):
                             db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db
@@ -195,6 +195,8 @@ class Store:
             k='period/'+org+'/'+p
             db.execute('INSERT INTO budgets(id,cap) VALUES(?,?) ON CONFLICT DO NOTHING',(k,self.budget(db,'org/'+org)['cap']))
             keys.append(k)
+        seq=db.execute('SELECT coalesce(max(seq),0)+1 n FROM movements WHERE box=?',(box['id'],)).fetchone()['n']
+        db.execute('INSERT INTO movements VALUES(?,?,?,?,?)',(box['id'],seq,period,held,spent))
         for k in sorted(keys):
             row=db.execute('SELECT * FROM budgets WHERE id=?'+(' FOR UPDATE' if isinstance(db,Pg) else ''),(k,)).fetchone()
             need(row['spent']+row['held']+spent+held<=row['cap'],422,'BUDGET')

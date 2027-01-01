@@ -21,9 +21,11 @@ class Measured(unittest.TestCase):
         self.path=os.environ.get('VANDER_MEASURE_DB',str(Path(tmp.name)/'db'))
         from .reuse import SerialPostgres
         reuse=os.environ.get('VANDER_REUSE_TEST')=='1'
-        self.s=(SerialPostgres if reuse else Service)(self.path,uid(),prices=PRICE,mode='linux-dev',
+        from .pool import PooledPostgres
+        pooled=os.environ.get('VANDER_POOL_TEST')=='1'
+        self.s=(PooledPostgres if pooled else SerialPostgres if reuse else Service)(self.path,uid(),prices=PRICE,mode='linux-dev',
                        bootstrap='VANDER_MEASURE_DB' not in os.environ)
-        if reuse:
+        if reuse or pooled:
             self.addCleanup(self.s.close)
         self.task,self.project=uid(),uid()
         provision(self.s,self.task,self.project,uid(),uid(),30000)

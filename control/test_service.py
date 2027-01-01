@@ -98,6 +98,9 @@ class Commands(unittest.TestCase):
         receipt=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(receipt['receipt_version'],changed['receipt_version']+1)
         self.assertEqual(receipt['net_u'],41)
+        with self.s.tx() as db:
+            sums=db.execute("SELECT account,sum(amount) n FROM postings WHERE box=? GROUP BY account",(bid,)).fetchall()
+            self.assertEqual({x['account']:int(x['n']) for x in sums},{'prepaid':-41,'usage':41})
         self.assertEqual(self.get('balance')['spent_u'],61)
 
     def test_pause_fork(self):
@@ -163,3 +166,17 @@ class Commands(unittest.TestCase):
         with self.assertRaises(Problem):
             self.call(data=dict(self.spec,budget_u=139))
         self.assertEqual(self.s.hold,140)
+
+    def test_account_history(self):
+        from .operator import compact
+        bid=self.call(data=self.spec)['resource']
+        self.assertEqual(compact(self.s)['requests'],0)
+        self.now+=610
+        self.s.sweep()
+        with self.s.tx() as db:
+            values=db.execute('SELECT delta_hold FROM movements WHERE box=? ORDER BY seq',(bid,)).fetchall()
+            self.assertEqual([v['delta_hold'] for v in values],[140,-140])
+            db.execute('UPDATE credentials SET revoked=1 WHERE task=?',(self.task,))
+        self.assertGreaterEqual(compact(self.s)['requests'],1)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            self.get('balance')

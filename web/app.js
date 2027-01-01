@@ -2,6 +2,8 @@
 const el = id => document.getElementById(id)
 const segment = encodeURIComponent
 let dirty=false, ar=false, token='', task='', selected=null, busy=false
+const presets={lead:['run','files','read','stop','fork'],developer:['run','files','read','stop'],observer:['read']}
+let commandSeconds=10
 const t=(en,arabic)=>ar?arabic:en
 const usd=n=>'$'+(n/1e6).toFixed(6)
 const boxUrl=()=>'/sandboxes/'+segment(selected.id)
@@ -73,10 +75,12 @@ function reset(){
   for(const id of ['log','list','active','output','invoice','usage','box','available','held','spent']) set(id,'')
   for(const id of ['periods','net','tree','mode','context','inventory','warning','cost','cpu','ram','reserve','percent']) set(id,'')
   set('measurements','')
+  for(const id of ['workers','slots','seconds','retention','permissions','alerts','alertnote','asof']) set(id,'')
+  uncertain.clear()
   el('allocation').value=0
   clearEditor()
 }
-el('clear').onclick=()=>location.reload()
+el('clear').onclick=()=>{if(discard()){reset();location.reload()}}
 addEventListener('pagehide',reset)
 async function perform(action){
   if(busy) return
@@ -140,7 +144,18 @@ async function api(path,method='GET',body,auth=token,revision=null){
       fail(t('Lost key revoked. Issue a new key.','تم إلغاء المفتاح المفقود. أصدر مفتاحاً جديداً.'))
     }
     uncertain.delete(fingerprint)
-    if(!response.ok) fail([response.status,result.code,result.request_id].filter(Boolean).join(' · '))
+    if(!response.ok){
+      const hint={
+        AUTH:t('Check the key or issue a fresh one.','تحقق من المفتاح أو أصدر مفتاحاً جديداً.'),
+        SCOPE:t('This key lacks permission.','لا يملك هذا المفتاح الصلاحية المطلوبة.'),
+        BUDGET:t('Check available credit and task limits.','راجع الرصيد المتاح وحدود المهمة.'),
+        REVISION:t('Refresh before editing again.','حدّث الصفحة قبل التعديل مرة أخرى.'),
+        BUSY:t('Wait for the current job, then refresh.','انتظر انتهاء العملية ثم حدّث الصفحة.'),
+        UNSUPPORTED_COMMAND:t('Try a command from the examples.','جرّب أمراً من الأمثلة.')
+      }[result.code]
+      if(response.status===401&&auth===token) reset()
+      fail([hint,response.status,result.code,result.request_id].filter(Boolean).join(' · '))
+    }
     return result
   }
 }
@@ -160,14 +175,42 @@ function log(message){
   el('log').prepend(row)
   if(el('log').childElementCount>50) el('log').lastChild.remove()
 }
+function account(info,alerts){
+  const can=scope=>info.scopes.includes(scope)
+  set('permissions',info.scopes.join(' · '))
+  el('newbox').hidden=!can('run')
+  el('save').hidden=!can('files')
+  el('terminal').hidden=!(can('files')&&can('run'))
+  const limits=['workers','slots','seconds','retention']
+  el('policy').hidden=!limits.every(k=>Number.isInteger(info[k])&&info[k]>0)
+  if(!el('policy').hidden){
+    for(const k of limits) set(k,info[k]+(k==='seconds'||k==='retention'?t(' s',' ث'):''))
+    commandSeconds=info.seconds
+  }
+  const time=ms=>new Date(ms).toLocaleString(t('en-GB','ar'))
+  set('asof',t('Updated ','آخر تحديث ')+time(Date.now()))
+  set('alerts','')
+  set('alertnote',alerts.length?'':t('No spending thresholds crossed.','لم يتجاوز الإنفاق أي عتبة.'))
+  for(const event of alerts.slice().reverse()){
+    const item=document.createElement('li')
+    const level=event.action.replace(/^budget-/,'')
+    item.textContent=t('Task spending reached ','بلغ إنفاق المهمة ')+level+'% · '+time(event.happened*1000)
+    el('alerts').append(item)
+  }
+  return can
+}
 async function refresh(){
   el('bill').hidden=true
   updateSize()
+  const [info,balance,inventory,alerts]=await Promise.all([api('/system'),api('/balance'),api('/sandboxes'),api('/alerts')])
+  task=info.task
+  set('mode',info.mode)
+  set('context',[info.org,info.project,info.agent].filter(Boolean).join(' / '))
+  const can=account(info,alerts.items)
   const linux=el('mode').textContent==='linux-dev'
   set('warning',linux?t('Fixed Linux commands · measured usage · trusted test data only','أوامر لينكس محددة · استخدام مقاس · بيانات اختبار موثوقة فقط')
     :t('Preset commands · simulated usage','أوامر محددة · استخدام تجريبي'))
   for(const button of document.querySelectorAll('.linux')) button.hidden=!linux
-  const [balance,inventory]=await Promise.all([api('/balance'),api('/sandboxes')])
   set('active',task+' · '+usd(balance.cap_u))
   for(const name of ['available','spent','held']) set(name,usd(balance[name+'_u']))
   const allocated=balance.held_u+balance.spent_u
@@ -222,13 +265,13 @@ async function refresh(){
       }
       el('samples').hidden=!samples.items.length
     }
-    if(box.state==='READY') await fileTree()
+    if(box.state==='READY'&&can('files')) await fileTree()
     if(box.state==='TERMINATED') clearEditor()
-    el('editor').hidden=box.state!=='READY'
-    el('fork').hidden=box.state!=='READY'
-    el('pause').hidden=box.state!=='READY'
-    el('resume').hidden=box.state!=='PAUSED'
-    el('stop').hidden=['TERMINATED','PURGED'].includes(box.state)
+    el('editor').hidden=!can('files')||box.state!=='READY'
+    el('fork').hidden=!can('run')||!can('fork')||box.state!=='READY'
+    el('pause').hidden=!can('run')||box.state!=='READY'
+    el('resume').hidden=!can('run')||box.state!=='PAUSED'
+    el('stop').hidden=!can('stop')||['TERMINATED','PURGED'].includes(box.state)
     el('selected').hidden=false
   }
   el('workspace').hidden=false
@@ -237,10 +280,6 @@ async function connect(scoped,id=''){
   reset()
   token=scoped
   el('keyid').value=id
-  const info=await api('/system')
-  task=info.task
-  set('mode',info.mode)
-  set('context',[info.org,info.project,info.agent].filter(Boolean).join(' / '))
   await refresh()
   el('access').open=false
   log(t('Connected','تم الاتصال'))
@@ -253,7 +292,7 @@ form('issue',async()=>{
   const owner=el('owner').value.trim()
   el('owner').value=''
   const key=await api('/keys','POST',{project:el('project').value.trim(),task:el('task').value.trim(),
-    scopes:['run','files','read','stop','fork'],ttl_s:3600},owner)
+    scopes:presets[el('preset').value],ttl_s:3600},owner)
   await connect(key.token,key.id)
 })
 form('revoke',async()=>{
@@ -326,8 +365,8 @@ form('run',async()=>{
   set('output','')
   set('result','')
   const argv=el('command').value.trim().split(/\s+/)
-  const op=await edit('/commands','POST',{argv,timeout_s:10})
-  const deadline=Date.now()+25000
+  const op=await edit('/commands','POST',{argv,timeout_s:commandSeconds})
+  const deadline=Date.now()+(4*commandSeconds+25)*1000
   let terminal=false, seq=0
   while(!terminal&&Date.now()<deadline){
     const events=await api('/operations/'+segment(op.id)+'/events?after='+seq)

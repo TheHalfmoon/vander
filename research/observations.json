@@ -1,0 +1,861 @@
+{
+  "files": {
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/LICENSE": {
+      "sha256": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
+      "bytes": 11347
+    },
+    "moby/buildkit/7cbc3e4490e7c2af6ec2d98ed549790687fa11fa/LICENSE": {
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    "cilium/cilium/434e6725a839e09f6726fc95568d02ccbde8fc88/LICENSE": {
+      "sha256": "f096c31ac0fb2e66df5b7ec20049741ae15accd50c8cd4d100b4db6c9353f6aa",
+      "bytes": 11350
+    },
+    "cloud-hypervisor/cloud-hypervisor/f2d1eb932c2e49cdec6720b3f7ac8543a38fc9ea/vmm/src/vm.rs": {
+      "sha256": "0969dee3f30d491783ab04135ba0e13ce603b8053caf142e9c070afe358ede1c",
+      "bytes": 120624,
+      "anchor": [
+        "create_hypervisor_vm",
+        1358
+      ]
+    },
+    "containerd/containerd/304ee0bcce0dbba6dde8ac632e985b05bdd71a44/LICENSE": {
+      "sha256": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+      "bytes": 10765
+    },
+    "daytonaio/daytona/ec4c21b2d597091ac09ecc278f3bcc172575a987/README.md": {
+      "sha256": "7e1a14b044fe1bb8f8af50d6de6d8b306d97507a278809184af58af4b1fb8054",
+      "bytes": 11940
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/LICENSE": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    "gvisor/gvisor/5b39b1a8d9b259c3bae389fa3b323c35260460a4/LICENSE": {
+      "sha256": "0fbab5c58efbdf6d31e8085214f2dd821659c03d73cff3ed2b08e98826ea1cd9",
+      "bytes": 14110
+    },
+    "kata-containers/kata-containers/fa0b35a39179b7f40276cbad14e2242869728bd7/LICENSE": {
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    "getlago/lago/3a56e4a8910dc379553bd8d7b9be13a45372c4e1/LICENSE": {
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "bytes": 34523
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/LICENSE": {
+      "sha256": "4df3c306dddaaf4baffdff5ca820cc679ac8cd6dc263c6a74517783e42fa7a3b",
+      "bytes": 34522
+    },
+    "novnc/noVNC/20549ae8f89572fd1c5625a9bd8cb61beac3cfee/LICENSE.txt": {
+      "sha256": "3ccd2242d7f5b6c5ae831a486f63cce1f18d8cd11c511f6a7a7251673763b2d1",
+      "bytes": 2163
+    },
+    "openmeterio/openmeter/19ce7e5a62c9c600f8bc1b642f87f19e6767a1fd/LICENSE": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    "microsoft/playwright/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/LICENSE": {
+      "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb",
+      "bytes": 11601
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/LICENSE": {
+      "sha256": "b4ef1bf811cb4095229fb86b574199e467c78f0ac4078cf8be62189e1fbd0818",
+      "bytes": 11347
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/dashboard/src/hooks/mutations/useCreateSandboxMutation.tsx": {
+      "sha256": "1457feae775f28a15ce5de4dc709b1250aadb0902441ead8b0d48e68f754041a",
+      "bytes": 1681,
+      "anchor": [
+        "client.create",
+        38
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-typescript/src/__tests__/Nightona.test.ts": {
+      "sha256": "e171aa1292869b5f7f95e19bddc646c4178eb1fd6931981bc82ffddb4a32aeeb",
+      "bytes": 17935
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/cli/cmd/sandbox/create.go": {
+      "sha256": "7e64e336687be5a2f14e1580f10d65b56c1d48cc8d2b60417cf002b4fc19d940",
+      "bytes": 8092,
+      "anchor": [
+        "SandboxAPI.CreateSandbox",
+        129
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/MIGRATION.md": {
+      "sha256": "9ae6400270dbc3e31e2d5c216ddb3becc06ca10abe841d2167685059e26cab1b",
+      "bytes": 14511
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/auth/global-auth.guard.ts": {
+      "sha256": "492064baedd738166a4e9b7936d67b7169ef8d272e1fcc7227a1b21bd31d1f79",
+      "bytes": 2660,
+      "anchor": [
+        "canActivate",
+        37
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/auth/global-auth.guard.spec.ts": {
+      "sha256": "5f24d7b188735185f17a23d29065cdf5c6dced1fd6ca100d0cdd5c00ee449293",
+      "bytes": 4977
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/organization/guards/organization-auth-context.guard.ts": {
+      "sha256": "4554f757e3946d712457968d2883cec4f7dbdfa7768f55b2ca86ddf26c2ca377",
+      "bytes": 7733,
+      "anchor": [
+        "resolveOrganizationId",
+        48
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/organization/guards/organization-auth-context.guard.spec.ts": {
+      "sha256": "00819b3ebac2dab7273ab20cc0c39963f47b1df9271afdf56bc162307d793e52",
+      "bytes": 12709
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/controllers/sandbox.controller.ts": {
+      "sha256": "3dfcf12ab307c21043f509cc7b0ea2bac1f0869f792a7cf7c7427a0bb7731b59",
+      "bytes": 53131,
+      "anchor": [
+        "sandboxService.createFromSnapshot",
+        303
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/services/sandbox.service.ts": {
+      "sha256": "f71e1d497698826874bcf24116decf46935a25a8686fda32c61b96f99ec2b763",
+      "bytes": 123745
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/managers/sandbox.manager.ts": {
+      "sha256": "8d21fa5fbe80fb1d23031e824e540e7e3a0cba4a48639e2b22aba43d9b9880ba",
+      "bytes": 42929,
+      "anchor": [
+        "sandboxStartAction.run",
+        1059
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/managers/sandbox-actions/sandbox-start.action.ts": {
+      "sha256": "c61ffed8d4e0a3cec91dfcb669c2db36fb5b52a7ea4bb5d5620cdf5cc6ea908b",
+      "bytes": 35250
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/runner-adapter/runnerAdapter.v2.ts": {
+      "sha256": "236faadf3e15e96c0147f5834247fb3a9eb9826baa0de8a7c1256e4f78c3d74e",
+      "bytes": 20775,
+      "anchor": [
+        "jobService.createJob",
+        198
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/services/job.service.ts": {
+      "sha256": "1d90d8cc32f17124c3c57c1b13b15aa30d7a3612e3556533341d2eb3133f8e6b",
+      "bytes": 16773
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/runner/pkg/runner/v2/executor/sandbox.go": {
+      "sha256": "87b555fc30376cd89ff7838d8b24ae3743d059f6489d8e54092250b078de8a08",
+      "bytes": 4002,
+      "anchor": [
+        "pauseSandbox",
+        105
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/runner/pkg/docker/create.go": {
+      "sha256": "ee2b4ca9ef7ec6b839cae3e2f8a69857fe941bcd20764972a960dfcdecebdeaa",
+      "bytes": 9003
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/daemon/pkg/toolbox/process/execute.go": {
+      "sha256": "29a2bb7bf516e74c9c5db3a533699043c8c7a304b58d4ee01d0847723df87ead",
+      "bytes": 3072,
+      "anchor": [
+        "ExecuteCommand",
+        25
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-typescript/src/__tests__/Process.test.ts": {
+      "sha256": "17e034c4dc4349d98ca9d6bc06ce266a2dd25eb9bf9e335ec365bc3969e8ac2a",
+      "bytes": 14137
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/services/snapshot.service.ts": {
+      "sha256": "895af7ee1733d04af5dc6e510cd613fb09a66b1ff669befc8cddf615641bca81",
+      "bytes": 36900,
+      "anchor": [
+        "persistSnapshotFromSandbox",
+        62
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/managers/snapshot.manager.ts": {
+      "sha256": "1083c20f37aa53e02b13d77bd739c71bd6c7bf548270e4ee240d5792db6989f8",
+      "bytes": 59930
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/proxy/pkg/proxy/get_sandbox_target.go": {
+      "sha256": "54d30032c524b34ed3ac038553f650304d43e75d3abfd0b75f892c18f5356bbb",
+      "bytes": 12527,
+      "anchor": [
+        "p.Authenticate",
+        73
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/api/src/sandbox/guards/proxy-auth-context.guard.spec.ts": {
+      "sha256": "6f070da3fdd6b9f889cf23b902ed6c6cb22fa77f285e1a3898590874bad43597",
+      "bytes": 1925
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/docs/src/content/docs/en/preview.mdx": {
+      "sha256": "e7aa430d8951eed19edb733ffe6469dca685866521df500a06a5fc118b730eb1",
+      "bytes": 7169,
+      "anchor": [
+        "preview",
+        3
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/proxy/pkg/proxy/auth.go": {
+      "sha256": "b3e8939f886b5bcd13c83bdfead5bd58637af3edcd92dc9c5d0563795a29a035",
+      "bytes": 5208
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-python/src/nightona/_sync/nightona.py": {
+      "sha256": "32b523a6b7e8f571aeba189a50738d9e7c73625b83ab8f409b05e7f9ef1cb48c",
+      "bytes": 27871,
+      "anchor": [
+        "_sandbox_api.create_sandbox",
+        465
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-python/tests/test_nightona.py": {
+      "sha256": "2808d3a6e6f6ed7448c0690acd918ce21213b4a8e80e3a2b77260fde6f3553ff",
+      "bytes": 11179
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-typescript/src/Nightona.ts": {
+      "sha256": "02ef6b40c64a55028cba58e40e6c5568f73bff7301c2298f803d48bdbcc8203b",
+      "bytes": 32619,
+      "anchor": [
+        "this.sandboxApi.createSandbox",
+        546
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-java/src/main/java/io/nightona/sdk/Nightona.java": {
+      "sha256": "c64fce1576355d20463733df75f7c7c608432daadc000dd37a9e7f8a28c05b77",
+      "bytes": 27975,
+      "anchor": [
+        "sandboxApi.createSandbox",
+        137
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-java/src/test/java/io/nightona/sdk/SandboxTest.java": {
+      "sha256": "4883f23750d74c82a7acaaff58862bfb02a9d66e08c8c875c89171b9184ecdb3",
+      "bytes": 13417
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-ruby/lib/nightona/nightona.rb": {
+      "sha256": "129d29149f7790817b63684f23fd35d5a47c56f7598c1a779cb615636c5ad018",
+      "bytes": 12076,
+      "anchor": [
+        "sandbox_api.create_sandbox",
+        246
+      ]
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-ruby/spec/nightona/sandbox_spec.rb": {
+      "sha256": "6aac2f21078d5adb2a0b2820452340d100313c269687d7704c6ecdc9c1db85da",
+      "bytes": 15768
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/compose/compose.yaml": {
+      "sha256": "eddfe5fca16ae1550a1a7db2444559413c5602d04dd883fca04bcf738cb058bd",
+      "bytes": 42916,
+      "anchor": [
+        "privileged: true",
+        216
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/tests/preflight.bats": {
+      "sha256": "7b2afa1163b5c407b36961457046786f2e2f0c4b96d48d7cce57de163a55dd4a",
+      "bytes": 7767
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/compose/scripts/usage-report.sh": {
+      "sha256": "03b9378033b95b4613ae2313c7b2b9e7cd45a78caf629ea42cc02dbcec6fa2f8",
+      "bytes": 26630,
+      "anchor": [
+        "local setting",
+        84
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/tests/usage-report.bats": {
+      "sha256": "9de1bb2b77debaa0cebb122c88ae36cfd3f23853ab959d405f9bfb2e1f1beb11",
+      "bytes": 31056
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/handlers/sandbox_create.go": {
+      "sha256": "1a79ef3a61d5d0f3917fce672541b9a1ad41c72a0148562e3e925df472d3c84f",
+      "bytes": 54866,
+      "anchor": [
+        "PostV2Sandboxes",
+        104
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/handlers/sandbox_create_idempotency_test.go": {
+      "sha256": "70b8c0d28c9757b3b56d78d133c2210457abbda1aa220b61a04cc907bffbc52d",
+      "bytes": 10754
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/create_instance.go": {
+      "sha256": "94d26501966bc736a1f8559963182d3ace01b77f21cc28b9a5a54d9a18c4a3ea",
+      "bytes": 40874,
+      "anchor": [
+        "placement.PlaceSandbox",
+        652
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/placement/placement_refusal_test.go": {
+      "sha256": "dc44781889fa659dc41ffa0295e45529231f68471dfc78daeb9b20488554f147",
+      "bytes": 16283
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/nodemanager/sandbox_create.go": {
+      "sha256": "3fca06f66392c0c6da8d7d612974eecb3c8e99707d930af0e421d03947a3e9b2",
+      "bytes": 1618,
+      "anchor": [
+        "client.Sandbox.Create",
+        18
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/server/sandboxes_test.go": {
+      "sha256": "35cfcfb286b682325f07b2e26e846799dcd43a490ccf78973a98c67e8bfeef29",
+      "bytes": 28161
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/server/sandboxes.go": {
+      "sha256": "3474c9f07114c76352c8522e97e5fd77a0eea020663d6febb6926ac66695afe0",
+      "bytes": 208125,
+      "anchor": [
+        "ReserveWithin",
+        337
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/tests/create-memory-refusal.bats": {
+      "sha256": "280e880f76aa4f2dcd7a6475d791b1c8952aa1214c382ed81807c75e229665fb",
+      "bytes": 1027
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/fc/process.go": {
+      "sha256": "4a5607bf4699054ed70bd614f3ff70a4607e207347f36cc3d6de2473bec1d872",
+      "bytes": 65534,
+      "anchor": [
+        "exec.CommandContext",
+        350
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/fc/client_test.go": {
+      "sha256": "fb37cbbd5065c2ab4342aec1bf55753b33f9558d2bbe5adb620586e2cca1795f",
+      "bytes": 1934
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/cgroup/manager.go": {
+      "sha256": "1521eb7675afec7742d70571fd88694da758e3feae149419d158a38c04f1add4",
+      "bytes": 23093,
+      "anchor": [
+        "usage_usec",
+        673
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/cgroup/manager_test.go": {
+      "sha256": "4071fc12724d0e69515e02623cbe0a25d052e4d1f85ebdedcb3592a6e02a0687",
+      "bytes": 13367
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/network/network.go": {
+      "sha256": "ded3c1df71472348210fbf1dbdf55751dffd5cce4ba7076816c374464b6f13a7",
+      "bytes": 14704,
+      "anchor": [
+        "CreateNetwork",
+        91
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/network/network_test.go": {
+      "sha256": "8c4dc4136a7be812ea17b968cd34a3f1577ee2ecfc72429c0ecdaefc207f9faf",
+      "bytes": 1340
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/envd/internal/services/process/start.go": {
+      "sha256": "256fc4182627dde74693310727aeff551e8c19f366a65498bd525f6ec9d62788",
+      "bytes": 7054,
+      "anchor": [
+        "proc.Start",
+        51
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/envd/internal/services/process/start_frozen_test.go": {
+      "sha256": "3d597a382398c27f3c64a9ccb1c6554f79c6ac419265df06c977c51da040eb50",
+      "bytes": 5249
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/pause_instance.go": {
+      "sha256": "6641dd2a088b31656adc063b8db24586255126ec1baf3d17a19b5c69d239d943",
+      "bytes": 13137,
+      "anchor": [
+        "snapshotInstance",
+        144
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/handlers/sandbox_pause_refusal_test.go": {
+      "sha256": "0a7c0b238116ef08ff7c396d37d8a883954be2b20caaadbd3b0b73bb6aafc3e2",
+      "bytes": 8885
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/handlers/sandbox_resume.go": {
+      "sha256": "0cdccc09940ecdb9ecee8ae2bbf9a3de11f85ee4e7614a409ab3157301fadeff",
+      "bytes": 20336,
+      "anchor": [
+        "a.startSandboxInternal",
+        228
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/handlers/sandbox_resume_envd_unresponsive_test.go": {
+      "sha256": "1bc395459abe011c8bdd59759c2285c6f3bfe5691e8bded2ec23340af6e6fae0",
+      "bytes": 8763
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/sandbox.go": {
+      "sha256": "bbf379742b341d0fdc1ea995692d8de10383721bdb81f3b07cb46bb9376639dd",
+      "bytes": 265188,
+      "anchor": [
+        "fcHandle.RestorePaused",
+        2886
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/checkpoint_instance.go": {
+      "sha256": "df61b360ce10c069a048998ab357a69c58a83698fb590340e3c0daee9f6c8a95",
+      "bytes": 10421,
+      "anchor": [
+        "client.Sandbox.Checkpoint",
+        126
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/api/internal/orchestrator/checkpoint_fork_write_boundary_test.go": {
+      "sha256": "658ade0af90d2b8c0fe48cfbc76d25bb0b08e49bae75b82410342369f17c4e77",
+      "bytes": 4902
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/sandbox/template/storage.go": {
+      "sha256": "8d61356c1200c226fc98e7dc16dde5a3beaf4529ebc32a7b5ec9a634ca3f36e4",
+      "bytes": 6803,
+      "anchor": [
+        "ReadAt",
+        132
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/cfg/storage.go": {
+      "sha256": "5f37631aab96651d97d22edb0bfc7c61d786db2f8620935fdd8854cc556ed799",
+      "bytes": 5119
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/pkg/template/build/layer/create_sandbox.go": {
+      "sha256": "9b5658860ccd31d2ef177c81418c024280d3913c262ff1e7c22cdf27e6f6206f",
+      "bytes": 6601,
+      "anchor": [
+        "sandboxFactory.CreateSandbox",
+        135
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/docs/REFERENCE.md": {
+      "sha256": "e7fcbe927a261c26f2daf36658c20d72131a253ee3864d6e08710f871064f336",
+      "bytes": 27730
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/client-proxy/internal/proxy/proxy.go": {
+      "sha256": "fc554b64d67cefc91250c56add6235a2a16e33edc03166b248815971059fc23f",
+      "bytes": 17593,
+      "anchor": [
+        "handlePausedSandbox",
+        143
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/client-proxy/internal/proxy/paused_sandbox_resumer_grpc_test.go": {
+      "sha256": "ddde278ed2e2bd48a260c9ab8d8400a0cd4d7078117c1fc99f3252989dcfb365",
+      "bytes": 14162
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/scheduling-api/internal/reservation/server.go": {
+      "sha256": "bfbf4716084eae4e5ebe51adc418fe01f849a302f01a11a501cbf8cde0b8fab4",
+      "bytes": 6342,
+      "anchor": [
+        "FinishStart",
+        64
+      ]
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/scheduling-api/internal/reservation/fake_test.go": {
+      "sha256": "f8746c47ecc0d6368fd1e87acf462d1809248e497d9b7c696b15ccfad400bfdd",
+      "bytes": 11775
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/python-sdk/e2b/sandbox_sync/sandbox_api.py": {
+      "sha256": "99f3c94917357f2618c9e9e459395fd404b7e66aa2d5c4cb05c6713240193525",
+      "bytes": 18544,
+      "anchor": [
+        "_create_sandbox",
+        246
+      ]
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/python-sdk/tests/shared/sandbox/test_paused_retention.py": {
+      "sha256": "7e9117915b8f92c7bba7c4a148bcf5b483e629d5bfcf10482f00b005c4cf45e9",
+      "bytes": 12978
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/js-sdk/src/sandbox/sandboxApi.ts": {
+      "sha256": "dafc36e1306fcb4a68dbc31de530a169eb4d2923f42c00b1647c9866dbb9ef7a",
+      "bytes": 79501,
+      "anchor": [
+        "createSandbox",
+        2124
+      ]
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/js-sdk/tests/sandbox/pausedRetention.test.ts": {
+      "sha256": "19e26c807e8063c1fe307c05010258c74e3b6213dd99a648e572cff9e145ed64",
+      "bytes": 10027
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/src/vmm/src/persist.rs": {
+      "sha256": "e767f7c2c53923309c8f3f63b185e343756138127e4fe082a00bbfd5ea0485e7",
+      "bytes": 43653,
+      "anchor": [
+        "restore_from_snapshot",
+        373
+      ]
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/tests/integration_tests/functional/test_snapshot_basic.py": {
+      "sha256": "39ab2e24924fe27422163800f6d07dead051c91b921b7f29ad5b221cd68a1867",
+      "bytes": 36283
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/src/jailer/src/main.rs": {
+      "sha256": "062262debea216b39e4f24c05029fb491a6cdc6e1bd85bb3905d6d0dc9368bd2",
+      "bytes": 16918,
+      "anchor": [
+        "sanitize_process",
+        281
+      ]
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/docs/prod-host-setup.md": {
+      "sha256": "1f7d6e00a661f42c50d157bf2d485568ee3b1c42c0b1c23d48a387e6fbb79004",
+      "bytes": 25850
+    },
+    "kata-containers/kata-containers/fa0b35a39179b7f40276cbad14e2242869728bd7/src/runtime/virtcontainers/sandbox.go": {
+      "sha256": "5bd8e38c7b94b41d99ce0a07993f263ade5de8651b243b79d4ac8b5cb04b346e",
+      "bytes": 103529,
+      "anchor": [
+        "SandboxConfig",
+        134
+      ]
+    },
+    "kata-containers/kata-containers/fa0b35a39179b7f40276cbad14e2242869728bd7/src/runtime/virtcontainers/sandbox_test.go": {
+      "sha256": "16800ff0747dd14134e7ca3fd915115a3eb3f39db14b742d7e3aa63f546e66f2",
+      "bytes": 57921
+    },
+    "gvisor/gvisor/5b39b1a8d9b259c3bae389fa3b323c35260460a4/runsc/sandbox/sandbox.go": {
+      "sha256": "41b070692df60b328b8c2aafe7e321bb30b9c6682a6d1d8117e9770b9f0a9363",
+      "bytes": 132216,
+      "anchor": [
+        "controlSocketName",
+        99
+      ]
+    },
+    "gvisor/gvisor/5b39b1a8d9b259c3bae389fa3b323c35260460a4/runsc/sandbox/sandbox_test.go": {
+      "sha256": "56c7cd89702a509a171cbd0ab35966a99fa3a7ba9c7cd3879c55a1aa8a8dd7c2",
+      "bytes": 27644
+    },
+    "cloud-hypervisor/cloud-hypervisor/f2d1eb932c2e49cdec6720b3f7ac8543a38fc9ea/cloud-hypervisor/tests/integration.rs": {
+      "sha256": "ace228f828474fe177b89530479029dd57cf6ef808d9eb85fe283ac4ad57d45a",
+      "bytes": 590842
+    },
+    "containerd/containerd/304ee0bcce0dbba6dde8ac632e985b05bdd71a44/client/container.go": {
+      "sha256": "9461a41fd4cb2a6241786cf9357a65bc5dc141bf931161d0e6f034fce48865ff",
+      "bytes": 16229,
+      "anchor": [
+        "validateCheckpointRuntime",
+        51
+      ]
+    },
+    "containerd/containerd/304ee0bcce0dbba6dde8ac632e985b05bdd71a44/integration/client/container_test.go": {
+      "sha256": "a152bba1ac088888c12f3cd32c5b668e916491683d41cd809fb7c28d7942d9ee",
+      "bytes": 59493
+    },
+    "moby/buildkit/7cbc3e4490e7c2af6ec2d98ed549790687fa11fa/client/build.go": {
+      "sha256": "6e4d5d860a81418ba16f29641a3adce2f5aa8fbf6da6308e82da92ea6d0ce5ce",
+      "bytes": 8024,
+      "anchor": [
+        "GatewayClientForBuild",
+        76
+      ]
+    },
+    "moby/buildkit/7cbc3e4490e7c2af6ec2d98ed549790687fa11fa/client/client_exec_test.go": {
+      "sha256": "eb16a8a25a4aad1da0d31bbb0b172396cfa710592c1c0f063b7e68b2059e0b03",
+      "bytes": 24451
+    },
+    "cilium/cilium/434e6725a839e09f6726fc95568d02ccbde8fc88/pkg/policy/repository.go": {
+      "sha256": "5c950a55aec6d58fe65fff38e2c31f5818a199697ec776fc40e25092062ad96a",
+      "bytes": 26942,
+      "anchor": [
+        "GetSelectorCache",
+        57
+      ]
+    },
+    "cilium/cilium/434e6725a839e09f6726fc95568d02ccbde8fc88/pkg/policy/repository_test.go": {
+      "sha256": "e7ebbfd3b9f6f4108799523070270bd70ea062e0ee9acb2d2b2ac242cdcc00f4",
+      "bytes": 59320
+    },
+    "openmeterio/openmeter/19ce7e5a62c9c600f8bc1b642f87f19e6767a1fd/openmeter/ingest/httpdriver/ingest.go": {
+      "sha256": "e2df6ed01b3a729f70737dc7da02d01201932897714f1ec59311a09c7cab2a41",
+      "bytes": 2835,
+      "anchor": [
+        "IngestEvents",
+        18
+      ]
+    },
+    "openmeterio/openmeter/19ce7e5a62c9c600f8bc1b642f87f19e6767a1fd/openmeter/ingest/httpdriver/ingest_test.go": {
+      "sha256": "eaa5735a45135c8893c6f95ca0ef8f6418b03cd9c81a6b2128161b1d894c49a1",
+      "bytes": 3872
+    },
+    "getlago/lago/3a56e4a8910dc379553bd8d7b9be13a45372c4e1/events-processor/main.go": {
+      "sha256": "b4de6d6dde773df3e61d16cfa8138347c210b1f71d44c2544c8925f7a369aae5",
+      "bytes": 2368,
+      "anchor": [
+        "func main",
+        28
+      ]
+    },
+    "getlago/lago/3a56e4a8910dc379553bd8d7b9be13a45372c4e1/events-processor/models/event_test.go": {
+      "sha256": "21a6834626be25a6dd8f404cadf945b84123c922abbc270cbce3dfc25fd286fe",
+      "bytes": 3310
+    },
+    "microsoft/playwright/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/packages/playwright-core/src/server/browserContext.ts": {
+      "sha256": "da3be468413da4e55404f06507763ef0f6ebe83edbcc8248434cec5af6508037",
+      "bytes": 36952,
+      "anchor": [
+        "class BrowserContext",
+        91
+      ]
+    },
+    "microsoft/playwright/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/tests/library/browsercontext-basic.spec.ts": {
+      "sha256": "205da33d7a506870e1f3fb5f122e90998a64efe802a85c717017f924c089d3ad",
+      "bytes": 22630
+    },
+    "novnc/noVNC/20549ae8f89572fd1c5625a9bd8cb61beac3cfee/core/rfb.js": {
+      "sha256": "c9a9376d910c24febff2ccb4e73f77919844b99842700157ecf834a4d7c1aae5",
+      "bytes": 122792,
+      "anchor": [
+        "class RFB",
+        91
+      ]
+    },
+    "novnc/noVNC/20549ae8f89572fd1c5625a9bd8cb61beac3cfee/tests/test.rfb.js": {
+      "sha256": "9c5a4adaec5d760c261147603715ca385fd956c6f96b8c5886041b97ea3903a2",
+      "bytes": 263216
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/docs/LICENSE": {
+      "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+      "bytes": 11356
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/apps/runner/go.mod": {
+      "sha256": "72074d202d61c11a81c139da4f835d9813b4a05a34d692c50d5d2e8fe5ee99a1",
+      "bytes": 8963
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/COPYRIGHT": {
+      "sha256": "20b8e6f97377bd117fc1628b0c2aedfcd108b4553a8cf7f7dcfa7faa0c632cbf",
+      "bytes": 428
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/docker/docker-compose.yaml": {
+      "sha256": "ca1464e1d2a7238cd7ffd6d86eb5b5183140e7281874c7fc8110f1d416a33e16",
+      "bytes": 16497
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/analytics-api-client/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-go/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-python/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-python-async/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/billing-api-client/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/runner-api-client/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-go/LICENSE": {
+      "sha256": "013581009d0c5b5501d4b457d5d59a8ae83cb6cfbe137b4db1650593a4b35912",
+      "bytes": 10212
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-java/LICENSE": {
+      "sha256": "e7403cc80762e7dd789511355eadea6ceb5eeb2f085b6789d753978db70bdb5f",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-python/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-python/pyproject.toml": {
+      "sha256": "568220fd2e728b1b056d43fb33b47a60572ec6d7c71b9dd9ca68da27b92fdf9b",
+      "bytes": 1670
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-ruby/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-typescript/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/sdk-typescript/package.json": {
+      "sha256": "506db9f56de70a65ea07c259d4f1df80ae7c4592bcb12d9ab9f7c63d3d52fa0a",
+      "bytes": 1943
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/toolbox-api-client/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/toolbox-api-client-go/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/toolbox-api-client-python/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/toolbox-api-client-python-async/LICENSE": {
+      "sha256": "42bc3ff6fade06927d99431c07907b00b0de7191e045c8ae3aa4b404f7e98a17",
+      "bytes": 10752
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/NOTICE": {
+      "sha256": "3bd441123b28b0e2723ca586741fdd9e2285b67688f1bb6a19b3b6b7c6180533",
+      "bytes": 480
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/README.md": {
+      "sha256": "a819a24ae80e2e4ab60b1c183bea307457f0c63700e16aa1e45aa0d3048d3b4c",
+      "bytes": 8874
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/js-sdk/LICENSE": {
+      "sha256": "567f93024b3b25ae4fde9c4f161c8956e3153f5630e933e9a0115c556eafe429",
+      "bytes": 1073
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/js-sdk/package.json": {
+      "sha256": "6f6b6a2f2b070bc04022e4f2479c137413829f310011404dce5e6ff755adbbfb",
+      "bytes": 3962
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/python-sdk/LICENSE": {
+      "sha256": "38db71fd15b98fa0b498f8c5ee705a49570e3111085c277fb89b5ea107ec4dcb",
+      "bytes": 1074
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/python-sdk/pyproject.toml": {
+      "sha256": "f1f4c68f9a3b17e7623dbefceea5f626e460885ae95e491cb785a7c44ca43a62",
+      "bytes": 2326
+    },
+    "e2b-dev/E2B/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/README.md": {
+      "sha256": "5951729113017efbe02952b197a3ad61d0014cfaba3e6b1aad37a25a5b97b0c2",
+      "bytes": 4187
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/compose/.env": {
+      "sha256": "a0cd6cd456b2ab869dde16a6ccbda8f7212e5ce2d0268654310fa8442ec1c940",
+      "bytes": 5393
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/compose/README.md": {
+      "sha256": "f1e07be10eab02b313d4a66823719d351fe598f28d13520f758e4497bc68cfe2",
+      "bytes": 33876
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/kubernetes/README.md": {
+      "sha256": "48fe84dddeebb030f8c28a8e6681957d497a706405418ec86324148bf2737320",
+      "bytes": 20474
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/embed/README.md": {
+      "sha256": "9447c0659c939da6bb91634051c1fac560bf0193358cd3038169c3b7661106bb",
+      "bytes": 7250
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/firecracker/fc-versions/build.sh": {
+      "sha256": "6c168d573725b3b5a8f988f6f12e9a70fd64ed3631bb23b60a0313c3a6a7a0c2",
+      "bytes": 4417
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/firecracker/fc-versions/README.md": {
+      "sha256": "407951746a971339c253ab7a1033696082bc622908b16c025aff28a017663afb",
+      "bytes": 1029
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/packages/orchestrator/go.mod": {
+      "sha256": "10d3fb55f56934150477d7f49719139c960a72d392d45d69864b89b4b0692e65",
+      "bytes": 15423
+    },
+    "e2b-dev/runtime/c775685f83091842c5887ef5a14116efda6a157b/README.md": {
+      "sha256": "10c250cd25bdc14540d9106796cef35cd80cb96aeb9b06bc3680991a4ecdfd74",
+      "bytes": 9107
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/NOTICE": {
+      "sha256": "0f443af83ca8226c7ec44e2ade3a09fa3eed8c9b923b6c014b6d439816b6f1c2",
+      "bytes": 535
+    },
+    "firecracker-microvm/firecracker/4c4355622379786165d92128ee3c452cc8362fd1/README.md": {
+      "sha256": "ebc829a2d1f49cd654d009410a7597ddfadfe3c31bc8d2c7a142fd8cbdde9ce3",
+      "bytes": 9861
+    },
+    "microsoft/playwright/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/NOTICE": {
+      "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d",
+      "bytes": 254
+    },
+    "microsoft/playwright/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/README.md": {
+      "sha256": "8494dc9dcccfe5b899b6cf867e9f1614a35cefb543c30b357b7bf1965996829c",
+      "bytes": 11174
+    },
+    "e2b-dev/runtime/cce5db33df163c56ef5aff40b4cf79773b0e36c6/packages/api/internal/handlers/sandbox_resume.go": {
+      "sha256": "688be51fe71fd43e050d63fc4e2d01dd225716fb316192beadc7f64aff1b95a6",
+      "bytes": 19332
+    },
+    "e2b-dev/runtime/cce5db33df163c56ef5aff40b4cf79773b0e36c6/embed/compose/.env": {
+      "sha256": "8808af8726435f2e9358f5d7abd35f9ac24a846a5bf33cc0b40b8d9591ed451e",
+      "bytes": 4621
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-java/src/main/java/io/nightona/api/client/api/SandboxApi.java": {
+      "sha256": "6dee9aee0edf1688a1e18b232b8bae08da6e4e814a1a6911ff21fd484e527840",
+      "bytes": 347418
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-python/nightona_api_client/api/sandbox_api.py": {
+      "sha256": "6eea6f747eb05f4bed942d54be37e8cb543caefa6b05755c8f52969ba29a2040",
+      "bytes": 543648
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client-ruby/lib/nightona_api_client/api/sandbox_api.rb": {
+      "sha256": "2624e00f7214cb5ba2de03c61a9a9617063c4cb8df48485531d861d2405f6a06",
+      "bytes": 147234
+    },
+    "nightona-co/nightona/3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c/libs/api-client/src/api/sandbox-api.ts": {
+      "sha256": "9a79d188e44ce737ea932280cfedc09ff3fd38200933f22ad6b1d961056c8bb3",
+      "bytes": 240626
+    },
+    "firecracker-microvm/firecracker/2877ca690fcb45557ec9322bd5cca36a5883d941/src/firecracker/swagger/firecracker.yaml": {
+      "sha256": "d077b0dfd6e2fdcb56f69e63c1e3c37574e7e2fe47a9772d3ce905ede4abcff4",
+      "bytes": 82080
+    },
+    "psycopg/psycopg/c45ab2a76fcc58387f557c5e1903371439aef448/psycopg_pool/psycopg_pool/pool.py": {
+      "sha256": "d0f56712b1a69ee4cdbb392d564537c7f61d2796d3c59de39658e6075534c2e5",
+      "bytes": 39884
+    }
+  },
+  "ancestry": {
+    "tag": "01c502bb1f1ff8f2885d0cd490e043736083dca8",
+    "merge_base": "01c502bb1f1ff8f2885d0cd490e043736083dca8",
+    "ahead": 29,
+    "behind": 0,
+    "commits": {
+      "35e4a72888d83ab34b03af96993166f5b96ce948": "docs: introduce Nightona, the open-source continuation of Daytona v0.190.0",
+      "20a1149c802fbbd2aa85789c9bb924e3ccf87de5": "rebrand: mechanical case-preserving rename daytona -> nightona",
+      "6ba6d7fe884850b10439a048ab039ea760484fae": "rebrand: compat shims, branding, packaging fixes, build verification",
+      "0c963d5c58852d79625c111d63cd74bfa32a9a1d": "rebrand: fix hybrid tokens, publish coordinates, MIGRATION.md accuracy",
+      "ba14adcac84eb627abe780d1f1c13e5229dd6892": "legal: restore upstream Daytona copyright notices (AGPL s.7 compliance)",
+      "a2cec2a6e3845d14a03458544e3ac2b67c6402c8": "rebrand: authorship policy, hybrid URL fixes, config-dir precedence",
+      "f2718eba1e3a6e9d1b1e72867761f93dd085d275": "rebrand: fix support@nightona.com domain escape in OpenAPI contact metadata",
+      "85bd9bf85626bcbcff67b348f9e28e5dbd463c6e": "rebrand: restore upstream S3 bucket in TERMINAL_BINARY_URL",
+      "3b99a7063e22d3eda724a1981fe31ea59a2f3c12": "ci: migrate from Blacksmith runners to free GitHub-hosted runners",
+      "77ad467fbf56a952c359ef7e1aee768c15401d56": "chore: migrate paths to nightona-co org",
+      "442c9a23c8cca7234a848771cc1cc926707fb29f": "ci: PyPI + RubyGems publishing via OIDC trusted publishing",
+      "bd761f05c6d6e7c6dd2647f4ad8e58223c5b4bd5": "chore: npm scope @nightona -> @nightona-co",
+      "b4e3a6d46dc952c05b226a833911a8797318a1ef": "fix(images): install SDK from upstream daytona PyPI package",
+      "4a35c9d241f01be63b2fb36bde7cb322afad83ec": "Flip default sandbox images to ghcr.io/nightona-co (#9)",
+      "7ce8aa937ca5e2445bd0d05583e073e04de95fe4": "ci: fix pre-existing PR check failures on main",
+      "e14f0787c814e4e97092bb4d9a66097b9c7d45b9": "fix: update sdk-go default URL test and setup-script sandbox image",
+      "76ee0c4f763bbd5e49019d302d8f1749af85f87d": "ci(sdk_publish): tolerate bootstrap-uploaded PyPI API clients",
+      "76812d09b0c72746f6c81f55d7a4babec2dece1d": "chore: regenerate API clients and docs; apply formatter canon",
+      "5afc35b1256cfba08a5ac3a2dd887670e5ea0194": "chore(deps): bump the github-actions group across 1 directory with 5 updates (#1)",
+      "3afa98aff79ae8b912a7a44c3329d491a02ace6a": "chore(deps): bump the github-actions group across 1 directory with 10 updates (#10)",
+      "8168a26b9ca67883b7b6823086394b36f80e7247": "chore(deps): bump the docker-base-images group across 6 directories with 3 updates (#3)",
+      "f1f6cd0ef2918b2d4c2ddec19eff6263a5c5667a": "chore(deps): bump the pip-prod group across 5 directories with 14 updates (#4)",
+      "17a4a52b47c0169c9ca361d3ac5f14823de80906": "chore(deps): bump the gomod-prod group across 10 directories with 60 updates (#11)",
+      "3f607c08769735410a3e46d721c21d1bb6030bcd": "chore(sdk-go): bump to v0.191.0 (#12)",
+      "72d8e0095713d02be547bce5670fd21efc3c0017": "fix(cli): build release binaries without hosted-auth secrets",
+      "a4dd362e938444d263a188ca1b8c261c8edeb722": "ci(sdk_publish): token auth for PyPI + RubyGems first release",
+      "dca37a9fa61abf5ce9e14ef055b6bef85fb7cdd6": "fix(docs): install git in docs image build stage",
+      "6f2fcefe4956936347e6a61515784087089ea133": "ci(release): exclude docs image from release, disable docker fail-fast",
+      "3a0af2b34cf789ce5cb9385ef1d8b17cc65c977c": "fix(sdk-ruby): strip leading v from gem version"
+    }
+  }
+}

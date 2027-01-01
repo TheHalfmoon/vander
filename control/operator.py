@@ -6,7 +6,7 @@ import http.client
 import json
 import os
 import re
-from .store import need
+from .store import need,uid
 from .service import Service
 
 from .team import ROLES, assign, issue
@@ -36,23 +36,38 @@ def drain(s):
         db.execute('UPDATE credentials SET revoked=1')
         s.audit(db,'operator','revoke-all','cell')
 
+def compact(s):
+    # Only permanently revoked identities. Wall clock rollback cannot reauthorize these.
+    with s.tx() as db:
+        requests=db.execute('DELETE FROM requests WHERE actor IN (SELECT id FROM credentials WHERE revoked=1)').rowcount
+        sent=db.execute('DELETE FROM outbox WHERE delivered=1 AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event=outbox.event)').rowcount
+        return dict(requests=requests,delivered=sent)
+
 def notify(s,port,secret):
     need(1024<=port<=65535 and len(secret)>=32)
     with s.tx() as db:
+        now=int(s.clock())
+        db.execute('DELETE FROM deliveries WHERE deadline<=?',(now,))
         row=db.execute("""SELECT a.* FROM audit a JOIN outbox o ON a.id=o.event
-            WHERE o.delivered=0 ORDER BY a.happened,a.id LIMIT 1""").fetchone()
+            WHERE o.delivered=0 AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event=a.id)
+            ORDER BY a.happened,a.id LIMIT 1""").fetchone()
         if not row:
             return False
+        token=uid()
+        db.execute('INSERT INTO deliveries VALUES(?,?,?)',(row['id'],token,now+15))
         data=json.dumps(dict(row),sort_keys=True).encode()
     client=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
     try:
         client.request('POST','/v1/audit',data,{'Content-Type':'application/json',
             'X-Vander-Signature':hmac.digest(secret.encode(),data,hashlib.sha256).hex()})
-        need(200<=client.getresponse().status<300,503,'RETRY')
+        ok=200<=client.getresponse().status<300
     finally:
         client.close()
     with s.tx() as db:
-        db.execute('UPDATE outbox SET delivered=1 WHERE event=?',(row['id'],))
+        need(db.execute('DELETE FROM deliveries WHERE event=? AND token=?',(row['id'],token)).rowcount==1,409,'STALE')
+        if ok:
+            db.execute('UPDATE outbox SET delivered=1 WHERE event=?',(row['id'],))
+    need(ok,503,'RETRY')
     return True
 
 if __name__=='__main__':
@@ -74,6 +89,7 @@ if __name__=='__main__':
     cmd=sub.add_parser('team-key')
     for arg in ('project','member','task','request_id'):
         cmd.add_argument(arg)
+    sub.add_parser('compact')
     sub.add_parser('drain')
     sub.add_parser('notify').add_argument('port',type=int)
     cmd=sub.add_parser('grant')
@@ -86,7 +102,9 @@ if __name__=='__main__':
     prices=args.pop('prices')
     s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
               mode=os.getenv('VANDER_BACKEND','simulation'))
-    if action=='assign':
+    if action=='compact':
+        print(json.dumps(compact(s)))
+    elif action=='assign':
         assign(s,**args)
     elif action=='team-key':
         print(json.dumps(issue(s,**args)))

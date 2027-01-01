@@ -70,6 +70,22 @@ def main():
         expect(find("#workspace")).to_be_visible()
         expect(find("#mode")).to_have_text("linux-dev" if os.getenv("VANDER_MEASURED") else "simulation")
         expect(find("#active")).to_contain_text("demo-task")
+        expect(find("#permissions")).to_contain_text("fork")
+        expect(find("#policy")).to_be_visible()
+        with page.expect_response(origin + "/v1/alerts") as alerts:
+            click("#refresh")
+        items = alerts.value.json()["items"]
+        expect(find("#alerts li")).to_have_count(len(items))
+        if not items:
+            expect(find("#alertnote")).not_to_be_empty()
+        else:
+            expect(find("#alerts li").first).to_contain_text(items[-1]["action"].split("-")[-1] + "%")
+            expect(find("#alertnote")).to_be_empty()
+        with page.expect_response(origin + "/v1/system") as system:
+            click("#refresh")
+        for name in ("workers", "slots", "seconds", "retention"):
+            expect(find("#" + name)).to_contain_text(str(system.value.json()[name]))
+        fit()
         expect(find("#estimate")).to_contain_text("$0.050000")
         click("#create button")
         assert len(attempts["sandboxes"]) == 2 and len(set(attempts["sandboxes"])) == 1
@@ -132,9 +148,25 @@ def main():
         find("#owner").fill(owner)
         click("#revoke button")
         expect(find("#workspace")).to_be_hidden()
+        find("#preset").select_option("observer")
+        find("#owner").fill(owner)
+        click("#issue button")
+        expect(find("#permissions")).to_have_text("read")
+        expect(find("#newbox")).to_be_hidden()
+        page.set_viewport_size({"width":1280,"height":850})
+        fit()
+        page.set_viewport_size({"width":320,"height":780})
+        click("#list button:first-child")
+        expect(find("#fork")).to_be_hidden()
+        expect(find("#stop")).to_be_hidden()
+        fit()
+        find("#access summary").click()
+        find("#owner").fill(owner)
+        click("#revoke button")
+        expect(find("#workspace")).to_be_hidden()
         assert not errors, errors
         browser.close()
-    print("PASS console · RTL, auth, files, command, pause/resume, terminate, receipt and revoke")
+    print("PASS console · RTL, permissions, limits, alerts, auth, files, command, pause/resume, terminate, receipt and revoke")
 
 if __name__=="__main__":
     main()
