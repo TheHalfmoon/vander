@@ -36,7 +36,7 @@ def _archive(binary, modules=()):
     return bytes(data)
 
 
-def build(path, modules=None):
+def build(path, modules=None, *, workload=False):
     """Optional vsock variant takes trusted raw .ko files in dependency order.
 
     Only guest PID 1 loads them. The caller verifies kernel and module pins.
@@ -44,6 +44,10 @@ def build(path, modules=None):
     """
     target = Path(path)
     flags, payloads = [], []
+    if type(workload) is not bool or (workload and modules is None):
+        raise ValueError("workload requires explicit vsock configuration")
+    if workload:
+        flags.append("-DVANDER_WORKLOAD")
     if modules is not None:
         for module in modules:
             if len(payloads) >= 32:
