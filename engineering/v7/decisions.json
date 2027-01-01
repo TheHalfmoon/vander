@@ -37,5 +37,30 @@
     "remaining": "Qualify the trusted adapter against an authorized managed tenant and independent security assessment.",
     "external_dependency": "Managed IdP tenant and security review",
     "review_sha": "e37fbb670f1b6c04f1248aa0bf7fde9b33374b2f"
+  },
+  "W03": {
+    "sha": "a8fe4150193a7902ca80d608f382c6a7f0315fad",
+    "evidence": "engineering/v7/pg.md",
+    "review_sha": "69bc2fe74d703df113e98ac4e03a50b497c55dcf",
+    "review_evidence": "engineering/v7/w03-review.md",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "checks": {
+      "original_command": "pass",
+      "fixture": "pass",
+      "negative_control": "pass",
+      "rollback": "pass",
+      "telemetry": "pass",
+      "cost": "pass",
+      "profile": "pass",
+      "raw_output": "pass",
+      "w00_replay": "pass",
+      "sign_off": "pass"
+    },
+    "remaining": "External qualification of R027 and R029",
+    "external_dependency": "Independent witness host, external security assessment and managed IdP tenant"
   }
 }
