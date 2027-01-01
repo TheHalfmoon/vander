@@ -1,0 +1,22 @@
+{
+  "version": "study-2027-01",
+  "offers": {
+    "shadow": {"cpu_u_per_hour":25000,"ram_u_per_gib_hour":8000,"stored_u_per_gib_hour":150},
+    "premium": {"cpu_u_per_hour":50000,"ram_u_per_gib_hour":22000,"stored_u_per_gib_hour":180}
+  },
+  "basis": ["physical","threads"],
+  "shapes": [[1,2],[2,4],[2,8]],
+  "cases": [
+    {"name":"funded lab","occupancy":85,"failed":10,"pause_s":0,"hosts":1,"spare":0,"support":60},
+    {"name":"sleep","occupancy":85,"failed":10,"pause_s":900,"hosts":1,"spare":0,"support":60},
+    {"name":"downside","occupancy":50,"failed":25,"pause_s":900,"hosts":3,"spare":1,"support":120}
+  ],
+  "contracts": [
+    {"name":"BYOC managed","fee":299,"support_hours":2,"control":50},
+    {"name":"Self-hosted license","fee":199,"support_hours":1,"control":15},
+    {"name":"Escalated support","fee":299,"support_hours":6,"control":50}
+  ],
+  "hourly_support":55,
+  "storage_cost_u_per_gib_hour":110,
+  "target_bp":3000
+}

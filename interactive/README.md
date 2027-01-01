@@ -1,0 +1,22 @@
+# Local session consent and build admission
+
+These are independently testable W11 and W13 components. The HTTP service does not expose a guest, graphical session or image builder. Run from the repository root with Python 3.11+.
+
+```sh
+python -B -m unittest -v interactive.test_session builds.test_policy
+python -B -m interactive.browser_check
+```
+
+The first command uses only the standard library. The optional second command requires a separately installed [Playwright for Python](https://playwright.dev/python/docs/api/class-browsercontext) and Microsoft Edge. Observed 9 passing unit tests and one passing offline browser check on Windows with Playwright 1.64.1 and Edge 159.0.4402.78. The browser check is separate from discovery, fails if its prerequisites are missing and never downloads a browser. No external runtime or browser is bundled. Verify licenses before distribution.
+
+## Session limits
+
+Session.invite issues a single-use grant to a specific authenticated tenant and viewer for 30 seconds at most. Exchange returns an opaque session handle. The default scope permits viewing only. Explicit input, capture and record scopes require owner consent. Replacing the viewer invalidates old handles and clears recorded frames. Keep secrets out of logs. All authenticated identities and callbacks must come from trusted code, never raw user parameters.
+
+The fixture uses one offline Chromium context and a fixed synthetic page with JavaScript and downloads disabled. It verifies granted input, screenshot, recording, playback, then denied interactions and unchanged text after revocation. The live view primitive is frame polling. Storage is a bounded in-process ring of 16 PNG frames up to 1 MiB each. Expiry is checked on access. Call revoke on disconnect or shutdown. No guarantees of erasure of previously delivered frames or memory overwrites. The local audit list is ephemeral. A user can capture visible data outside the app. No real desktop, network stream, remote control bridge or untrusted content is allowed here. Require separate VM isolation, authenticated transport, viewer indicators, expiry timers, durable audit and measured revocation before offering remote sessions.
+
+## Build limits
+
+[Build policy](../builds/policy.py) compares input manifest bytes with a trusted out-of-band SHA-256 allowlist and validates referenced descriptors, Linux amd64 configuration and exact blob sizes and digests against a restricted [OCI manifest](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md) subset. The allowlist is a trusted operator input and must never be selectable by the submitter. Inputs are already local bytes. Admission does not fetch, decompress, unpack, execute, verify signatures, inspect the contents of archives, scan for vulnerabilities or authorize boot. Even an approved digest can contain unsafe files. Keep custom image execution disabled until independent supply-chain qualification and isolated build workers exist.
+
+Volumes uses a local SQLite database with a unique volume ID and tenant-bound writer epoch. A second connection cannot attach while a writer is recorded. The trusted caller must establish fencing before detach. Stale epochs cannot detach a new lease. If the writer cannot be fenced, leave the lease in place. No block devices are mounted and no credentials are needed. External durable fencing evidence, encryption, backup, export and recovery remain required before actual deployment.
