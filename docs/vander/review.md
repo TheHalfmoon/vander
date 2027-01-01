@@ -1,5 +1,35 @@
-# Candidate acceptance record
+# EGM acceptance and remediation
 
-Scope is the [Master Plan](README.md) and all linked implementation, economic, source, security, register and executable evidence. Candidate for independent review. No approval implied. Require a clean W00 from a fresh reader, correct economics, one unambiguous owner per state transition, no unsafe spending or isolation assumption, a first executable task and an explicit separation of simulated and operational evidence.
+Internal engineering review using [Elephant–Goldfish Model](https://github.com/google/elephant-goldfish-model), installed 0.2.0. No Google participation, approval or external certification. Native fresh conversation contexts, shared machine and possible shared instructions. No assertion of filesystem or host-instruction isolation. Adapted Classic review loop with the complete linked package in scope and autonomous resolution instead of interactive pauses. The principal adjudicated only after independent returns. Reviewers were given the same target, tracked reading boundary and acceptance criteria per round. No proprietary source or grant material in review.
 
-Planning and engineering conditional on review, runtime evidence outstanding. Pilot and commercial HOLD. No external endorsement.
+## Round one
+
+[Candidate 766efe7](https://github.com/TheHalfmoon/vander/commit/766efe7a23546923ed3d411d369c4ea6e27c2e0b) · 32 tracked text files. Scope was the full [plan](README.md) and linked technical appendices. Criteria were clean bootstrapping, first implementable task, traceable decisions, credible pricing and explicit evidence gates. The four panels completed independently.
+
+- P · Product, migration and adoption. EGM Zoom Out with zoom-out standard. Windows W00 passed, POSIX manifest discrepancy reproduced. Hold portable handoff.
+- R · Runtime, maintenance and performance. Codebase Details with implementation readiness standard. Windows W00 and score arithmetic passed, hold implementation approval.
+- T · Trust, operations and licensing. Design Critic with feature-spec standard. Checked graph, API, license references and profile arithmetic. Hold VM integration.
+- F · Finance, QA and delivery. Implementation Readiness with its standard. Fresh shallow local checkout of this candidate, Python 3.14.7 and Node 24.19.0. W00 passed and status including ignored files remained clean. Independently reproduced loss and scenario rename error. Conditional offline work only.
+
+All four identified stock Firecracker plus jailer as the strongest rival. Retain the Embed study only inside the day-10 reversal rule. Resolve the apparent schedule conflict in favor of prerequisite safety. Keep later enterprise distribution independent from hosted pilot recovery. Findings grouped below retain original severity. IDs are panel-round-sequence. All 22 were accepted for correction, none contested or waived. Retests reference planning assertions or executable fixtures, never unbuilt service behavior.
+
+|Finding · severity|Frozen evidence in docs/vander and scope|Correction and retest|
+|---|---|---|
+|P-1-1, R-1-1 · Blocker|build.py 43–45, R005/007. Native sorting broke Linux.|Sort by POSIX relative path, keep LF and use portable TypeScript. Run W00 on both operating systems and reject modified bytes.|
+|R-1-2 · Blocker|architecture.md 43–65, R027/030/036. Lost ACK could duplicate a VM.|Persist launch identity, lease claim and investigate ambiguous dispatch before any replay. W04 needs lost ACK, late start and claimant crash proof.|
+|T-1-1 · Blocker|orders.md 156–239, R030/039/040. Security could follow boot.|W08 preboot precedes W04, graph assertion enforced. Require signed jail, listener and deny evidence.|
+|F-1-1 · Blocker, R-1-4 · Major|handoff.md 20–22, R007/027–032. Task origin, bootstrap and transaction unclear.|Name tests, module owner, migration and transaction-bound hold. Review W03 forbidden task, conflict, denial and rollback fixtures.|
+|P-1-2, T-1-2 · Major|product.md 17–38, R028/029/041/044. Issuer absent, secrets replayable.|Provision task and owner, require MFA and fresh membership, redact key, return nonsecret conflict, revoke and reissue. Verify wire and W03 negative cases.|
+|P-1-3, F-1-2 · Major|api.json 1049–1085 and journey.py 20–34, R033/044. Receipt and failure path incomplete.|Add task receipt, two attempts and refund. Replay lost deletion ACK, distinct no-storage failure and fractional carry in offline checks.|
+|P-1-4 · Major|product.md 33–38, R044–047/065. Unqualified features promised.|Limit pilot to Python seed. W17 requires explicit eligible operations, refusal before spend.|
+|P-1-5, F-1-3 · Major|economics.md 9–27, R058–063. Eight hours exceeds TTL.|Label hypothetical, compare 30 minutes and assert TTL and both prices.|
+|P-1-6 · Major|orders.md 432–436, R055/070. Cloud depended on offline product.|Remove W15 from common W18 prerequisites, retain Private gate. Validate graph.|
+|R-1-3, T-1-3 · Major|README.md 35–36 and architecture.md 16, R004/023–026/030. Unowned early switch.|Supply and security screen exact release paths by day 10 in W01. Repeat clearance on fallback. W06 and W17 still need physical tests.|
+|R-1-5, T-1-4, F-1-4 · Major|bench.md 7, inputs.json 26, R039/053/061–065. Label controlled SMT math and wrong qualification cohort.|Explicit CPU basis, five-slot economics and separate signed profiles. Rename and invalid-basis tests, no evidence transfer.|
+|T-1-5 · Major|trust.md 20–34, R048/056/066. Recovery deferred too late.|Mandatory hosted W17 drill with stale backup, lost ledger, tombstone and revoked identity. Keep W15 disconnected drills.|
+|F-1-5 · Major|model.py 80–84, R007/058. Windows output encoding failed.|Emit UTF-8 bytes. Redirected output equals results.md.|
+|F-1-6 · Major|README.md 35–41, R047/065/067. Unachievable timeline and mature gate on pilot.|Calculate longest predecessor effort, reserve contingency, move R067 to W18. Check W06/W17/W10 spans and no invitation by date.|
+
+## Evidence boundaries
+
+Recorded checks include a real isolated PostgreSQL 18 race, eight Python tests, two offline client replays, a self-test of latency statistics, OpenAPI 3.1 schema (2025-09-15), offline Edge at widths 1280/390/320 in both languages and eight negative validation mutations. No live service, VM performance, production settlement, independent security certification, presale evidence or customer tests. Risks remain the pinned VMM, measured watchdog and side channels, provider policy, regional privacy, failover and negative unit economics. Planning and engineering conditional on review. Pilot and commercial HOLD.

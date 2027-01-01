@@ -13,8 +13,8 @@
     "/v1/keys": {
       "post": {
         "operationId": "issue",
-        "summary": "issue \u00b7 admin",
-        "x-scope": "admin",
+        "summary": "Issue once with MFA owner session",
+        "x-scope": "owner",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -46,6 +46,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "DuplicateKey",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateKey"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -57,13 +67,18 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ]
       }
     },
     "/v1/sandboxes": {
       "post": {
         "operationId": "create",
-        "summary": "create \u00b7 run",
+        "summary": "create · run",
         "x-scope": "run",
         "parameters": [
           {
@@ -113,7 +128,7 @@
     "/v1/operations/{op}": {
       "get": {
         "operationId": "poll",
-        "summary": "poll \u00b7 read",
+        "summary": "poll · read",
         "x-scope": "read",
         "parameters": [
           {
@@ -153,7 +168,7 @@
     "/v1/operations/{op}/cancel": {
       "post": {
         "operationId": "cancel",
-        "summary": "cancel \u00b7 stop",
+        "summary": "cancel · stop",
         "x-scope": "stop",
         "parameters": [
           {
@@ -202,7 +217,7 @@
     "/v1/sandboxes/{box}": {
       "get": {
         "operationId": "inspect",
-        "summary": "inspect \u00b7 read",
+        "summary": "inspect · read",
         "x-scope": "read",
         "parameters": [
           {
@@ -240,7 +255,7 @@
       },
       "delete": {
         "operationId": "terminate",
-        "summary": "terminate \u00b7 stop",
+        "summary": "terminate · stop",
         "x-scope": "stop",
         "parameters": [
           {
@@ -289,7 +304,7 @@
     "/v1/sandboxes/{box}/files": {
       "put": {
         "operationId": "write",
-        "summary": "write \u00b7 files",
+        "summary": "write · files",
         "x-scope": "files",
         "parameters": [
           {
@@ -355,7 +370,7 @@
       },
       "get": {
         "operationId": "readFile",
-        "summary": "readFile \u00b7 files",
+        "summary": "readFile · files",
         "x-scope": "files",
         "parameters": [
           {
@@ -404,7 +419,7 @@
     "/v1/sandboxes/{box}/commands": {
       "post": {
         "operationId": "exec",
-        "summary": "exec \u00b7 run",
+        "summary": "exec · run",
         "x-scope": "run",
         "parameters": [
           {
@@ -472,7 +487,7 @@
     "/v1/operations/{op}/events": {
       "get": {
         "operationId": "events",
-        "summary": "events \u00b7 read",
+        "summary": "events · read",
         "x-scope": "read",
         "parameters": [
           {
@@ -521,7 +536,7 @@
     "/v1/sandboxes/{box}/usage": {
       "get": {
         "operationId": "usage",
-        "summary": "usage \u00b7 read",
+        "summary": "usage · read",
         "x-scope": "read",
         "parameters": [
           {
@@ -561,7 +576,7 @@
     "/v1/sandboxes/{box}/pause": {
       "post": {
         "operationId": "pause",
-        "summary": "pause \u00b7 run",
+        "summary": "pause · run",
         "x-scope": "run",
         "parameters": [
           {
@@ -619,7 +634,7 @@
     "/v1/sandboxes/{box}/resume": {
       "post": {
         "operationId": "resume",
-        "summary": "resume \u00b7 run",
+        "summary": "resume · run",
         "x-scope": "run",
         "parameters": [
           {
@@ -677,7 +692,7 @@
     "/v1/sandboxes/{box}/fork": {
       "post": {
         "operationId": "fork",
-        "summary": "fork \u00b7 fork",
+        "summary": "fork · fork",
         "x-scope": "fork",
         "parameters": [
           {
@@ -745,7 +760,7 @@
     "/v1/sandboxes/{box}/preview": {
       "post": {
         "operationId": "grant",
-        "summary": "grant \u00b7 preview",
+        "summary": "grant · preview",
         "x-scope": "preview",
         "parameters": [
           {
@@ -808,6 +823,98 @@
             }
           }
         }
+      }
+    },
+    "/v1/keys/{key}": {
+      "delete": {
+        "operationId": "revoke",
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-scope": "owner"
+      }
+    },
+    "/v1/tasks/{task}/receipt": {
+      "get": {
+        "operationId": "receipt",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-scope": "read"
       }
     }
   },
@@ -1136,12 +1243,148 @@
           "retryable"
         ],
         "additionalProperties": false
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          },
+          "receipt_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tariff": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cpu_u_per_hour": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ram_u_per_gib_hour": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stored_u_per_gib_hour": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sandbox": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cpu_us": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ram_mib_us": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "stored_mib_us": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "gross_u": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "refund_u": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "absorbed_u": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "residual": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "sandbox",
+                "cpu_us",
+                "ram_mib_us",
+                "stored_mib_us",
+                "gross_u",
+                "refund_u",
+                "absorbed_u",
+                "residual"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          },
+          "net_u": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cap_u": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "task",
+          "receipt_version",
+          "tariff",
+          "cpu_u_per_hour",
+          "ram_u_per_gib_hour",
+          "stored_u_per_gib_hour",
+          "attempts",
+          "net_u",
+          "cap_u"
+        ],
+        "additionalProperties": false
+      },
+      "DuplicateKey": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "KEY_ALREADY_ISSUED"
+            ]
+          },
+          "key_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "retryable": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "code",
+          "key_id",
+          "request_id",
+          "retryable"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
       "bearer": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "ownerSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Owner session JWT following MFA, never a scoped key"
       }
     }
   }

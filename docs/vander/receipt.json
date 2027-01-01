@@ -1,0 +1,32 @@
+{
+  "task": "demo-task",
+  "receipt_version": 1,
+  "tariff": "shadow-v1",
+  "cpu_u_per_hour": 25000,
+  "ram_u_per_gib_hour": 8000,
+  "stored_u_per_gib_hour": 150,
+  "attempts": [
+    {
+      "sandbox": "a",
+      "cpu_us": 3600000,
+      "ram_mib_us": 14745600000,
+      "stored_mib_us": 0,
+      "gross_u": 57,
+      "refund_u": 57,
+      "absorbed_u": 0,
+      "residual": 0
+    },
+    {
+      "sandbox": "b",
+      "cpu_us": 7200000,
+      "ram_mib_us": 29491200000,
+      "stored_mib_us": 14745600000,
+      "gross_u": 114,
+      "refund_u": 0,
+      "absorbed_u": 0,
+      "residual": 2211840000000
+    }
+  ],
+  "net_u": 114,
+  "cap_u": 50000
+}

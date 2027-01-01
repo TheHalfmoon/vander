@@ -19,6 +19,7 @@ def run(fail=False):
         call('exec',dict(argv=['python','hello.py'],timeout_s=10))
         if fail:
             del rows[:-2]
+            rows[-1][2]=json.loads(Path(__file__).with_name('failure.json').read_text())
             raise TimeoutError('injected')
         print(call('events')['data'].strip())
         assert call('events')['exit_code']==0
@@ -28,9 +29,18 @@ def run(fail=False):
         call('resume')
         assert call('inspect')['state']=='READY'
     finally:
-        assert call('terminate')['resource']==op['resource']
+        # Simulate lost DELETE acknowledgement, replay with the same key.
+        closed={}
+        def stop(k):
+            if k not in closed:
+                closed[k]=call('terminate')
+            return closed[k]
+        stop('stop-b')
+        assert stop('stop-b')['resource']==op['resource'] and len(closed)==1
         receipt=call('usage')
         assert not rows and receipt['final'] and not receipt['held_u'] and receipt['spent_u']<=spec['budget_u']
+        assert receipt['spent_u']==(28 if fail else 114)
+        assert not fail or receipt['stored_mib_us']==0
         print('closed',receipt['spent_u'])
 
 if __name__=='__main__':
@@ -43,3 +53,14 @@ if __name__=='__main__':
         print('injected failure cleaned')
     else:
         raise AssertionError('missing failure')
+
+
+    bill=json.loads(Path(__file__).with_name('receipt.json').read_text())
+    net=0
+    for x in bill['attempts']:
+        num=(x['cpu_us']*1024*bill['cpu_u_per_hour']+x['ram_mib_us']*bill['ram_u_per_gib_hour']
+             +x['stored_mib_us']*bill['stored_u_per_gib_hour'])
+        assert divmod(num,1024*3600000000)==(x['gross_u']+x['absorbed_u'],x['residual'])
+        assert x['refund_u']<=x['gross_u']
+        net+=x['gross_u']-x['refund_u']
+    assert net==bill['net_u']==114 and sum(x['gross_u'] for x in bill['attempts'])<=bill['cap_u']

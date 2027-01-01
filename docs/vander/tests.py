@@ -70,6 +70,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(charge(0,0,4096*H),600)
         self.assertEqual(charge(0,0),0)
         self.assertEqual(charge(1,0)*H,25000)
+        part=charge(1800000,7372800000)
+        self.assertEqual(2*int(part),56)
+        self.assertEqual(int(part+part),57)
         for bad in [-1,1.5,True]:
             with self.assertRaises(ValueError):
                 charge(bad,0)
@@ -81,7 +84,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(a[10]['slots'],26)
         self.assertEqual(a[6]['sales_u'],0)
         with self.assertRaises(ValueError):
-            box(['burst',1,0,2,4,100,100,100,2])
+            box(['burst',1,0,2,4,100,100,100,2,'threads'])
+        physical=I['scenarios'][-1]
+        self.assertEqual(box(['renamed',*physical[1:]])['net_u'],-276193250)
+        with self.assertRaises(ValueError):
+            box([*physical[:-1],'unknown'])
+        self.assertEqual(charge(H//4,2048*H),22250)
+        self.assertEqual(example()['E2B']//16,82800)
 
     def test_window(self):
         # 5 s + 1 s stop allowance + two 100 ms CPU quota periods

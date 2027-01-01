@@ -529,7 +529,7 @@
   },
   {
     "id": "R067",
-    "order": "W17",
+    "order": "W18",
     "reference": "bench.md",
     "state": "gate",
     "requirement": "Commercial comparator, mature availability and measurement confidence",

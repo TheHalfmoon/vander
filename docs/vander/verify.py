@@ -9,8 +9,11 @@ from model import charge,H,example,scenarios
 
 if not __debug__ or sys.version_info<(3,11):
     raise SystemExit('Use Python 3.11+ without optimization')
-if not shutil.which('node') or int(subprocess.check_output(['node','-v']).decode().strip().split('.')[0][1:])<24:
-    raise SystemExit('Node 24+ required')
+if not shutil.which('node'):
+    raise SystemExit('Node 22.18+ LTS or 24+ required')
+version=tuple(map(int,subprocess.check_output(['node','-v']).decode().strip()[1:].split('.')[:2]))
+if not (version >= (24,0) or (22,18)<=version<(23,0)):
+    raise SystemExit('Node 22.18+ LTS or 24+ required')
 def validate_orders(w,r):
     def exact(a,pattern,keys,total):
         assert len(a)==total and len({x['id'] for x in a})==total
@@ -24,6 +27,13 @@ def validate_orders(w,r):
     assert ids=={x['order'] for x in r}
     assert {x['stage'] for x in w}=={'V'+str(i) for i in range(10)}
     assert all(isinstance(x['depends'],list) and set(x['depends'])<=ids for x in w)
+    by={o['id']:o for o in w}
+    assert {'W01','W02','W08'}<=set(by['W04']['depends'])
+    def span(k,upper):
+        o=by[k]
+        return float(o['effort'].split('–')[upper])+max((span(v,upper) for v in o['depends']),default=0)
+    assert [[span(k,z) for z in (0,1)] for k in ['W06','W17','W10']]==[[23.5,38],[36.5,61],[41.5,69]]
+    assert 'W17' in by['W10']['depends'] and 'W15' not in by['W18']['depends']
     list(TopologicalSorter({x['id']:x['depends'] for x in w}).static_order())
     assert len({x['requirement'] for x in r})==len(r)
     for a in r:
@@ -77,7 +87,15 @@ def wire():
                 for obj in b['content'].values():
                     resolve(obj['schema'])
             ops[k]=op
-    assert len(ops)==15
+    assert len(ops)==17
+    check(load('receipt'),defs['Receipt'])
+    check(load('failure'),defs['Usage'])
+    fail=load('failure')
+    assert fail['spent_u']==int(charge(fail['cpu_us'],fail['ram_mib_us'],fail['stored_mib_us']))==28
+    ttl=defs['Create']['properties']['ttl_s']['maximum']
+    assert 1800<=ttl==3600<28800
+    assert next(x for x in load('requirements') if x['id']=='R067')['order']=='W18'
+    assert ops['issue']['security']==ops['revoke']['security']==[{'ownerSession':[]}]
     for k,body,out in load('journey'):
         op=ops[k]
         if body is not None:
@@ -128,8 +146,8 @@ def main():
         res=subprocess.run(cmd,cwd=D,capture_output=True)
         assert res.returncode==0,(cmd,res.stdout[-400:],res.stderr[-900:])
         if 'journey' in cmd[-1]:
-            assert res.stdout.decode().splitlines()==['ok','closed 114','closed 114','injected failure cleaned']
+            assert res.stdout.decode().splitlines()==['ok','closed 114','closed 28','injected failure cleaned']
     assert (D/'manifest.txt').read_bytes()==manifest().encode(),'manifest drift'
-    print(f'PASS {len(r)} requirements, {len(w)} orders, 15 operations, 14 mixes, 8 tests, 2 client replays, latency selftest, links, generated views and manifest')
+    print(f'PASS {len(r)} requirements, {len(w)} orders, 17 operations, 14 mixes, 8 tests, 2 client replays, latency selftest, links, generated views and manifest')
 if __name__=='__main__':
     main()

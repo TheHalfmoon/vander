@@ -42,7 +42,7 @@ def render():
 
 def manifest():
     files=[ROOT/'.gitattributes',ROOT/'README.md']+[p for p in D.rglob('*') if p.is_file() and p!=D/'manifest.txt' and '__pycache__' not in p.parts]
-    return ''.join(sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(ROOT).as_posix()+'\n' for p in sorted(files))
+    return ''.join(sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(ROOT).as_posix()+'\n' for p in sorted(files,key=lambda item:item.relative_to(ROOT).as_posix()))
 
 if __name__=='__main__':
     for f,t in render().items():

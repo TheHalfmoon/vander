@@ -16,10 +16,13 @@ flowchart LR
   W01 --> W04
   W02 --> W04
   W03 --> W04
+  W08 --> W04
   W03 --> W05
   W04 --> W06
   W05 --> W06
   W06 --> W07
+  W01 --> W08
+  W02 --> W08
   W03 --> W08
   W03 --> W09
   W07 --> W10
@@ -46,7 +49,6 @@ flowchart LR
   W09 --> W17
   W10 --> W18
   W14 --> W18
-  W15 --> W18
   W17 --> W18
   W09 --> W19
   W01 --> W19
@@ -58,7 +60,7 @@ flowchart LR
 
 Depends on none. Establish a reproducible, public-safe baseline.
 
-- Start with clean tree, Python 3.11+ and Node 24.
+- Start with clean tree, Python 3.11+ and Node 22.18+ LTS or 24+.
 - Paths `docs/vander/verify.py`
 - Read README, verify manifest and references, run both clients and evaluator, classify outstanding gates.
 - Run `python -B docs/vander/verify.py`
@@ -86,10 +88,10 @@ Depends on none. Establish a reproducible, public-safe baseline.
 Depends on [W00](#w00). Avoid inheriting unverifiable artifacts or terms.
 
 - Start with sources.md, candidate artifact digests.
-- Paths `supply/components.lock.json`
-- Resolve origin and grant by file, link SBOM and notices, map package names, deny unverified artifacts.
-- Run `go test ./supply -run TestOrigin`
-- Changed VMM hash or forbidden registry → rejected before installation.
+- Paths `supply/components.lock.json`, `supply/origin_test.py`, `supply/launch-review.md`
+- Supply and Security by day 10 inspect the exact release and every direct start, build, restore and proxy wake path for enforced hooks, isolated listeners, telemetry disablement, artifact SBOM, brand and independent stop placement. Record evidence per path. Unknown or bypass selects stock and repeats W01–02 before boot. This static screen cannot pass W06 or W17.
+- Run `python -B supply/origin_test.py`
+- Unknown VMM digest, missing hook or direct wake → reject before installation.
 - Capture source and notice digests.
 - Unknown provenance → select stock or halt installation.
 
@@ -134,11 +136,11 @@ Depends on [W00](#w00). Separate hardware evidence from estimates.
 
 Depends on [W00](#w00). Prevent cross-project and duplicate execution.
 
-- Start with api.json, empty test PostgreSQL.
-- Paths `control/operations.go`
-- Add migrations for member, key, task, operation, outbox and sandbox. Bind principal, enforce revision, replay normalized requests against fake host.
+- Start with api.json, Go standard library for mocks. Driver integration after W01.
+- Paths `go.mod`, `control/operations.go`, `control/operations_test.go`, `control/migrations/001_identity.sql`, `control/testdata/tenant.sql`
+- Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results.
 - Run `go test ./control -run TestOperation`
-- Duplicate create → one ID, tenant mismatch → 404, changed body → 409.
+- Duplicate → one ID, foreign task → 404, changed body → 409, non-owner key issuance → 403, lost key response → no secret replay.
 - Capture dedupe and scope denials.
 - Orphan request → disable create and drain outbox on previous schema reader.
 
@@ -153,13 +155,13 @@ Depends on [W00](#w00). Prevent cross-project and duplicate execution.
 
 **Boot an isolated computer and reconcile its death** · V2 · Runtime · 7–12 days
 
-Depends on [W01](#w01), [W02](#w02), [W03](#w03). Own one VM per authorized lifecycle.
+Depends on [W01](#w01), [W02](#w02), [W03](#w03), [W08](#w08). Own one VM per authorized lifecycle.
 
 - Start with approved cell and signed template.
 - Paths `runtime/adapter.go`
 - Bind Create/Inspect/Stop to lease and host rows, add prelaunch gate using synthetic grants, validate no-op, fence after lost ack.
 - Run `go test ./runtime -run TestLifecycle`
-- Drop create ACK and reboot host → no second VM, previous epoch denied.
+- Lost ACK with VM running, claim crash and delayed start → recover launch_id once or fence without duplicate.
 - Capture orphan count, epoch, start latency.
 - Unknown running state → quarantine and revert adapter digest.
 
@@ -175,8 +177,8 @@ Depends on [W01](#w01), [W02](#w02), [W03](#w03). Own one VM per authorized life
 Depends on [W03](#w03). Preserve the customer ceiling under contention.
 
 - Start with isolated PG18, race.sql.
-- Paths `ledger/reserve.sql`
-- Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once.
+- Paths `ledger/reserve.sql`, `ledger/reserve_test.go`, `ledger/postings.sql`
+- Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once.
 - Run `go test ./ledger -run TestCap`
 - 64 concurrent requests, duplicate event and period rollover → cap holds at all scopes.
 - Capture held, charged, waived, gap count.
@@ -230,13 +232,13 @@ Depends on [W06](#w06). Release memory without losing process state.
 
 **Keep guest traffic and previews private** · V2 · Security · 6–9 days
 
-Depends on [W03](#w03). Prevent access outside the task boundary.
+Depends on [W01](#w01), [W02](#w02), [W03](#w03). Prevent access outside the task boundary.
 
-- Start with private lab networks and mock origin.
-- Paths `edge/policy.go`
-- Compile deny baseline, implement grants and audit table, recheck epoch, issue consent and revoke. Bind to W04 before integration.
+- Start with approved host, private lab networks, mock origin, go.mod from W03 day-one bootstrap. Use local policy fixtures only until W04.
+- Paths `edge/policy.go`, `edge/policy_test.go`, `edge/preboot.md`
+- Before first boot attest jail, deny rules, isolated listeners and no route to direct backend. Mock preview grants. W17 binds and qualifies preview with actual runtime.
 - Run `go test ./edge -run TestDeny`
-- Synthetic private target and stale preview → denied, allowlisted wheel → success.
+- Missing jail, private bind or deny evidence → no boot. Mock private target or stale preview → denied.
 - Capture denied flows and revoked sessions.
 - Unexpected allow → disable network and previews, restore deny-only rules.
 
@@ -255,7 +257,7 @@ Depends on [W03](#w03). Minimize time to first verified outcome.
 
 - Start with journey.json and mock service.
 - Paths `clients/python/vander.py`, `clients/ts/index.ts`, `cmd/vander/main.go`, `console/src/App.tsx`
-- Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI, five views and restricted MCP against mock.
+- Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI and five views against mock. Keep later V4 features disabled.
 - Run `go test ./clients -run TestJourney`
 - Exit, timeout, expired cursor → equivalent error mapping and eventual receipt.
 - Capture first echo and cleanups.
@@ -276,7 +278,7 @@ Depends on [W07](#w07), [W08](#w08), [W09](#w09), [W16](#w16), [W17](#w17). Meas
 
 - Start with release gates signed and new approval.
 - Paths `pilot/protocol.md`
-- Wire Node template, verify consent and simulated credit, rehearse shutdown, invite five only if approved, record repeat use.
+- Enable only W17-qualified Python profile. Verify consent and simulated credit, rehearse shutdown, invite five only if approved, record repeat use.
 - Run `go test ./pilot -run TestRehearsal`
 - Synthetic declined card, disputed debit and two projects → suspended fairly, no paid effects.
 - Capture repeat users, completion, minutes of support.
@@ -411,10 +413,10 @@ Depends on [W00](#w00). Test unit margins before promising discounts.
 Depends on [W07](#w07), [W08](#w08), [W09](#w09). Prevent simulator results being sold as production evidence.
 
 - Start with signed synthetic fixtures and independent reviewer.
-- Paths `qualification/capture_test.go`
-- Implement capture, exercise isolation, stop, restoration, billing and incident gates, attach sidecars, adjudicate exceptions.
-- Run `go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl`
-- Nonce mismatch and late kill → HOLD. All mandatory pilot checks need independent pass.
+- Paths `qualification/capture_test.go`, `qualification/hosted_restore_test.go`, `qualification/eligibility.json`
+- Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md, approve each enabled surface independently and run python -B docs/vander/bench.py cohort.jsonl for each load.
+- Run `go test ./qualification -run TestHostedRestore -count=1 && go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl`
+- Unqualified Node or PTY → deny with zero spend. Foreign profile, nonce mismatch, resurrected tenant or late kill → HOLD.
 - Capture latency, correctness, cap, incidents.
 - Failed gate → revert to synthetic lab and reopen affected review.
 
@@ -423,15 +425,14 @@ Depends on [W07](#w07), [W08](#w08), [W09](#w09). Prevent simulator results bein
 |R064|Runnable preflight and synthetic statistics feasibility|recorded|[bench.py](bench.py)|Reject missing access and failing distribution|
 |R065|Warm, cold and resume timing, accounting, cap and isolation targets|gate|[bench.md](bench.md)|Require controlled VM records and independent sidecars|
 |R066|Supply chain, patch response, incident readiness and residual risk|gate|[trust.md](trust.md)|Verify signed releases and recovery drills|
-|R067|Commercial comparator, mature availability and measurement confidence|gate|[bench.md](bench.md)|Prove matched successes and three 30-day periods|
 
 ## W18
 
 **Decide on paid and regional expansion** · V9 · Product · 10–20 days
 
-Depends on [W10](#w10), [W14](#w14), [W15](#w15), [W17](#w17). Require a legal, economic and operational case for each market.
+Depends on [W10](#w10), [W14](#w14), [W17](#w17). Require a legal, economic and operational case for each market.
 
-- Start with new explicit authorization and post-pilot evidence.
+- Start with signed hosted recovery and common gates, new explicit authorization and pilot evidence. W15 only for private or offline offerings and mature R067 before launch.
 - Paths `release/decision.md`
 - Verify cohort economics and comparators, qualify each enabled V5–V7 path, obtain legal and operational sign-off, schedule reversible canary.
 - Run `go test ./release -run TestRegion`
@@ -441,6 +442,7 @@ Depends on [W10](#w10), [W14](#w14), [W15](#w15), [W17](#w17). Require a legal, 
 
 |ID|Requirement|Disposition|Evidence or design|Verification / gate|
 |---|---|---|---|---|
+|R067|Commercial comparator, mature availability and measurement confidence|gate|[bench.md](bench.md)|Prove matched successes and three 30-day periods|
 |R068|Saudi and Gulf providers, bilingual support and residency|deferred|[economics.md](economics.md)|Require provider evidence, transfer map and regional authorization|
 |R069|GPU, new OS, additional regions and expanded console|deferred|[product.md](product.md)|Require qualified demand and staffing|
 |R070|Controlled launch, public benchmark and outreach|gate|[README.md](README.md)|Fresh approval after commercial gates|

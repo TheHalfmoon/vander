@@ -22,9 +22,11 @@ def charge(cpu_us, mib_us, stored_mib_us=0, i=I):
              + stored_mib_us * i['stored_u_per_gib_hour'], H * 1024)
 
 def box(row, i=I):
-    name, hosts, spare, v, g, fill, duty, ram_pct, factor = row
+    name, hosts, spare, v, g, fill, duty, ram_pct, factor, basis = row
+    if basis not in ('physical','threads') or factor not in (0,1,2):
+        raise ValueError('invalid CPU profile')
     assert 0 <= spare < hosts and min(g,v)>0 and 0 <= min(fill,duty,ram_pct) <= max(fill,duty,ram_pct) <= 100
-    cpu = (i['cores'] if name=='physical only' else i['threads']) - (i['cpu_reserve'] if factor else 0)
+    cpu = (i['cores'] if basis=='physical' else i['threads']) - (i['cpu_reserve'] if factor else 0)
     ram = i['gib'] - (i['ram_reserve'] if factor else 0)
     slot = g*1024 + (i['guest_overhead_mib'] if factor else 0)
     warm = i['warm_slots'] if factor else 0
@@ -81,4 +83,5 @@ def report():
     return '\n'.join(lines)+'\n'
 
 if __name__ == '__main__':
-    print(report(),end='')
+    import sys
+    sys.stdout.buffer.write(report().encode('utf8'))

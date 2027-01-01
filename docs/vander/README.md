@@ -28,23 +28,23 @@ Machine-readable requirements join work orders by order ID. Each row inherits th
 
 ## Detailed Implementation Plan
 
-W00 → W03 → W04 and W05 → W06 → W07 → W17 → W10 is the integration path. W01 and W02 also block W04. W08 policy and W09 clients start against mocks after W03. W16 runs alongside them. W17 needs all three of W07/W08/W09. V labels describe capabilities, not calendar sequence. W17 first qualifies a synthetic pilot slice. Repeat it for later capabilities before enabling them. Keep new feature flags off by default.
+The controlling dependency chain is W00 → W03 → W08 → W04 → W06 → W07 → W17 → W10. W01 and W02 run alongside W03 and also gate W08. W05 ledger and W09 clients start against mocks after W03, W06 needs W05 and W17 needs W09. W16 is independent after W00. W03 uses a standard-library mock until W01 approves a driver. A delay in driver clearance postpones integration. No real worker starts under the mock. V labels group features, not dates. W17 qualifies the controlled pilot including hosted recovery, repeated per enabled profile. R067 mature observation and commercial comparison belong to W18.
 
-|Window|Owned deliverable|Exit or contingency|
+|Calendar window|Target and owner|Boundary|
 |---|---|---|
-|Days 1–10|QA runs W00. Supply and infrastructure resolve W01–02. Control and ledger implement W03 then W05. Finance completes W16.|By day 10 require artifact proof and eligible host or record fallback, schedule slip and no VM claims.|
-|Days 11–30|Runtime W04, infrastructure W06, API/security W08 deny-only baseline. DX W09 replay. Target one synthetic Linux task, signed host samples and closure.|Prove create → permitted execution → fenced delete and receipt. If unproved, keep a mock-only integration and move dates.|
-|Days 31–60|W07 sleep, W08 preview and abuse drills, W09 Node and clients. Complete prepaid simulation, then W17. Prepare W10 for five opt-in developers.|Invitation is conditional on independent evidence and additional approval. Until then dry runs only.|
-|Days 61–90|W10 learning review if eligible, W19 parity subset, repeat W16 with retries, draft fair comparison and card-gated onboarding decision.|Public benchmark, outreach, collection and launch stay closed. No buyer evidence means continue discovery or stop.|
-|After day 90|V5 W11–13 optional, V6 W14, V7 W15, V8 repeat W17, V9 W18.|Re-estimate after pilot. Expect at least two additional quarters for a qualified subset, plus the availability observation window. No promised full-product date.|
+|Days 1–10|QA W00. Supply and infra W01–02. Control W03 starts with mock tenant, Finance W16. By day 10 require a signed release-path screen or switch candidate and repeat clearance.|Static feasibility only. Any missing control defers VM work.|
+|Days 11–30|Complete identity mock and begin W08 preboot policy, W05 competing reservation tests and W09 client mocks. Aim for a synthetic single-host transaction and shadow meter with no guest.|An actual VM slice in month one would require cleared artifacts, eligible host and compressed critical path. Do not commit to that date.|
+|Days 31–60|After W08, runtime W04 lab boot, infrastructure W06 watchdog when eligible. Simulate prepaid and abuse cases. Rehearse the five-developer script against mocks, preview and signed templates disabled pending evidence.|No invitation or payment. Remain in the simulator on missing prerequisites.|
+|Days 61–90|Target metered lifecycle and W07 sleep. Prepare W17 profile capture and hosted recovery. Product drafts a fair comparison, card gate and outreach plan. W19 only if capacity remains.|No external benchmark, outreach or activation. Move unfinished work intact.|
+|After day 90|Complete W17 then W10 only with separate approval. Later V5 W11–13 optional, V6 W14, V7 W15, V8 repeat W17, V9 W18. Cloud does not depend on disconnected distribution.|Re-estimate after pilot. Allow at least two further quarters for a qualified subset, including the availability window. No full-product date.|
 
-Staff assumption five full-time engineers across runtime, infrastructure/security, control, ledger and client/QA, with fractional product, finance, legal and independent security review. Twenty working days per month, 70% delivery capacity gives 70 engineer-days/month. Reserve 25% contingency for integration and procurement delay. W04 → W06 alone can consume 22 serial days. Month one is a stretch target. Avoid adding concurrent V5 tracks until measured capacity remains. No purchasing, customer data, payment activation, deployment or external outreach in this plan.
+Staff assumption five full-time engineers across runtime, infrastructure and security, control, ledger and client/QA, with fractional product, finance, legal, supply and independent security review. One owner on each serial activity. Infrastructure sequences W02, W08 and W06. Control, ledger and DX can work concurrently. Twenty working days/month at 70% delivery gives 70 engineer-days/month. Sum order ranges along the longest predecessor path and multiply by 1.25 contingency / 0.70 availability. Through W06 this gives 23.5–38 effort days or roughly 42–68 working days. Through W17 it gives 36.5–61 or 65–109 working days. Through W10 it gives 41.5–69 or 74–124 working days. These are capacity estimates excluding outside lead times, fallback and failed gates. Do not book participants against the lower bound. No purchasing, customer data, activation, deployment or outreach in this plan.
 
 ## Reproduce and resume
 
 Repository started from public main `764ff33a67f0d2fe5642112630cbb16d6e14699a`, one README, no repository instructions or open PR detected at intake. Push access verified. Work branch `astra/vander-master-plan-v1`. Preserve history and review the diff before merge. Use [clean checkout instructions](handoff.md). Resume at the first unmet order prerequisite, never mark operational gates passed from a report alone.
 
-Offline from repository root with Python 3.11+ and Node 24 on PATH, no package installation or network needed.
+Offline from repository root with Python 3.11+ and Node 22.18+ LTS or 24+ on PATH, no package installation or network needed.
 
 ```sh
 python -B docs/vander/verify.py

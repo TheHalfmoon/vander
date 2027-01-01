@@ -10,7 +10,7 @@
     "paths": [
       "docs/vander/verify.py"
     ],
-    "prerequisites": "clean tree, Python 3.11+ and Node 24",
+    "prerequisites": "clean tree, Python 3.11+ and Node 22.18+ LTS or 24+",
     "steps": "Read README, verify manifest and references, run both clients and evaluator, classify outstanding gates",
     "command": "python -B docs/vander/verify.py",
     "fixture": "Clean checkout and altered-copy fixture → clean passes, altered bytes fail",
@@ -29,12 +29,14 @@
     "outcome": "Approve a source and brand inventory",
     "ar": "اعتماد المصادر والهوية",
     "paths": [
-      "supply/components.lock.json"
+      "supply/components.lock.json",
+      "supply/origin_test.py",
+      "supply/launch-review.md"
     ],
     "prerequisites": "sources.md, candidate artifact digests",
-    "steps": "Resolve origin and grant by file, link SBOM and notices, map package names, deny unverified artifacts",
-    "command": "go test ./supply -run TestOrigin",
-    "fixture": "Changed VMM hash or forbidden registry → rejected before installation",
+    "steps": "Supply and Security by day 10 inspect the exact release and every direct start, build, restore and proxy wake path for enforced hooks, isolated listeners, telemetry disablement, artifact SBOM, brand and independent stop placement. Record evidence per path. Unknown or bypass selects stock and repeats W01–02 before boot. This static screen cannot pass W06 or W17",
+    "command": "python -B supply/origin_test.py",
+    "fixture": "Unknown VMM digest, missing hook or direct wake → reject before installation",
     "telemetry": "source and notice digests",
     "rollback": "Unknown provenance → select stock or halt installation",
     "rationale": "Avoid inheriting unverifiable artifacts or terms"
@@ -71,12 +73,16 @@
     "outcome": "Give callers a scoped identity and recoverable create operation",
     "ar": "هوية محدودة وطلب إنشاء قابل للاسترجاع",
     "paths": [
-      "control/operations.go"
+      "go.mod",
+      "control/operations.go",
+      "control/operations_test.go",
+      "control/migrations/001_identity.sql",
+      "control/testdata/tenant.sql"
     ],
-    "prerequisites": "api.json, empty test PostgreSQL",
-    "steps": "Add migrations for member, key, task, operation, outbox and sandbox. Bind principal, enforce revision, replay normalized requests against fake host",
+    "prerequisites": "api.json, Go standard library for mocks. Driver integration after W01",
+    "steps": "Own go.mod first. Fake membership, seed org, project, owner, agent and task, resolve existing task. Migrate member, key, task, operation, outbox and sandbox after driver approval. Replay with fresh auth and redacted results",
     "command": "go test ./control -run TestOperation",
-    "fixture": "Duplicate create → one ID, tenant mismatch → 404, changed body → 409",
+    "fixture": "Duplicate → one ID, foreign task → 404, changed body → 409, non-owner key issuance → 403, lost key response → no secret replay",
     "telemetry": "dedupe and scope denials",
     "rollback": "Orphan request → disable create and drain outbox on previous schema reader",
     "rationale": "Prevent cross-project and duplicate execution"
@@ -89,7 +95,8 @@
     "depends": [
       "W01",
       "W02",
-      "W03"
+      "W03",
+      "W08"
     ],
     "outcome": "Boot an isolated computer and reconcile its death",
     "ar": "تشغيل جهاز معزول والتحقق من إيقافه",
@@ -99,7 +106,7 @@
     "prerequisites": "approved cell and signed template",
     "steps": "Bind Create/Inspect/Stop to lease and host rows, add prelaunch gate using synthetic grants, validate no-op, fence after lost ack",
     "command": "go test ./runtime -run TestLifecycle",
-    "fixture": "Drop create ACK and reboot host → no second VM, previous epoch denied",
+    "fixture": "Lost ACK with VM running, claim crash and delayed start → recover launch_id once or fence without duplicate",
     "telemetry": "orphan count, epoch, start latency",
     "rollback": "Unknown running state → quarantine and revert adapter digest",
     "rationale": "Own one VM per authorized lifecycle"
@@ -115,10 +122,12 @@
     "outcome": "Authorize only affordable work",
     "ar": "حجز الرصيد ضمن حدود الميزانية",
     "paths": [
-      "ledger/reserve.sql"
+      "ledger/reserve.sql",
+      "ledger/reserve_test.go",
+      "ledger/postings.sql"
     ],
     "prerequisites": "isolated PG18, race.sql",
-    "steps": "Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once",
+    "steps": "Implement Reserve(tx,task,epoch,amount,holdKey) inside W03 transaction. Implement budget, hold, usage, entry and posting schema. Lock ancestors, settle with cumulative events, close and refund once",
     "command": "go test ./ledger -run TestCap",
     "fixture": "64 concurrent requests, duplicate event and period rollover → cap holds at all scopes",
     "telemetry": "held, charged, waived, gap count",
@@ -174,17 +183,21 @@
     "owner": "Security",
     "effort": "6–9",
     "depends": [
+      "W01",
+      "W02",
       "W03"
     ],
     "outcome": "Keep guest traffic and previews private",
     "ar": "حماية الشبكة وروابط المعاينة",
     "paths": [
-      "edge/policy.go"
+      "edge/policy.go",
+      "edge/policy_test.go",
+      "edge/preboot.md"
     ],
-    "prerequisites": "private lab networks and mock origin",
-    "steps": "Compile deny baseline, implement grants and audit table, recheck epoch, issue consent and revoke. Bind to W04 before integration",
+    "prerequisites": "approved host, private lab networks, mock origin, go.mod from W03 day-one bootstrap. Use local policy fixtures only until W04",
+    "steps": "Before first boot attest jail, deny rules, isolated listeners and no route to direct backend. Mock preview grants. W17 binds and qualifies preview with actual runtime",
     "command": "go test ./edge -run TestDeny",
-    "fixture": "Synthetic private target and stale preview → denied, allowlisted wheel → success",
+    "fixture": "Missing jail, private bind or deny evidence → no boot. Mock private target or stale preview → denied",
     "telemetry": "denied flows and revoked sessions",
     "rollback": "Unexpected allow → disable network and previews, restore deny-only rules",
     "rationale": "Prevent access outside the task boundary"
@@ -206,7 +219,7 @@
       "console/src/App.tsx"
     ],
     "prerequisites": "journey.json and mock service",
-    "steps": "Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI, five views and restricted MCP against mock",
+    "steps": "Generate shared types, add file and event cursors, cancellation and finally cleanup, build CLI and five views against mock. Keep later V4 features disabled",
     "command": "go test ./clients -run TestJourney",
     "fixture": "Exit, timeout, expired cursor → equivalent error mapping and eventual receipt",
     "telemetry": "first echo and cleanups",
@@ -231,7 +244,7 @@
       "pilot/protocol.md"
     ],
     "prerequisites": "release gates signed and new approval",
-    "steps": "Wire Node template, verify consent and simulated credit, rehearse shutdown, invite five only if approved, record repeat use",
+    "steps": "Enable only W17-qualified Python profile. Verify consent and simulated credit, rehearse shutdown, invite five only if approved, record repeat use",
     "command": "go test ./pilot -run TestRehearsal",
     "fixture": "Synthetic declined card, disputed debit and two projects → suspended fairly, no paid effects",
     "telemetry": "repeat users, completion, minutes of support",
@@ -386,12 +399,14 @@
     "outcome": "Qualify the first controlled pilot",
     "ar": "تأهيل التجربة المحدودة",
     "paths": [
-      "qualification/capture_test.go"
+      "qualification/capture_test.go",
+      "qualification/hosted_restore_test.go",
+      "qualification/eligibility.json"
     ],
     "prerequisites": "signed synthetic fixtures and independent reviewer",
-    "steps": "Implement capture, exercise isolation, stop, restoration, billing and incident gates, attach sidecars, adjudicate exceptions",
-    "command": "go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl",
-    "fixture": "Nonce mismatch and late kill → HOLD. All mandatory pilot checks need independent pass",
+    "steps": "Bind deny baseline and preview, verify signed profile, collect VM and billing sidecars, drill hosted recovery with stale backup and revoked tenant per trust.md, approve each enabled surface independently and run python -B docs/vander/bench.py cohort.jsonl for each load",
+    "command": "go test ./qualification -run TestHostedRestore -count=1 && go test ./qualification -run TestCapture -count=1 -args -out cohort.jsonl",
+    "fixture": "Unqualified Node or PTY → deny with zero spend. Foreign profile, nonce mismatch, resurrected tenant or late kill → HOLD",
     "telemetry": "latency, correctness, cap, incidents",
     "rollback": "Failed gate → revert to synthetic lab and reopen affected review",
     "rationale": "Prevent simulator results being sold as production evidence"
@@ -404,7 +419,6 @@
     "depends": [
       "W10",
       "W14",
-      "W15",
       "W17"
     ],
     "outcome": "Decide on paid and regional expansion",
@@ -412,7 +426,7 @@
     "paths": [
       "release/decision.md"
     ],
-    "prerequisites": "new explicit authorization and post-pilot evidence",
+    "prerequisites": "signed hosted recovery and common gates, new explicit authorization and pilot evidence. W15 only for private or offline offerings and mature R067 before launch",
     "steps": "Verify cohort economics and comparators, qualify each enabled V5–V7 path, obtain legal and operational sign-off, schedule reversible canary",
     "command": "go test ./release -run TestRegion",
     "fixture": "Foreign support route or missing processor reconciliation → regional hold",
