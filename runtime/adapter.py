@@ -24,7 +24,10 @@ def inspect(socket_path, transport=UnixControl):
         response = conn.getresponse()
         if response.status != 200:
             raise ConnectionError("cannot confirm VM state")
-        result = json.loads(response.read(16385))
+        data = response.read(16385)
+        if len(data) > 16384:
+            raise ValueError("oversized VMM response")
+        result = json.loads(data)
         if result["state"] not in ("Running", "Paused", "Not started"):
             raise ValueError("unrecognized VMM state")
         return result["id"], result["state"]
@@ -53,8 +56,8 @@ class Launch:
 
 def reconcile(expected, observed, durable_fence=False):
     """A missing response cannot safely authorize launching a second computer."""
-    if durable_fence and not observed:
+    if durable_fence is True and observed == []:
         return "RETIRED"
-    if not durable_fence and len(observed) == 1 and observed[0] == expected:
+    if durable_fence is False and len(observed) == 1 and observed[0] == expected:
         return "ADOPT"
     return "QUARANTINE"

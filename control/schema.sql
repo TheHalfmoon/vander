@@ -14,3 +14,8 @@ CREATE INDEX IF NOT EXISTS expiry ON boxes(expires) WHERE state!='TERMINATED';
 CREATE INDEX IF NOT EXISTS idle ON boxes(touched) WHERE state='READY';
 CREATE INDEX IF NOT EXISTS rollover ON boxes(hold_day) WHERE state='READY';
 CREATE INDEX IF NOT EXISTS charges ON journal(box,day);
+CREATE TABLE IF NOT EXISTS profile (id integer PRIMARY KEY, backend text NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (id text PRIMARY KEY REFERENCES operations, box text NOT NULL REFERENCES boxes, actor text NOT NULL REFERENCES credentials, payload text, state text NOT NULL, lease text, deadline bigint NOT NULL, reason text);
+CREATE UNIQUE INDEX IF NOT EXISTS active_job ON jobs(box) WHERE state IN ('queued','running');
+CREATE INDEX IF NOT EXISTS due_job ON jobs(state,deadline);
+CREATE TABLE IF NOT EXISTS samples (id text PRIMARY KEY REFERENCES jobs, cpu_us bigint NOT NULL, wall_us bigint NOT NULL, peak_kib bigint NOT NULL, stored_bytes bigint NOT NULL, exit_code integer NOT NULL);

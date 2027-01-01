@@ -2,6 +2,7 @@
 import json
 import re
 import secrets
+from . import jobs
 from .store import Problem,Store,day,digest,need,uid,validate
 
 def box_view(b):
@@ -47,6 +48,9 @@ class Service(Store):
         return b
 
     def stop(self,db,b,terminate):
+        job=jobs.active(db,b['id'])
+        if job:
+            jobs.fail(self,db,job,'STOPPED')
         self.release(db,b)
         bid=b['id']
         if terminate:
@@ -60,6 +64,7 @@ class Service(Store):
             self.reconcile(db,int(self.clock()))
 
     def reconcile(self,db,now):
+        jobs.reconcile(self,db,now)
         for b in db.execute("""SELECT * FROM boxes WHERE state!='TERMINATED' AND expires<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND touched<=?
             UNION SELECT * FROM boxes WHERE state='READY' AND hold_day<?
@@ -96,7 +101,7 @@ class Service(Store):
                 if old['status']==201:
                     raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])
                 return old['status'],result
-            status,result=self.write(db,method,path,data,match,task,scopes,now)
+            status,result=self.write(db,method,path,data,match,task,scopes,now,actor)
             stored={'id':result['id']} if status==201 else result
             db.execute('INSERT INTO requests VALUES(?,?,?,?,?)',(actor,key,fp,status,json.dumps(stored)))
             self.audit(db,actor,method+' '+path.split('/')[-1] if task else 'key-change',
@@ -104,11 +109,14 @@ class Service(Store):
             return status,result
 
     def read(self,db,path,task,scopes,q):
-        if path.endswith('/files'):
+        if path.endswith(('/files','/tree')):
             need('files' in scopes,403,'SCOPE')
         else:
             need('read' in scopes,403,'SCOPE')
         budget=self.budget(db,'task/'+task)
+        if path=='/v1/system':
+            row=db.execute('SELECT project,agent,org FROM tasks WHERE id=?',(task,)).fetchone()
+            return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task)
         if path=='/v1/balance':
             return dict(cap_u=budget['cap'],held_u=budget['held'],spent_u=budget['spent'],
                         available_u=budget['cap']-budget['spent']-budget['held'])
@@ -130,15 +138,26 @@ class Service(Store):
             need(op,404,'NOT_FOUND')
             self.getbox(db,op['box'],task)
             if not m[2]:
-                return operation(op)
+                result=operation(op)
+                job=db.execute('SELECT * FROM jobs WHERE id=?',(op['id'],)).fetchone()
+                if job:
+                    result['status']='pending' if job['state'] in ('running','queued') else job['state']
+                    result['error']=job['reason']
+                return result
             need('run' in scopes and 'files' in scopes,403,'SCOPE')
             need(op['frames'],410,'GONE')
             cursor=int(q.get('after','0'))
             need(cursor>=0)
             return [x for x in json.loads(op['frames']) if x['seq']>cursor]
-        m=re.fullmatch('/v1/sandboxes/([^/]+)(/usage|/files)?',path)
+        m=re.fullmatch('/v1/sandboxes/([^/]+)(/usage|/files|/tree|/samples)?',path)
         need(m,404,'NOT_FOUND')
         b=self.getbox(db,m[1],task)
+        if m[2]=='/tree':
+            return dict(files=[dict(path=f['path'],bytes=len(f['content'].encode())) for f in
+                db.execute('SELECT * FROM files WHERE box=? ORDER BY path',(m[1],))])
+        if m[2]=='/samples':
+            return dict(items=[dict(r) for r in db.execute(
+                'SELECT s.* FROM samples s JOIN jobs j ON j.id=s.id WHERE j.box=? ORDER BY s.id',(m[1],))])
         if m[2]=='/usage':
             totals=self.periods(db,m[1])
             limit=self.budget(db,'box/'+m[1])
@@ -150,7 +169,7 @@ class Service(Store):
             return dict(path=f['path'],text=f['content'])
         return box_view(b)
 
-    def write(self,db,method,path,data,match,task,scopes,now):
+    def write(self,db,method,path,data,match,task,scopes,now,actor):
         if not task:
             if path=='/v1/keys' and method=='POST':
                 validate(data,'IssueKey')
@@ -168,6 +187,10 @@ class Service(Store):
             op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()
             need(op,404,'NOT_FOUND')
             self.getbox(db,op['box'],task)
+            job=jobs.active(db,op['box'])
+            if job and job['id']==op['id']:
+                jobs.fail(self,db,job,'CANCELLED')
+                return 202,operation(op)
             raise Problem(409,'ALREADY_COMPLETE')
         m=re.fullmatch('/v1/sandboxes(?:/([^/]+)(?:/(files|pause|resume|commands|fork))?)?',path)
         need(m,404,'NOT_FOUND')
@@ -180,6 +203,7 @@ class Service(Store):
         if bid:
             b=self.getbox(db,bid,task)
             if action!='terminate':
+                need(not jobs.active(db,bid),409,'BUSY')
                 need(match=='"'+str(b['revision'])+'"',412,'REVISION')
                 need(b['state']==('PAUSED' if action=='resume' else 'READY'),409,'STATE')
         if action in ('create','fork'):
@@ -205,17 +229,12 @@ class Service(Store):
             validate(data,'Exec')
             if data['argv'][0] in ('cat','python','python3'):
                 need('files' in scopes,403,'SCOPE')
-            frames=json.dumps(simulate(db,bid,data['argv'],self.linux,data['timeout_s']))
+            if self.mode=='linux-dev':
+                need('files' in scopes,403,'SCOPE')
+                return jobs.enqueue(self,db,b,oid,data,now,actor)
+            frames=json.dumps(simulate(db,bid,data['argv'],self.linux or self.mode=='linux-fixture',data['timeout_s']))
             self.settle(db,b,oid,day(now))
-            db.execute('SAVEPOINT renewal')
-            try:
-                self.reserve(db,self.getbox(db,bid,task),day(now))
-            except Problem as err:
-                db.execute('ROLLBACK TO renewal')
-                if err.status!=422:
-                    raise
-                db.execute("UPDATE boxes SET state='PAUSED',revision=revision+1 WHERE id=?",(bid,))
-            db.execute('RELEASE renewal')
+            self.renew(db,bid,now)
         elif action=='resume':
             self.reserve(db,b,day(now))
             db.execute("UPDATE boxes SET state='READY',revision=revision+1 WHERE id=?",(bid,))
@@ -224,3 +243,14 @@ class Service(Store):
         db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,bid))
         db.execute('INSERT INTO operations VALUES(?,?,?,?)',(oid,bid,action,frames))
         return 202,operation(dict(id=oid,box=bid))
+
+    def renew(self,db,bid,now):
+        db.execute('SAVEPOINT renewal')
+        try:
+            self.reserve(db,db.execute('SELECT * FROM boxes WHERE id=?',(bid,)).fetchone(),day(now))
+        except Problem as err:
+            db.execute('ROLLBACK TO renewal')
+            if err.status!=422:
+                raise
+            db.execute("UPDATE boxes SET state='PAUSED',revision=revision+1 WHERE id=?",(bid,))
+        db.execute('RELEASE renewal')

@@ -77,7 +77,8 @@ if __name__=='__main__':
     args=vars(cli.parse_args())
     action=args.pop('action')
     prices=args.pop('prices')
-    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None)
+    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
+              mode=os.getenv('VANDER_BACKEND','simulation'))
     if action=='grant':
         request_id=args.pop('request_id')
         args.update(scopes=sorted(ROLES[args.pop('role')]),ttl_s=900)

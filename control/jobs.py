@@ -1,0 +1,126 @@
+"""Durable, single-cell dispatch. Only the trusted Linux development worker can claim."""
+import json
+import threading
+from .store import day, need, uid, Problem, DEN
+
+ACTIVE="state IN ('queued','running')"
+
+def active(db,bid):
+    return db.execute('SELECT * FROM jobs WHERE box=? AND '+ACTIVE,(bid,)).fetchone()
+
+def append(db,oid,channel,text='',code=None):
+    row=db.execute('SELECT frames FROM operations WHERE id=?',(oid,)).fetchone()
+    frames=json.loads(row['frames'])
+    need(code is not None or channel=='cancelled' or (len(frames)<512 and len(row['frames'])<500000),422,'OUTPUT_LIMIT')
+    frames.append(dict(seq=len(frames)+1,channel=channel,data=text,exit_code=code))
+    db.execute('UPDATE operations SET frames=? WHERE id=?',(json.dumps(frames),oid))
+
+def fail(s,db,job,reason):
+    oid=job['id']
+    db.execute("UPDATE jobs SET state='failed',payload=NULL,reason=? WHERE id=?",(reason,oid))
+    append(db,oid,'cancelled')
+    s.audit(db,'controller',reason,oid)
+
+def reconcile(s,db,now):
+    for j in db.execute('SELECT * FROM jobs WHERE '+ACTIVE+' AND deadline<=?',(now,)).fetchall():
+        fail(s,db,j,'LEASE_EXPIRED')
+    db.execute("""UPDATE operations SET frames=NULL WHERE frames IS NOT NULL AND id IN
+        (SELECT id FROM jobs WHERE deadline<? AND state IN ('succeeded','failed'))""",(now-3600,))
+
+def enqueue(s,db,b,oid,data,now,actor):
+    need(b['expires']>now+1 and b['hold_day']==day(now),409,'WINDOW')
+    need(day(now+5)==day(now),409,'ROLLOVER')
+    need(not active(db,b['id']),409,'BUSY')
+    need(db.execute('SELECT count(*) n FROM jobs WHERE '+ACTIVE).fetchone()['n']<32,429,'QUEUE_FULL')
+    need(db.execute('SELECT count(*) n FROM jobs WHERE box=?',(b['id'],)).fetchone()['n']<256,422,'JOB_LIMIT')
+    db.execute("INSERT INTO operations VALUES(?,?,?,?)",(oid,b['id'],'commands','[]'))
+    db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",
+               (oid,b['id'],actor,json.dumps(data),min(now+10,b['expires'])))
+    db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,b['id']))
+    return 202,dict(id=oid,resource=b['id'],status='pending',error=None)
+
+def valid(db,job,now):
+    return (job and job['deadline']>now and db.execute(
+        'SELECT id FROM credentials WHERE id=? AND revoked=0 AND expires>?',(job['actor'],now)).fetchone())
+
+def claim(s):
+    need(s.mode=='linux-dev',403,'WRONG_BACKEND')
+    with s.tx() as db:
+        now=int(s.clock())
+        s.reconcile(db,now)
+        j=db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY deadline,id LIMIT 1").fetchone()
+        if not j:
+            return
+        b=db.execute('SELECT * FROM boxes WHERE id=?',(j['box'],)).fetchone()
+        if not valid(db,j,now) or b['state']!='READY' or b['hold_day']!=day(now) or day(now+5)!=day(now):
+            fail(s,db,j,'GRANT_DENIED')
+            return
+        data=json.loads(j['payload'])
+        timeout=min(3,data['timeout_s'],b['expires']-now-1)
+        if timeout<=0:
+            fail(s,db,j,'EXPIRED')
+            return
+        lease=uid()
+        db.execute("UPDATE jobs SET state='running',lease=?,deadline=?,payload=NULL WHERE id=?",
+                   (lease,now+timeout+3,j['id']))
+        files={r['path']:r['content'] for r in db.execute('SELECT * FROM files WHERE box=?',(j['box'],))}
+        return j['id'],lease,data['argv'],files,timeout
+
+def execute(s):
+    from runner.worker import run
+    args=claim(s)
+    if not args:
+        return False
+    oid,lease,argv,files,timeout=args
+    def current(db):
+        return db.execute("SELECT * FROM jobs WHERE state='running' AND id=? AND lease=?",(oid,lease)).fetchone()
+    def cancelled():
+        with s.tx() as db:
+            return not valid(db,current(db),int(s.clock()))
+    def emit(channel,text):
+        with s.tx() as db:
+            need(valid(db,current(db),int(s.clock())),409,'FENCED')
+            append(db,oid,channel,text)
+    try:
+        stats=run(argv,files,timeout,emit,cancelled=cancelled)
+        with s.tx() as db:
+            j=current(db)
+            now=int(s.clock())
+            need(valid(db,j,now),409,'FENCED')
+            b=db.execute('SELECT * FROM boxes WHERE id=?',(j['box'],)).fetchone()
+            need(b['state']=='READY' and b['expires']>now and b['hold_day']==day(now),409,'EXPIRED')
+            cpu,wall,peak=(stats[k] for k in ('cpu_us','wall_us','peak_kib'))
+            need(all(type(n) is int and 0<=n<=10**9 for n in (cpu,wall,peak)) and wall and peak,503,'METER')
+            ram=((peak+1023)//1024)*wall
+            storage=sum(len(t.encode()) for t in files.values())
+            need((s.units(cpu,ram)+DEN-1)//DEN<=s.hold,503,'GRANT_EXCEEDED')
+            db.execute('INSERT INTO samples VALUES(?,?,?,?,?,?)',(oid,cpu,wall,peak,storage,stats['exit_code']))
+            s.settle(db,b,oid,day(now),cpu,ram,'linux-dev')
+            s.renew(db,b['id'],now)
+            db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,b['id']))
+            db.execute("UPDATE jobs SET state='succeeded' WHERE id=?",(oid,))
+            append(db,oid,'timeout' if stats['exit_code']==124 else 'exit','',stats['exit_code'])
+            s.audit(db,'worker','settle',oid)
+        return True
+    except Exception as error:
+        with s.tx() as db:
+            j=current(db)
+            if j:
+                fail(s,db,j,error.body['code'] if isinstance(error,Problem) else
+                     'INVALID_WORKLOAD' if isinstance(error,ValueError) else 'WORKER_FAILURE')
+        return True
+
+class Worker(threading.Thread):
+    def __init__(self,service):
+        super().__init__()
+        self.service=service
+        self.done=threading.Event()
+
+    def run(self):
+        while not self.done.is_set():
+            try:
+                if execute(self.service):
+                    continue
+            except Exception:
+                self.done.wait(1)
+            self.done.wait(.08)
