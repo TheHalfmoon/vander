@@ -8,7 +8,10 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-import manage
+if __package__:
+    from . import manage
+else:
+    import manage
 
 sys.path.insert(0, str(manage.ROOT))
 from control.service import Service
@@ -62,6 +65,20 @@ class Delivery(unittest.TestCase):
         for path, expected in [(self.db, 0), (archive, 0), (restored, 1)]:
             with closing(sqlite3.connect(path)) as db:
                 self.assertEqual(db.execute("SELECT revoked FROM credentials").fetchall(), [(expected,)])
+
+    def test_ancestor_reconciliation(self):
+        token=self.service.request("POST","/v1/keys",self.owner,dict(
+            project="demo",task="demo-task",ttl_s=600,scopes=["run","stop"]),"issue")[1]["token"]
+        box=self.service.request("POST","/v1/sandboxes",token,dict(
+            template="python-v1",task="demo-task",ttl_s=600,budget_u=500),"create")[1]["resource"]
+        path="/v1/sandboxes/"+box
+        self.service.request("POST",path+"/commands",token,dict(argv=["pwd"],timeout_s=1),"exec",'"1"')
+        self.service.request("DELETE",path,token,key="stop")
+        manage.snapshot(self.db,self.d/"valid")
+        with self.service.tx() as db:
+            db.execute("UPDATE budgets SET spent=0 WHERE id='project/demo'")
+        with self.assertRaisesRegex(ValueError,"Scope mismatch"):
+            manage.snapshot(self.db,self.d/"invalid")
 
     def test_denies_inconsistent_backup(self):
         for sql in ("UPDATE budgets SET held=5", "CREATE TABLE unexpected(k TEXT)"):

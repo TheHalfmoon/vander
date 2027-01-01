@@ -1,0 +1,50 @@
+import hmac,json,tempfile,threading,unittest
+from pathlib import Path
+from http.server import HTTPServer,BaseHTTPRequestHandler
+from .operator import provision,limit,drain,notify,Service
+from .store import uid,Problem
+
+class Ops(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.s=Service(Path(tmp.name)/'db',uid())
+        provision(self.s,'one','project','agent','org',200)
+
+    def test_scopes(self):
+        s=self.s
+        with self.assertRaises(Problem):
+            provision(s,'two','project','another','other-org',300)
+        token=s.request('POST','/v1/keys',s.owner,dict(task='one',project='project',ttl_s=600,scopes=['run']),uid())[1]['token']
+        s.request('POST','/v1/sandboxes',token,dict(task='one',ttl_s=600,budget_u=200,template='python-v1'),uid())
+        with self.assertRaises(Problem):
+            limit(s,'org/org',139)
+        drain(s)
+        limit(s,'org/org',0)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            s.request('GET','/v1/balance',token)
+
+    def test_redelivery(self):
+        secret=uid()
+        events=[]
+        class Receiver(BaseHTTPRequestHandler):
+            def log_message(self,*args):
+                pass
+            def do_POST(self):
+                raw=self.rfile.read(int(self.headers['Content-Length']))
+                if hmac.compare_digest(self.headers['X-Vander-Signature'],hmac.digest(secret.encode(),raw,'sha256').hex()):
+                    events.append(json.loads(raw)['id'])
+                self.send_response(204 if len(events)>1 else 503)
+                self.end_headers()
+        with HTTPServer(('127.0.0.1',0),Receiver) as server:
+            t=threading.Thread(target=server.serve_forever)
+            t.start()
+            try:
+                with self.assertRaisesRegex(Problem,'RETRY'):
+                    notify(self.s,server.server_port,secret)
+                self.assertTrue(notify(self.s,server.server_port,secret))
+                self.assertFalse(notify(self.s,server.server_port,secret))
+                self.assertEqual(events,[events[0]]*2)
+            finally:
+                server.shutdown()
+                t.join()

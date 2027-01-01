@@ -15,10 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
     "": ".gitattributes README.md LICENSE NOTICE",
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
-    "control": "__init__.py __main__.py schema.sql service.py linux.py bench_linux.py store.py test_service.py accept.py postgres.sh",
+    "control": "__init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "builds": "__init__.py policy.py test_policy.py",
     "interactive": "__init__.py README.md browser_check.py session.py test_session.py",
+    "migration": "README.md adapter.py test_adapter.py golden.json",
+    "snapshots": "README.md __init__.py store.py test_store.py",
+    "commercial": "README.md adapter.py test_adapter.py",
     "runtime": "__init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
     "supply": "__init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "prices.py README.md cases.json optimize.py test_optimize.py",
@@ -110,6 +113,23 @@ def validate_db(db):
                          WHERE u.id IS NULL OR spent!=COALESCE(
                          (SELECT sum(debit) FROM journal WHERE box=b.id AND debit>0),0)""").fetchone(),
           "Journal mismatch")
+    from collections import Counter
+    import json
+    prices=json.loads(db.execute('SELECT config FROM settings').fetchone()[0])
+    totals=Counter()
+    for box,task,agent,project,org in db.execute(
+            'SELECT b.id,t.id,t.agent,t.project,t.org FROM boxes b JOIN tasks t ON b.task=t.id'):
+        scopes=['box/'+box,'task/'+task,'agent/'+agent,'project/'+project,'org/'+org,'wallet/'+org]
+        for day,cpu,ram,gross,net in db.execute(
+                'SELECT day,sum(cpu),sum(ram),sum(max(debit,0)),sum(debit) FROM journal WHERE box=? GROUP BY day',(box,)):
+            expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour'])//(3600000000*1024)
+            check(gross==expected and net>=0,'Tariff mismatch')
+            for name in scopes+['period/'+org+'/'+day,'period/'+org+'/'+day[:7]]:
+                totals[name]+=gross
+    actual=dict(db.execute('SELECT id,spent FROM budgets'))
+    check(set(totals)<=set(actual) and all(totals[k]==v for k,v in actual.items()),'Scope mismatch')
+    check(not db.execute('SELECT 1 FROM files UNION ALL SELECT 1 FROM operations WHERE frames IS NOT NULL').fetchone(),
+          'Workspace data remains')
 
 
 def snapshot(source, dest, expected=None):
