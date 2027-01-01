@@ -19,8 +19,12 @@ class Measured(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path=os.environ.get('VANDER_MEASURE_DB',str(Path(tmp.name)/'db'))
-        self.s=Service(self.path,uid(),prices=PRICE,mode='linux-dev',
+        from .reuse import SerialPostgres
+        reuse=os.environ.get('VANDER_REUSE_TEST')=='1'
+        self.s=(SerialPostgres if reuse else Service)(self.path,uid(),prices=PRICE,mode='linux-dev',
                        bootstrap='VANDER_MEASURE_DB' not in os.environ)
+        if reuse:
+            self.addCleanup(self.s.close)
         self.task,self.project=uid(),uid()
         provision(self.s,self.task,self.project,uid(),uid(),30000)
         self.server=Server(self.s)

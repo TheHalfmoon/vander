@@ -155,6 +155,7 @@ if __name__=='__main__':
     p.add_argument('--backend',choices=['simulation','linux-dev'],default='simulation')
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--wake-on-command',action='store_true')
+    p.add_argument('--reuse-postgres',action='store_true')
     args=p.parse_args()
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
@@ -164,7 +165,9 @@ if __name__=='__main__':
         from runner.worker import run
         if run(['pwd'],{},2,lambda *_:None)['exit_code']!=0:
             p.error('Linux preflight failed')
-    service=Service(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
+    from .reuse import SerialPostgres
+    factory=SerialPostgres if args.reuse_postgres else Service
+    service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned)
     service.auto_wake=args.wake_on_command
     if args.linux_fixture:
@@ -177,3 +180,6 @@ if __name__=='__main__':
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if args.reuse_postgres:
+                service.close()
