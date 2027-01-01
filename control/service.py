@@ -60,7 +60,11 @@ class Service(Store):
             self.reconcile(db,int(self.clock()))
 
     def reconcile(self,db,now):
-        for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
+        for b in db.execute("""SELECT * FROM boxes WHERE state!='TERMINATED' AND expires<=?
+            UNION SELECT * FROM boxes WHERE state='READY' AND touched<=?
+            UNION SELECT * FROM boxes WHERE state='READY' AND hold_day<?
+            UNION SELECT * FROM boxes WHERE state='READY' AND hold_day>?""",
+            (now,now-self.idle,day(now),day(now))).fetchall():
             expired=b['expires']<=now
             if expired or (b['state']=='READY' and (now-b['touched']>=self.idle or b['hold_day']!=day(now))):
                 self.stop(db,b,expired)
@@ -111,10 +115,11 @@ class Service(Store):
         if path=='/v1/sandboxes':
             return dict(items=[box_view(b) for b in db.execute('SELECT * FROM boxes WHERE task=? ORDER BY touched DESC',(task,))])
         if path=='/v1/tasks/'+task+'/receipt':
+            by_box=self.grouped(db,'box IN (SELECT id FROM boxes WHERE task=?)',(task,))
             attempts=[]
             for b in db.execute('SELECT * FROM boxes WHERE task=? ORDER BY id',(task,)):
                 need(b['state']=='TERMINATED',409,'RECEIPT_PENDING')
-                attempts.append(dict(sandbox=b['id'],periods=self.periods(db,b['id'])))
+                attempts.append(dict(sandbox=b['id'],periods=by_box[b['id']]))
             need(attempts,404,'NOT_FOUND')
             net=sum(x['gross_u']-x['refund_u'] for a in attempts for x in a['periods'])
             version=db.execute('SELECT count(*) n FROM journal JOIN boxes ON boxes.id=journal.box WHERE task=?',(task,)).fetchone()['n']

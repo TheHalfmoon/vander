@@ -10,4 +10,7 @@ CREATE TABLE IF NOT EXISTS requests (actor text, request_key text, fingerprint t
 CREATE TABLE IF NOT EXISTS audit (id text PRIMARY KEY, happened bigint NOT NULL, actor text, action text, resource text);
 CREATE TABLE IF NOT EXISTS outbox (event text PRIMARY KEY REFERENCES audit, delivered integer NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS task_boxes ON boxes(task);
+CREATE INDEX IF NOT EXISTS expiry ON boxes(expires) WHERE state!='TERMINATED';
+CREATE INDEX IF NOT EXISTS idle ON boxes(touched) WHERE state='READY';
+CREATE INDEX IF NOT EXISTS rollover ON boxes(hold_day) WHERE state='READY';
 CREATE INDEX IF NOT EXISTS charges ON journal(box,day);

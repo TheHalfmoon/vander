@@ -85,10 +85,18 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.get('balance')['spent_u'],61)
         self.assertEqual(self.get('sandboxes'+path)['state'],'PAUSED')
         self.call(path,method='DELETE')
+        from .operator import limit
+        first=self.get('tasks/'+self.task+'/receipt')
+        for scope in ('task/'+self.task,'box/'+bid):
+            with self.assertRaisesRegex(Problem,'IMMUTABLE_CAP'):
+                limit(self.s,scope,220)
+        changed=self.get('tasks/'+self.task+'/receipt')
+        self.assertEqual(changed,first)
         with self.s.tx() as db:
             for _ in range(2):
                 self.s.refund(db,bid,day(self.now),20,'credit-'+bid)
         receipt=self.get('tasks/'+self.task+'/receipt')
+        self.assertEqual(receipt['receipt_version'],changed['receipt_version']+1)
         self.assertEqual(receipt['net_u'],41)
         self.assertEqual(self.get('balance')['spent_u'],61)
 

@@ -38,6 +38,7 @@ class Delivery(unittest.TestCase):
         with self.assertRaises(ValueError):
             manage.install(a, self.d / "invalid", "bad")
         manage.install(a, self.d / "old", manage.checksum(a))
+        subprocess.run([sys.executable,'-B','docs/vander/verify.py'],cwd=self.d/'old',check=True)
         files["README.md"] += b"\nUpdated lab version\n"
         upgrade = self.d / "upgrade.zip"
         manage.bundle(files, upgrade)
@@ -49,6 +50,24 @@ class Delivery(unittest.TestCase):
                             "from control.service import Service; import secrets,sys; "
                             "s=Service(sys.argv[1], secrets.token_hex(32)); s.sweep()",
                             str(self.db)], cwd=self.d / release, check=True)
+
+    def test_custom_drain(self):
+        import os,json
+        from control.store import DEFAULT,Problem
+        prices=dict(DEFAULT,tariff='custom',cpu_u_per_hour=30000)
+        cfg=self.d/'prices.json'
+        cfg.write_text(json.dumps(prices))
+        path=self.d/'custom.db'
+        service=Service(path,self.owner,prices=prices)
+        token=service.request('POST','/v1/keys',self.owner,dict(
+            project='demo',task='demo-task',ttl_s=600,scopes=['run']),'issue')[1]['token']
+        service.request('POST','/v1/sandboxes',token,dict(
+            task='demo-task',ttl_s=600,template='python-v1',budget_u=500),'create')
+        subprocess.run([sys.executable,'-B','-m','control.operator','--prices',str(cfg),'drain'],
+            env=dict(os.environ,VANDER_DB=str(path),VANDER_OWNER=self.owner),cwd=manage.ROOT,check=True)
+        with self.assertRaisesRegex(Problem,'AUTH'):
+            service.request('GET','/v1/balance',token)
+        manage.snapshot(path,self.d/'drained')
 
     def test_restore(self):
         self.service.request("POST", "/v1/keys", self.owner, dict(

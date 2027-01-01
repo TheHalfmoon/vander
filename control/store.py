@@ -4,6 +4,8 @@ import json
 import secrets
 import sqlite3
 import time
+import threading
+from collections import deque
 from contextlib import contextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,9 +58,12 @@ def day(now):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat()
 
 class Store:
-    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150):
+    def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
+        self.fifo=fifo
+        self.waiters=deque()
+        self.turn=threading.Condition()
         self.path,self.owner,self.clock,self.idle=str(path),owner,clock,idle
         self.prices=dict(prices or DEFAULT)
         need(set(self.prices)==set(DEFAULT) and type(self.prices['tariff']) is str and self.prices['tariff'])
@@ -74,6 +79,26 @@ class Store:
 
     @contextmanager
     def tx(self,init=False):
+        if not self.fifo or self.path.startswith(('postgresql://','postgres://')):
+            with self.transaction(init) as db:
+                yield db
+            return
+        # FIFO within this SQLite service. The database still arbitrates other processes.
+        ticket=object()
+        with self.turn:
+            self.waiters.append(ticket)
+        try:
+            with self.turn:
+                need(self.turn.wait_for(lambda:self.waiters[0] is ticket,timeout=10),503,'BUSY')
+            with self.transaction(init) as db:
+                yield db
+        finally:
+            with self.turn:
+                self.waiters.remove(ticket)
+                self.turn.notify_all()
+
+    @contextmanager
+    def transaction(self,init):
         pg=self.path.startswith(('postgresql://','postgres://'))
         if pg:
             import psycopg
@@ -134,11 +159,14 @@ class Store:
             db.execute('UPDATE boxes SET hold_day=NULL WHERE id=?',(box['id'],))
 
     def periods(self,db,bid):
-        result=[]
-        for row in db.execute('SELECT day,sum(cpu) c,sum(ram) r,sum(debit) d FROM journal WHERE box=? GROUP BY day ORDER BY day',(bid,)):
+        return self.grouped(db,'box=?',(bid,)).get(bid,[])
+
+    def grouped(self,db,clause,args):
+        result={}
+        for row in db.execute('SELECT box,day,sum(cpu) c,sum(ram) r,sum(debit) d FROM journal WHERE '+clause+' GROUP BY box,day ORDER BY box,day',args):
             cpu,ram,total=map(int,(row['c'],row['r'],row['d']))
             gross,residual=divmod(self.units(cpu,ram),DEN)
-            result.append(dict(utc_day=row['day'],gross_u=gross,refund_u=gross-total,
+            result.setdefault(row['box'],[]).append(dict(utc_day=row['day'],gross_u=gross,refund_u=gross-total,
                                residual=residual,absorbed_u=0,cpu_us=cpu,ram_mib_us=ram,stored_mib_us=0))
         return result
 
@@ -146,7 +174,7 @@ class Store:
         # Synthetic 1s quantum, 0.5 CPU-s. No host or guest samples are billed.
         bid=box['id']
         need(box['hold_day']==period,409,'RENEW_REQUIRED')
-        before=sum(x['residual'] for x in self.periods(db,bid) if x['utc_day']==period)
+        before=sum(x['residual'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
         cpu,ram=500000,4096000000
         amount=(before+self.units(cpu,ram))//DEN
         need(amount<=self.hold,503,'METER')
@@ -161,7 +189,7 @@ class Store:
         if old:
             need((old['box'],old['day'],old['debit'])==(bid,period,-amount),409,'CONFLICT')
             return
-        available=sum(x['gross_u']-x['refund_u'] for x in self.periods(db,bid) if x['utc_day']==period)
+        available=sum(x['gross_u']-x['refund_u'] for x in self.grouped(db,'box=? AND day=?',(bid,period)).get(bid,[]))
         need(amount<=available,422,'EXCESS_REFUND')
         db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)',(key,bid,period,0,0,-amount,'refund'))
         self.audit(db,'operator','refund',bid)

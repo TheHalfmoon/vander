@@ -21,7 +21,7 @@ def main():
 
         def click(css):
             find(css).click()
-            expect(find("#status")).to_have_text("Done", timeout=7000)
+            expect(find("#status")).to_have_text("تم" if os.getenv("VANDER_TEST_AR") else "Done", timeout=7000)
 
         page.goto(origin)
         expect(find("#home")).to_be_visible()
@@ -33,7 +33,8 @@ def main():
         fit()
         find("nav a[href='#console']").click()
         fit()
-        find("#language").click()
+        if not os.getenv("VANDER_TEST_AR"):
+            find("#language").click()
         find("#owner").fill("synthetic-invalid")
         find("#issue button").click()
         expect(find("#status")).to_have_class("error")

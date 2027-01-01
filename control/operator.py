@@ -21,6 +21,7 @@ def provision(s,task,project,agent,org,cap):
         s.audit(db,'operator','provision',task)
 
 def limit(s,scope,cap):
+    need(not scope.startswith(("task/","box/")),409,"IMMUTABLE_CAP")
     with s.tx() as db:
         row=s.budget(db,scope)
         need(row and row['spent']+row['held']<=cap<=10**12,409,'ENCUMBERED')
@@ -57,6 +58,7 @@ def notify(s,port,secret):
 if __name__=='__main__':
     os.umask(0o077)
     cli=argparse.ArgumentParser()
+    cli.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
     sub=cli.add_subparsers(dest='action',required=True)
     cmd=sub.add_parser('provision')
     for arg in ('task','project','agent','org'):
@@ -74,7 +76,8 @@ if __name__=='__main__':
     cmd.add_argument('request_id')
     args=vars(cli.parse_args())
     action=args.pop('action')
-    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'])
+    prices=args.pop('prices')
+    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None)
     if action=='grant':
         request_id=args.pop('request_id')
         args.update(scopes=sorted(ROLES[args.pop('role')]),ttl_s=900)

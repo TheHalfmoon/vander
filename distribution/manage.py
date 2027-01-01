@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
     "": ".gitattributes README.md LICENSE NOTICE",
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
+    "engineering": "README.md linux.json load.py load.json fifo.json",
     "control": "__init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
     "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "builds": "__init__.py policy.py test_policy.py",
@@ -32,7 +33,7 @@ ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() 
 REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
-            "clients/vander.ts", "README.md"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
+            "clients/vander.ts", "README.md", "engineering/README.md", "engineering/linux.json", "control/operator.py"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
 
 
 def check(ok, message):
