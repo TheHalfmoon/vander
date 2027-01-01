@@ -1,0 +1,204 @@
+"""One offline guest fixture. No user disk, commands, network or control-plane keys."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from http.client import HTTPConnection
+
+from runtime.contract import validate
+from runtime.firecracker import Peer, UnixAPI
+from supply.origin import LOCK
+from .initrd import build
+from .scope import delegated
+
+MIB=1024**2
+RAM=256
+ROOT=Path(__file__).resolve().parent
+
+def require(condition,message):
+    if not condition:
+        raise RuntimeError(message)
+
+def digest(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+
+def stage(source,dest,expected,executable=False):
+    require(source.is_file() and not source.is_symlink() and source.stat().st_size<128*MIB,'artifact path')
+    with source.open('rb') as src,dest.open('xb') as dst:
+        shutil.copyfileobj(src,dst)
+    require(digest(dest)==expected,'artifact mismatch')
+    dest.chmod(0o500 if executable else 0o400)
+
+def elapsed(start):
+    return (time.monotonic_ns()-start)//1000
+
+class Fixture:
+    def __init__(self,proc,root,name,nonce):
+        self.process=proc
+        self.root=root
+        self.peer=Peer(root,os.getuid(),proc.pid)
+        self.name=name
+        self.nonce=nonce
+        self.console=root/(name+'.log')
+
+    def state(self,expected):
+        info=UnixAPI(self.peer).request('GET','/',None)
+        require((info['id'],info['state'],info['vmm_version'])==(self.name,expected,'1.19.0'),'instance state')
+
+    def _send(self,method,path,data):
+        accepted=validate(method,path,data)
+        conn=HTTPConnection('localhost',timeout=4)
+        conn.sock=self.peer.connect('api.socket')
+        conn.sock.settimeout(4)
+        try:
+            conn.request(method,path,json.dumps(data).encode(),{'Content-Type':'application/json'})
+            with conn.getresponse() as r:
+                if r.status not in accepted:
+                    raise RuntimeError(f'{path} {r.status} {r.read(512)!r}')
+        finally:
+            conn.close()
+
+    def boot(self):
+        self._send('PUT','/machine-config',dict(vcpu_count=1,mem_size_mib=RAM,smt=False))
+        self._send('PUT','/boot-source',dict(kernel_image_path='kernel',initrd_path='initrd',
+                   boot_args='console=ttyS0,115200 reboot=k panic=1 pci=off rdinit=/init random.trust_cpu=on vander.nonce='+self.nonce))
+        self._send('PUT','/actions',dict(action_type='InstanceStart'))
+        self.state('Running')
+
+    def pause(self):
+        self._send('PATCH','/vm',dict(state='Paused'))
+        self.state('Paused')
+
+    def resume(self):
+        self._send('PATCH','/vm',dict(state='Resumed'))
+        self.state('Running')
+
+    def save(self):
+        self._send('PUT','/snapshot/create',dict(snapshot_type='Full',snapshot_path='state',
+                   mem_file_path='memory',sync_snapshot_files=True))
+        self.state('Paused')
+
+    def load(self):
+        self._send('PUT','/snapshot/load',dict(snapshot_path='state',resume_vm=False,
+                   mem_backend=dict(backend_type='File',backend_path='memory')))
+        self.state('Paused')
+
+    def wait(self,previous=None):
+        deadline=time.monotonic()+12
+        while time.monotonic()<deadline and self.process.poll() is None:
+            require(self.console.stat().st_size<2*MIB,'serial limit')
+            data=self.console.read_bytes().decode('ascii','replace')
+            if previous is None:
+                if 'VANDER_READY '+self.nonce in data:
+                    return
+            else:
+                seq=[int(n) for n in re.findall(r'VANDER_TICK '+self.nonce+r' ([0-9]+)\r?\n',data)]
+                if seq and seq[-1]>previous:
+                    return seq[-1]
+            time.sleep(.01)
+        raise RuntimeError('guest readiness or progression timeout')
+
+@contextmanager
+def instance(scope,root,name,nonce,report):
+    sock=root/'api.socket'
+    require(not sock.exists(),'unexpected API socket')
+    start=time.monotonic_ns()
+    log=root/(name+'.log')
+    with log.open('xb') as out:
+        proc=subprocess.Popen(['./firecracker','--api-sock','api.socket','--id',name],cwd=root,
+                              stdin=subprocess.DEVNULL,stdout=out,stderr=out,env={'LANG':'C'})
+        try:
+            scope.attach(proc.pid)
+            while not sock.exists():
+                require(proc.poll() is None and elapsed(start)<3000000,'API unavailable')
+                time.sleep(.005)
+            guest=Fixture(proc,root,name,nonce)
+            guest.state('Not started')
+            report['api_us']=elapsed(start)
+            yield guest
+        except BaseException:
+            print(log.read_bytes()[-1400:].decode('ascii','replace').replace(nonce,'[nonce]'),file=sys.stderr)
+            raise
+        finally:
+            stop=time.monotonic_ns()
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2)
+            report.update(reaped=True,exit=proc.returncode,stop_us=elapsed(stop))
+            sock.unlink(missing_ok=True)
+
+def trial(assets):
+    require(os.getuid()!=0 and os.uname().machine=='x86_64','unprivileged x86_64 Linux required')
+    available=int(re.search(r'MemAvailable:\s+(\d+)',Path('/proc/meminfo').read_text())[1])
+    require(available>=2*1024*1024 and shutil.disk_usage('/tmp').free>768*MIB,'insufficient headroom')
+    with open('/dev/kvm','rb+',buffering=0) as kvm:
+        require(fcntl.ioctl(kvm,0xae00,0)==12,'KVM API')
+        os.close(fcntl.ioctl(kvm,0xae01,0))
+    report=dict(profile='wsl-trusted-fixture',production=False,kvm=12,vm_create=True,
+                host_kernel=os.uname().release,available_kib=available,guest_mib=RAM,vcpu=1,
+                cold={},restored={},jailer_used=False)
+    with delegated() as scope,tempfile.TemporaryDirectory(prefix='vander-lab-',dir='/tmp') as tmp:
+        root=Path(tmp)
+        for tool in ('firecracker','jailer'):
+            stage(assets/tool,root/tool,LOCK['members'][tool+'-v1.19.0-x86_64'],True)
+            version=subprocess.check_output([root/tool,'--version'],cwd=root,env={'LANG':'C'},timeout=3)
+            require(b'1.19.0' in version,'release version')
+            report[tool]=version.splitlines()[0].decode()
+        kernel=json.loads((ROOT/'kernel.json').read_bytes())
+        stage(assets/'vmlinux',root/'kernel',kernel['sha256'])
+        report['kernel_sha256']=digest(root/'kernel')
+        build(root/'initrd')
+        report['initrd_sha256']=digest(root/'initrd')
+        nonce=secrets.token_hex(16)
+        start=time.monotonic_ns()
+        with instance(scope,root,'cold',nonce,report['cold']) as guest:
+            guest.boot()
+            guest.wait()
+            report['ready_us']=elapsed(start)
+            first=guest.wait(-1)
+            guest.pause()
+            start=time.monotonic_ns()
+            guest.save()
+            report['snapshot_us']=elapsed(start)
+            guest.resume()
+            second=guest.wait(first)
+            report['before_stop']=scope.measure()
+        files=[root/'state',root/'memory']
+        require(files[1].stat().st_size==RAM*MIB,'memory size')
+        report['snapshot_bytes']=sum(f.stat().st_size for f in files)
+        report['allocated_bytes']=sum(f.stat().st_blocks*512 for f in files)
+        hashes=[digest(f) for f in files]
+        start=time.monotonic_ns()
+        with instance(scope,root,'restored',nonce,report['restored']) as guest:
+            require(hashes==[digest(f) for f in files],'snapshot changed')
+            load=time.monotonic_ns()
+            guest.load()
+            guest.resume()
+            restored=guest.wait(first)
+            report['restored_tick_us']=elapsed(load)
+            report['restore_with_verification_us']=elapsed(start)
+            require('VANDER_READY' not in guest.console.read_text(errors='replace'),'guest rebooted')
+            report['ticks']=[first,second,restored,guest.wait(restored)]
+        report['final']=scope.measure()
+    require(not root.exists(),'cleanup failed')
+    report['files_removed']=True
+    return report
+
+if __name__=='__main__':
+    if len(sys.argv)!=2:
+        raise SystemExit('Pass staged assets directory only')
+    print(json.dumps(trial(Path(sys.argv[1]).resolve())))
