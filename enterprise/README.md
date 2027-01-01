@@ -1,5 +1,9 @@
 # Offline enterprise identity exchange
 
+For the separate local OIDC authorization-code flow, signed key rotation, atomic
+offboarding and authenticated BYOC inventory, see [the V6 rehearsal](../engineering/v6/identity.md).
+The adapter assertion format below remains available for existing enrollments.
+
 Use a trusted Python operator process with the SQLite development control plane. This library exchanges a short-lived signed assertion from a customer identity adapter for a scoped task credential. No network endpoint, browser redirect, password collection, public key discovery or upstream MFA ceremony is provided. The identity adapter must authenticate the person, verify both factors and sign only approved challenges. Configure the issuer and public key through an independent authenticated channel.
 
 Run `python -B -m unittest -v enterprise.test_bridge control.test_team` from the repository root with cryptography 40+ installed. Tests use temporary databases and disposable in-memory keys. Never use a production signing key in a test.

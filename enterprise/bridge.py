@@ -35,6 +35,8 @@ def decode(part):
 
 class Bridge:
     """One enrollment per trusted issuer, audience and control plane."""
+    profile = None
+
     def __init__(self, service, database, issuer, audience, public_key, bindings):
         require(re.fullmatch(r"https://[a-zA-Z0-9.-]+", issuer) and type(audience) is str and audience)
         self.service = service
@@ -53,6 +55,8 @@ class Bridge:
             require((project, member) not in members)
             members.add((project, member))
         policy = [str(control), issuer, audience, public_key.hex(), sorted(self.bindings.items())]
+        if self.profile is not None:
+            policy.append(self.profile)
         self.scope = hashlib.sha256(json.dumps(policy).encode()).hexdigest()
         with self.transaction(enroll=True) as db:
             db.execute("CREATE TABLE IF NOT EXISTS policy(id INTEGER PRIMARY KEY, scope TEXT)")
@@ -67,6 +71,7 @@ class Bridge:
     def transaction(self, enroll=False):
         uri = self.path.as_uri() + ("?mode=rwc" if enroll else "?mode=rw")
         with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db, db:
+            db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
             if not enroll:
                 require(db.execute("SELECT scope FROM policy WHERE id=1").fetchone() == (self.scope,))
