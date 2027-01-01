@@ -361,5 +361,57 @@
     "classification": "C",
     "remaining": "Exercise provider transports, host installer and protect trust history across database recovery",
     "external_dependency": "Approved provider accounts, independent time and trust storage"
+  },
+  "R056": {
+    "sha": "6dd533c920b0ac90730e461e5e44643f701004ba",
+    "evidence": "engineering/v7/deletion.md",
+    "review_evidence": "engineering/v7/last-review.md",
+    "review_sha": "c934d5eeac3914e77c51d6d3f4ad55a4260d1f54",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Cover other data classes and enforce checkpoint custody against whole-domain rollback",
+    "external_dependency": "Independent anchor service and retention approval"
+  },
+  "R066": {
+    "sha": "f48e23781497d1cd6e586ae530a1b1f317135341",
+    "evidence": "engineering/v7/patches.md",
+    "review_evidence": "engineering/v7/last-review.md",
+    "review_sha": "c934d5eeac3914e77c51d6d3f4ad55a4260d1f54",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Bind actual patch deployment, live incident history and trusted clocks",
+    "external_dependency": "Independent security and incident sign-off"
+  },
+  "R069": {
+    "sha": "ca5d64bc30045b0f93647fb444d4053c9bb9d95e",
+    "evidence": "engineering/v7/capabilities.md",
+    "review_evidence": "engineering/v7/client-review.md",
+    "review_sha": "c934d5eeac3914e77c51d6d3f4ad55a4260d1f54",
+    "implementation": "pass",
+    "integration": "pass",
+    "test": "pass",
+    "review": "pass",
+    "classification": "B",
+    "remaining": "Qualify additional profiles before enabling new capabilities",
+    "external_dependency": "GPU hardware, OS qualification and jurisdiction review"
+  },
+  "R071": {
+    "sha": "e1c98af4d2d1cf693877d620b625712721561aac",
+    "evidence": "engineering/v7/compatibility.md",
+    "review_evidence": "engineering/v7/client-review.md",
+    "review_sha": "c934d5eeac3914e77c51d6d3f4ad55a4260d1f54",
+    "implementation": "partial",
+    "integration": "partial",
+    "test": "partial",
+    "review": "partial",
+    "classification": "C",
+    "remaining": "Implement provider file and command transports, streaming and in-flight cancellation against real guests",
+    "external_dependency": "Customer workflow validation"
   }
 }
