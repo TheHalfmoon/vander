@@ -1,0 +1,7 @@
+# Source reuse and rights boundary
+
+The code changes use the existing repository's scoped PG migration, task ledger, dispatch and recovery functions, wire clients, SQLite snapshots, immutable ledger statements and signed installer. The [native matrix](native/matrix/README.md) runs the existing Python, Go and Rust workers. A temporary Go training build adds profiling instrumentation. No worker replacement was selected. The [ledger trial](native/README.md) adds bounded standalone comparison programs. They do not enter the product package.
+
+The guardian wraps the existing lab cell and reuses delegated systemd scopes. Checkpoint import extends the existing fork mechanism with sealed descriptors. Snapshot encryption uses cryptography AESGCM. Usage and role signatures use its Ed25519 implementation. The new controller profiles, local authority checks, tests and reference adapters are repository changes. No proprietary external client or upstream binary is vendored by this checkpoint.
+
+The [supply record](provenance.md), [SPDX inventory](../../supply/runtime.spdx.json), [notices](../../supply/notices.txt) and [release lock](../../supply/components.lock.json) distinguish fetched source, development assets and files packaged for installation. Verify grants and source obligations independently before redistribution. A user's right to reuse material does not identify every linked dependency or grant trademark rights. Retain existing terms on any later import.

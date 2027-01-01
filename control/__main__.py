@@ -1,5 +1,6 @@
 """Loopback engineering server. Optional fixed Linux fixture."""
 import argparse
+import select
 import re
 import secrets
 import json
@@ -42,11 +43,13 @@ class Handler(BaseHTTPRequestHandler):
             from .evidence import export
             service=self.server.service
             need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
-            need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
-            return 200,json.dumps(export(service,statement[1],self.server.statement_key)).encode(),'application/json'
+            result=export(service,statement[1],self.server.statement_key)
+            wire.check_response(self,200,result)
+            return 200,json.dumps(result).encode(),'application/json'
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
             query)
+        wire.check_response(self,status,out)
         if u.path.endswith('/events') and self.server.service.mode in ('linux-dev','firecracker-dev'):
             return status,self.stream(u,auth[7:],out),'text/event-stream'
         if u.path.endswith('/events'):
@@ -57,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         cursor=int(dict(parse_qsl(u.query)).get('after',0))
         deadline=time.monotonic()+self.server.service.limits.queue_seconds+self.server.service.limits.seconds+4
         while time.monotonic()<deadline:
+            wire.check_response(self,200,frames)
             for frame in frames:
                 yield ('data: '+json.dumps(frame)+'\n\n').encode()
                 cursor=frame['seq']
@@ -69,7 +73,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not frames:
                         return
                     continue
-            time.sleep(.04)
+            # No HTTP pipelining. Stop tailing as soon as the reader disconnects.
+            # Transport closure never constitutes authorization to cancel a job.
+            if select.select([self.connection],[],[],.04)[0]:
+                return
             _,frames=self.server.service.request('GET',u.path,token,query={'after':cursor})
 
     def dispatch(self):
@@ -82,6 +89,10 @@ class Handler(BaseHTTPRequestHandler):
                 err=Problem(400,'INVALID')
             else:
                 err=Problem(503,'UNAVAILABLE')
+            try:
+                wire.check_response(self,err.status,err.body)
+            except Problem as invalid:
+                err=invalid
             status,payload,mime=err.status,json.dumps(err.body).encode(),'application/json'
         self.send_response(status)
         self.send_header('Content-Type',mime+'; charset=utf-8')
@@ -110,6 +121,7 @@ class Server(ThreadingHTTPServer):
         self.service=service
         spec=wire.document(service)
         self.openapi=json.dumps(spec,separators=(',',':')).encode()
+        self.schemas=spec['components']['schemas']
         self.routes=wire.routes(spec)
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
@@ -121,7 +133,7 @@ class Server(ThreadingHTTPServer):
     def serve_forever(self,poll_interval=.1):
         from .jobs import Worker
         workers=[]
-        if self.service.mode=='linux-dev':
+        if self.service.mode=='linux-dev' and not getattr(self.service,'external_workers',False):
             workers=[Worker(self.service) for _ in range(self.service.limits.workers)]
         for worker in workers:
             worker.start()
@@ -186,7 +198,10 @@ if __name__=='__main__':
     p.add_argument('--backend',choices=['simulation','linux-dev','firecracker-dev'],default='simulation')
     p.add_argument('--assets',help='Verified guest assets directory for firecracker-dev')
     p.add_argument('--provisioned',action='store_true')
+    p.add_argument('--hosted',action='store_true',help='Require enrolled hosted identity on provisioned PG18')
     p.add_argument('--wake-on-command',action='store_true')
+    p.add_argument('--renewable-grants',action='store_true',help='Dedicated SQLite simulation or linux-dev grant profile')
+    p.add_argument('--persistent-sleep',action='store_true',help='Dedicated Firecracker VM cell with encrypted restart snapshots')
     p.add_argument('--vm-idle',type=int,choices=range(2,41),metavar='2..40',
                    help='Seconds before an idle trusted VM sleeps and wakes on command')
     p.add_argument('--tenant-schema',choices=('expanded','previous'),
@@ -201,6 +216,8 @@ if __name__=='__main__':
     limits=Limits(args.workers,args.slots,args.seconds,args.retention)
     if not args.db:
         p.error('Set --db to a private database path outside the checkout')
+    if args.hosted and args.tenant_schema!='expanded':
+        p.error('--hosted requires --tenant-schema expanded and --provisioned')
     if args.tenant_schema:
         if not args.provisioned or not args.db.startswith(('postgresql:','postgres:')):
             p.error('--tenant-schema requires --provisioned and a dedicated PostgreSQL database')
@@ -216,6 +233,15 @@ if __name__=='__main__':
     from .pool import PooledPostgres
     factory=PooledPostgres if args.pool_size is not None else SerialPostgres if args.reuse_postgres else Service
     extra={}
+    if args.renewable_grants:
+        if (args.backend not in ('simulation','linux-dev') or args.linux_fixture or args.wake_on_command
+                or args.db.startswith(('postgres:', 'postgresql:')) or args.pool_size is not None
+                or args.reuse_postgres or args.provisioned):
+            p.error('--renewable-grants requires dedicated SQLite simulation or linux-dev without automatic wake')
+        from .grants import RenewableService
+        factory=RenewableService
+    if args.persistent_sleep and (args.backend!='firecracker-dev' or args.vm_idle is None):
+        p.error('--persistent-sleep requires firecracker-dev and --vm-idle')
     if args.vm_idle is not None and args.backend!='firecracker-dev':
         p.error('--vm-idle requires firecracker-dev')
     if args.backend=='firecracker-dev':
@@ -223,10 +249,21 @@ if __name__=='__main__':
             p.error('Firecracker development requires --assets, dedicated SQLite and --vm-idle for automatic wake')
         from .microvm import MicroVM
         factory=MicroVM
+        if args.persistent_sleep:
+            from .sleep import DurableVM
+            factory=DurableVM
         extra={'assets':args.assets}
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
                     mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
                     **({'pool_size':args.pool_size} if args.pool_size is not None else {}))
+    if args.backend=='linux-dev' and args.db.startswith(('postgresql:','postgres:')):
+        with service.tx() as db:
+            service.external_workers=db.execute("SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped']
+        if service.external_workers and args.tenant_schema!='expanded':
+            p.error('External scoped workers require expanded provisioned PG18')
+    if args.hosted:
+        from .owners import require_hosted
+        require_hosted(service)
     service.auto_wake=args.wake_on_command or args.vm_idle is not None
     if args.vm_idle is not None:
         service.idle=args.vm_idle

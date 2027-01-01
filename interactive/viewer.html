@@ -14,6 +14,7 @@ img{width:100%;border-radius:8px}section,details{padding:16px 0;border-top:1px s
 <input id="owner" type="password" aria-label="Owner secret" autocomplete="off" placeholder="Owner secret">
 <button id="invite">View only</button> <button id="control">Allow version edits</button>
 <button id="review">Allow screenshots and recording</button>
+<!-- archive -->
 <button id="revoke">Revoke</button><output id="grant"></output>
 <button id="audit">Check session activity</button><output id="report"></output></details>
 <section>
@@ -23,6 +24,7 @@ img{width:100%;border-radius:8px}section,details{padding:16px 0;border-top:1px s
 <img id="frame" hidden alt="Live release form">
 <div id="review-tools" hidden>
 <p>Use synthetic content only. Closing the tab stops polling. The server clears up to 16 stored frames on revocation, replacement or the first expiry sweep after access ends.</p>
+<p id="persistent-notice" hidden>Starting recording saves encrypted frames on disk. The owner can recover them after interruption until expiry.</p>
 <button id="record">Start recording</button><button id="pause" disabled>Pause recording</button>
 <button id="capture">Take screenshot</button><button id="playback">Show last recorded frame</button>
 <img id="still" hidden alt="Selected still image"></div>

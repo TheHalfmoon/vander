@@ -176,6 +176,27 @@ GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 <button data-ar="حفظ">Save</button> <button type="button" id="load" data-ar="قراءة">Read file</button> <button type="button" id="new" data-ar="ملف جديد">New file</button><p id="bytes"></p></form>
 <div id="terminal"><h2 data-ar="الأوامر">Terminal</h2><div id="examples" dir="ltr"><button type="button">pwd</button><button type="button">cat hello.py</button><button type="button">python hello.py</button><button class="linux" type="button" hidden>stream-demo</button><button class="linux" type="button" hidden>wc hello.py</button></div><form id="run"><label><span data-ar="أمر واحد دون صدفة تفاعلية">Single command · no shell parsing</span><input id="command" required value="echo hello"></label><button class="primary" data-ar="تشغيل">Run</button>
 <pre role="log" id="output"></pre><p id="result"></p></form></div></div>
+<section id="live" aria-labelledby="liveTitle">
+<div class="row"><h2 id="liveTitle" data-ar="طرفية تفاعلية">Live terminal</h2>
+<button type="button" id="launch" class="primary" disabled data-ar="بدء الجلسة">Start session</button></div>
+<p id="liveHint"></p>
+<div id="livePanel" hidden>
+<div class="row">
+<button type="button" id="sum" data-ar="المجموع">Sum</button>
+<button type="button" id="count" data-ar="العدد">Count</button>
+<button type="button" id="quit" data-ar="خروج">Quit</button>
+<button type="button" id="cancelLive" class="danger" data-ar="إلغاء العملية">Cancel job</button>
+<button type="button" id="reconnect" hidden data-ar="إعادة الاتصال">Reconnect</button>
+</div>
+<form class="row" id="resizeLive">
+<label><span data-ar="الصفوف">Rows</span><input type="number" id="rows" min="1" max="500" required value="24"></label>
+<label><span data-ar="الأعمدة">Columns</span><input type="number" id="cols" min="1" max="500" required value="80"></label>
+<button id="resize" data-ar="تغيير الحجم">Resize</button>
+</form>
+<pre id="transcript" role="log" aria-labelledby="liveTitle" dir="ltr" lang="en" tabindex="0"></pre>
+<p role="status" id="liveState"></p>
+</div>
+</section>
 </article>
 <article><div class="row"><h2 data-ar="الفوترة والسجل">Billing and activity</h2><button id="receipt" data-ar="إيصال المهمة">Task receipt</button></div><p id="pending"></p><div id="bill" hidden><h2 id="net"></h2><div class="scroll"><table><thead><tr><th data-ar="البيئة">Sandbox</th><th data-ar="اليوم العالمي">UTC day</th><th data-ar="الإجمالي">Gross</th><th data-ar="المسترد">Refund</th><th data-ar="الصافي">Net</th></tr></thead><tbody id="periods"></tbody></table></div><button id="download" data-ar="تنزيل الإيصال">Download JSON</button><pre id="invoice"></pre></div><ol id="log"></ol></article>
 </div>

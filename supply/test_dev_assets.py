@@ -12,7 +12,7 @@ from supply import dev_assets as assets
 
 class Stage(unittest.TestCase):
     def test_index(self):
-        data = f"Package: {assets.PACKAGE}\nArchitecture: amd64\nSHA256: {assets.PIN}\n".encode()
+        data = f"Package: {assets.PACKAGE}\nSource: linux-signed\nVersion: {assets.VERSION}\nArchitecture: amd64\nSHA256: {assets.PIN}\n".encode()
         release = f" {sha256(data).hexdigest()} {len(data)} main/binary-amd64/Packages\n".encode()
         for index in (data, data[:-1], data.replace(b"amd64", b"other")):
             with patch.object(Path, "read_bytes", side_effect=[b"signed", index]), \

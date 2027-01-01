@@ -2,9 +2,10 @@
 import json
 import os
 import sys
-from vander import APIError, Client, identifier
+from vander import APIError, Client, identifier, validate_terminal
 
 OP = {"operation": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$"}}
+DIMENSION = {"type": "integer", "minimum": 1, "maximum": 500}
 
 TOOLS = {
     "system": ("Read task identity and runtime mode", {}),
@@ -20,6 +21,28 @@ TOOLS = {
     "stop": ("Terminate the assigned sandbox", {}),
 }
 
+REPLAY = {
+    "key": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[!-~]+$"},
+    "revision": {"type": "integer", "minimum": 1, "maximum": 2**53-1},
+}
+
+
+def input_schema(name, fields):
+    schema = dict(type="object", properties=fields, required=list(fields), additionalProperties=False)
+    if name == "start":
+        schema.update(properties=fields | REPLAY, dependentRequired={"key": ["revision"], "revision": ["key"]})
+    elif name in ("cancel", "stop"):
+        schema.update(properties=dict(fields, key=REPLAY["key"]))
+    elif name == "terminal":
+        schema.update(properties=dict(fields, key=REPLAY["key"], rows=DIMENSION, cols=DIMENSION,
+                                      input={"type": "string", "enum": ["sum", "count", "quit"]}),
+                      oneOf=[{"required": ["input"]}, {"required": ["rows", "cols"]}],
+                      dependentRequired={"rows": ["cols"], "cols": ["rows"]})
+    elif name == "events":
+        schema.update(properties=dict(fields, limit={"type": "integer", "minimum": 1, "maximum": 256}))
+    return schema
+
+
 GUEST_TOOLS = {
     "summary": ("Replace data.json and summarize synthetic integers in the assigned guest",
                 {"values": {"type": "array", "minItems": 1, "maxItems": 256,
@@ -31,12 +54,30 @@ GUEST_TOOLS = {
 
 
 def enabled_tools():
-    return TOOLS | GUEST_TOOLS if os.getenv("VANDER_ENABLE_SUMMARY") == "1" else TOOLS
+    tools = TOOLS.copy()
+    if os.getenv("VANDER_ENABLE_SUMMARY") == "1":
+        tools.update(GUEST_TOOLS)
+    if os.getenv("VANDER_ENABLE_TERMINAL") == "1":
+        tools["start"] = ("Submit a diagnostic or open a 30 second live pty-demo",
+                          {"command": {"type": "string", "enum": ["pwd", "stream-demo", "pty-demo"]}})
+        tools["terminal"] = ("Send a menu choice or resize the assigned live pty-demo", OP)
+    return tools
 
 
 def invoke(c, box, name, args, progress=None):
     tools = enabled_tools()
-    if name not in tools or type(args) is not dict or set(args) != set(tools[name][1]):
+    if name not in tools or type(args) is not dict:
+        raise ValueError
+    schema = input_schema(name, tools[name][1])
+    if not set(schema["required"]) <= args.keys() <= schema["properties"].keys():
+        raise ValueError
+    replay = {k: args[k] for k in REPLAY if k in args}
+    if name == "start" and replay and replay.keys() != REPLAY.keys():
+        raise ValueError
+    if "key" in replay and (type(replay["key"]) is not str or not 1 <= len(replay["key"]) <= 128
+                            or not all("!" <= ch <= "~" for ch in replay["key"])):
+        raise ValueError
+    if "revision" in replay and (type(replay["revision"]) is not int or not 1 <= replay["revision"] < 2**53):
         raise ValueError
     if name in GUEST_TOOLS:
         from firecracker import require_guest, summary, validate
@@ -52,23 +93,35 @@ def invoke(c, box, name, args, progress=None):
     if name in ("tree", "samples"):
         return getattr(c, name)(box)
     if name == "start":
+        if args["command"] == "pty-demo" and "terminal" in tools:
+            return c.start(box, ["pty-demo", "live"], timeout_s=30, **replay)
         if args["command"] not in ("pwd", "stream-demo"):
             raise ValueError
-        return c.start(box, [args["command"]], timeout_s=5)
-    if name in ("poll", "events", "cancel"):
+        return c.start(box, [args["command"]], timeout_s=5, **replay)
+    if name in ("poll", "events", "cancel", "terminal"):
         operation = identifier(args["operation"])
+        if name == "terminal":
+            control = {k: v for k, v in args.items() if k in ("input", "rows", "cols")}
+            validate_terminal(control)
+        if name == "events" and "limit" in args and (
+                type(args["limit"]) is not int or not 1 <= args["limit"] <= 256):
+            raise ValueError
         state = c.poll(operation)
         if state["resource"] != box or state["id"] != operation:
             raise ValueError
         if name == "poll":
             return state
         if name == "cancel":
-            return c.cancel(operation)
+            return c.cancel(operation, **replay)
+        if name == "terminal":
+            return c.terminal(operation, **control, **replay)
         output = []
         for frame in c.events(operation, args["after"]):
             output.append(frame)
             if progress:
                 progress(frame)
+            if len(output) == args.get("limit"):
+                break
         return output
     if name == "read":
         path = args["path"]
@@ -79,9 +132,14 @@ def invoke(c, box, name, args, progress=None):
     if name == "run":
         if args["command"] != "pwd":
             raise ValueError
-        return list(c.run(box, ["pwd"], timeout_s=5))
+        output = []
+        for frame in c.run(box, ["pwd"], timeout_s=5):
+            output.append(frame)
+            if progress:
+                progress(frame)
+        return output
     if name == "stop":
-        return c.stop(box)
+        return c.stop(box, **replay)
     return c.usage(box)
 
 
@@ -93,15 +151,16 @@ def dispatch(c, box, req):
     if method == "ping":
         return {}
     if method == "tools/list":
-        return dict(tools=[dict(name=k, description=d, inputSchema=dict(
-            type="object", properties=p, required=list(p), additionalProperties=False))
+        return dict(tools=[dict(name=k, description=d, inputSchema=input_schema(k, p))
             for k, (d, p) in enabled_tools().items()])
     if method == "tools/call":
         params = req["params"]
+        partial = []
         try:
             token = params.get("_meta", {}).get("progressToken")
 
             def progress(frame):
+                partial.append(frame)
                 if type(token) in (str, int):
                     payload = dict(progressToken=token, progress=frame["seq"], message=json.dumps(frame))
                     print(json.dumps(dict(jsonrpc="2.0", method="notifications/progress", params=payload)), flush=True)
@@ -111,6 +170,12 @@ def dispatch(c, box, req):
         except APIError as exc:
             return dict(isError=True, content=[dict(type="text", text=json.dumps(
                 dict(status=exc.status, code=exc.code, request_id=exc.request_id)))])
+        except TimeoutError as exc:
+            return dict(isError=True, content=[dict(type="text", text=json.dumps(
+                dict(code="DEADLINE", error=str(exc), partial=partial)))])
+        except ConnectionError as exc:
+            return dict(isError=True, content=[dict(type="text", text=json.dumps(
+                dict(code="INTERRUPTED", error=str(exc), partial=partial)))])
         except Exception:
             return dict(isError=True, content=[dict(type="text", text="Denied or unavailable")])
     raise LookupError

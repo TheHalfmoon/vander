@@ -5,7 +5,8 @@ async function post(path, token, extra = {}) {
   if (!response.ok) throw Error('Access denied')
   return response
 }
-for (const id of ['invite', 'control', 'review', 'revoke', 'audit']) {
+for (const id of ['invite', 'control', 'review', 'persist', 'revoke', 'audit']) {
+  if (!el(id)) continue
   el(id).onclick = async () => {
     const owner = el('owner').value
     el('owner').value = ''
@@ -62,7 +63,9 @@ el('join').onclick = async () => {
   try {
     const response=await post('join', token)
     handle = await response.text()
-    el('review-tools').hidden=!response.headers.get('X-Session-Scopes')?.split(' ').includes('record')
+    const scopes = response.headers.get('X-Session-Scopes')?.split(' ') || []
+    el('review-tools').hidden = !scopes.includes('record')
+    el('persistent-notice').hidden = !scopes.includes('persist')
     el('status').textContent = 'Live'
     el('send').disabled = false
     poll(handle)

@@ -23,14 +23,50 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse(bad)
 
+    def test_tty_validation(self):
+        from .cell import parse, ProtocolError
+        for data in (None, [], {}, {"open": 1}, {"open": False}, {"open": True, "input": "sum"},
+                     {"input": "sum\n"}, {"input": "sh"}, {"input": ["count"]},
+                     {"rows": 0, "cols": 80}, {"rows": 1, "cols": 501}, {"rows": True, "cols": 1},
+                     {"rows": 1.0, "cols": 1}, {"rows": 2}, {"rows": 1, "cols": 2, "path": "/"}):
+            with self.subTest(data=data), self.assertRaises(ProtocolError):
+                parse(json.dumps(dict(action="tty", data=data)).encode() + b"\n")
+
 
 @unittest.skipUnless(sys.platform == "linux" and os.environ.get("VANDER_CELL_ASSETS"),
                      "set VANDER_CELL_ASSETS to run the trusted KVM round trip")
 class Guest(unittest.TestCase):
+    def test_terminal_restore_and_reopen(self):
+        commands = [("boot", None), ("run", [9]), ("tty", {"open": True}),
+                    ("tty", {"input": "sum"}), ("pause", None), ("resume", None),
+                    ("tty", {"rows": 37, "cols": 103}), ("tty", {"input": "count"}),
+                    ("tty", {"input": "quit"}), ("tty", {"open": True}),
+                    ("tty", {"rows": 500, "cols": 1}), ("tty", {"input": "quit"}),
+                    ("run", None), ("stop", None)]
+        replies = self.round_trip([dict(action=a, data=d) for a, d in commands])
+        self.assertEqual(replies[1]["result"], replies[-2]["result"])
+        self.assertEqual(replies[1]["result"]["sum"], 9)
+        outputs = []
+        for (action, _), reply in zip(commands, replies, strict=True):
+            if action == "tty":
+                self.assertIn("vsock", reply["timing_us"])
+                self.assertGreater(reply["pids"], 0)
+                outputs.append(reply["result"])
+        self.assertEqual(outputs, ["tty ready\n", "21\n", "size 37x103\n", "3\n", "bye\n",
+                                   "tty ready\n", "size 500x1\n", "bye\n"])
+
     def test_restore(self):
         commands = [dict(action=a) for a in
                     ("boot", "run", "pause", "sample", "resume", "run", "pause", "resume", "run", "stop")]
         commands[1]["data"] = [3, 6, -7]
+        lines = self.round_trip(commands)
+        for i, reply in enumerate(lines):
+            self.assertEqual(reply["snapshot_bytes"] > 0, i in (2, 3, 6))
+            self.assertEqual(reply["pids"] == 0, i in (2, 3, 6, 9))
+        for i in (1, 5, 8):
+            self.assertEqual(lines[i]["result"], dict(sum=2, count=3, min=-7, max=6, sequence=1))
+
+    def round_trip(self, commands):
         result = subprocess.run(["systemd-run", "--user", "--scope", "-p", "Delegate=yes",
                                  "-p", "RuntimeMaxSec=60s", "-p", "TimeoutStopSec=2s",
                                  "python3", "-B", "-m", "lab.cell", os.environ["VANDER_CELL_ASSETS"]],
@@ -41,14 +77,11 @@ class Guest(unittest.TestCase):
         self.assertEqual(len(lines), len(commands))
         for i, reply in enumerate(lines):
             self.assertTrue(reply["ok"])
-            self.assertEqual(reply["snapshot_bytes"] > 0, i in (2, 3, 6))
-            self.assertEqual(reply["pids"] == 0, i in (2, 3, 6, 9))
             self.assertGreater(reply["peak_bytes"], 0)
             if i:
                 self.assertGreaterEqual(reply["cpu_us"], lines[i-1]["cpu_us"])
                 self.assertGreater(reply["elapsed_us"], lines[i-1]["elapsed_us"])
-        for i in (1, 5, 8):
-            self.assertEqual(lines[i]["result"], dict(sum=2, count=3, min=-7, max=6, sequence=1))
+        return lines
 
 
 if __name__ == "__main__":

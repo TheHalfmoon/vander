@@ -104,6 +104,9 @@ class Operator:
         self.db = sqlite3.connect(path, isolation_level="IMMEDIATE")
         self.db.execute("PRAGMA synchronous=FULL")
         self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS authority(id INTEGER PRIMARY KEY CHECK(id=1),
+          body TEXT, first_sig BLOB, second_sig BLOB);
+        CREATE TABLE IF NOT EXISTS approvals(seq INTEGER PRIMARY KEY, epoch INTEGER, keys TEXT);
         CREATE TABLE IF NOT EXISTS versions(seq INTEGER PRIMARY KEY, scope TEXT, hash TEXT,
           package BLOB, expires INTEGER);
         CREATE TABLE IF NOT EXISTS deleted(id TEXT PRIMARY KEY);
@@ -125,6 +128,14 @@ class Operator:
         require(identity == (self.policy.issuer, self.policy.account, role), "role denied")
 
     def preflight(self, identity, release: Release, package: bytes, signatures: tuple[bytes, bytes]):
+        require(not self.db.execute("SELECT 1 FROM authority").fetchone(), "delegated updates only")
+        self._validate(identity, release, package)
+        require(len(signatures) == 2, "two signatures required")
+        for key, signature in zip(self.keys, signatures):
+            key.verify(signature, release.message())
+        return self._advance(release)
+
+    def _validate(self, identity, release, package):
         self.authorize(identity, self.policy.operators)
         self._trust(release.sha256)
         require(release.policy == self.policy, "policy mismatch")
@@ -135,9 +146,8 @@ class Operator:
                 and release.sequence >= 1
                 and release.issued <= self.clock() < release.expires <= release.issued + 86400,
                 "invalid release window")
-        require(len(signatures) == 2, "two signatures required")
-        for key, signature in zip(self.keys, signatures):
-            key.verify(signature, release.message())
+
+    def _advance(self, release):
         last = self.db.execute("SELECT seq, scope FROM versions ORDER BY seq DESC LIMIT 1").fetchone()
         require(not last or (last[1] == self.scope and release.sequence > last[0]), "rollback or drift")
         return "upgrade" if last else "bootstrap"
@@ -158,6 +168,9 @@ class Operator:
         require(row and row[1] == self.scope and row[2] > self.clock()
                 and self.key_available(self.policy.key_ref) is True, "inactive")
         self._trust(row[3])
+        if self.db.execute("SELECT 1 FROM authority").fetchone():
+            from .provider import check_active
+            check_active(self, row[0], row[3])
         return row[0]
 
     def erase(self, identity, record: str):

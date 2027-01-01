@@ -1,0 +1,9 @@
+# R066 Â· Local patch response drill
+
+Run python -B -m unittest -v supply.test_readiness runtime.test_deploy. The collector is a library for a trusted operator reading two quiescent stores. Supply the Deployment object, the incident connection, a synthetic advisory ID, SPDX package reference, review deadline and observation time in nanoseconds. Use a common clock. The collector indexes the checked-in SPDX inventory and VMM lock. It verifies each operation signature, package digest, revision, recorded validity window and host confirmation. It summarizes incident counts without exporting credentials, raw logs or tenant names.
+
+Retain the canonical message under an independent checkpoint. A reviewer holding a separate key signs the exact bytes. Verify the signature and expected digest on later use. A passing verification addresses local rehearsal only. Production always stays HOLD and the patch remains open even after successful rollback. Missing recovery steps, contested incidents and expired deadlines prevent a clean rehearsal. Review incident timelines separately via control.incidents.inspect. Never use this aggregation to grant a release.
+
+The test exercises three local hosts, seventeen signed operations, an upgrade and return to the original digest, restart, pending and reinstated incident states, overdue review, wrong signature, altered decision and omitted revision. Its incident transition is synthetic. The real controller workflow is tested separately in control.test_incidents. These artifacts do not establish actual patch availability, deployed code identity, split custody, trusted timestamps, production approval, external incident response or an independent security assessment.
+
+A missing or incomplete version inventory now holds the drill, as does divergence in boot, owner or release. Tests cover missing rows and empty membership.

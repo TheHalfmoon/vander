@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 
 from . import smoke
 from .scope import delegated
@@ -34,6 +34,13 @@ def parse(frame):
     if type(obj) is not dict or obj.keys() - {"action", "data"}:
         raise ProtocolError("fields")
     action, data = obj.get("action"), obj.get("data")
+    if action == "tty":
+        from .payload import tty_frame
+        try:
+            tty_frame(data)
+        except ValueError as exc:
+            raise ProtocolError("data") from exc
+        return action, data
     if action not in ("boot", "run", "pause", "resume", "sample", "stop"):
         raise ProtocolError("action")
     if action == "boot" and data is not None:
@@ -48,6 +55,8 @@ def parse(frame):
 
 def prepare(assets, root):
     from .initrd import build
+    from supply.provenance import verify_assets, verify_initrd
+    verify_assets(assets)
     for tool in ("firecracker", "jailer"):
         smoke.stage(assets / tool, root / tool, smoke.LOCK["members"][tool + "-v1.19.0-x86_64"],
                     executable=tool == "firecracker")
@@ -57,6 +66,7 @@ def prepare(assets, root):
     for module in module_files(assets / "modules"):
         shutil.copyfile(module, private / module.name)
     build(root / "initrd", modules=module_files(private), workload=True)
+    verify_initrd(root / "initrd", workload=True)
 
 
 IMAGES = ("firecracker", "jailer", "kernel", "initrd")
@@ -199,12 +209,12 @@ class Cell:
             self.mark("hash")
         elif action == "resume" and self.guest is None and self.size:
             self.launch(True)
-        elif action == "run" and self.guest:
-            from .payload import execute
+        elif action in ("run", "tty") and self.guest:
+            from .payload import execute, terminal
             self.mark("import")
-            result = execute(self.guest, data)
+            result = execute(self.guest, data) if action == "run" else terminal(self.guest, data)
             self.mark("vsock")
-            smoke.require(type(result) is dict, "unexpected guest result")
+            smoke.require(type(result) is (dict if action == "run" else str), "unexpected guest result")
         elif action == "stop":
             self.reap()
             self.discard()
@@ -225,11 +235,14 @@ class Cell:
                     pids=pids, result=result, timing_us=self.timings)
 
 
-def serve(assets, prebuilt=None, announce=False):
+def serve(assets, prebuilt=None, announce=False, guarded=None):
     smoke.require(os.uname().machine == "x86_64" and os.getuid() != 0, "unprivileged x86_64 required")
     smoke.bounded_unit()
     smoke.require(shutil.disk_usage("/tmp").free > 768 * smoke.MIB, "disk space")
-    with delegated() as scope, tempfile.TemporaryDirectory(prefix="vander-cell-", dir="/tmp") as tmp:
+    # The outer guardian also cleans the directory after a hard sidecar failure.
+    workspace = (nullcontext(guarded) if guarded is not None else
+                 tempfile.TemporaryDirectory(prefix="vander-cell-", dir="/tmp"))
+    with delegated() as scope, workspace as tmp:
         root = Path(tmp)
         start = time.monotonic_ns()
         phases = {}
@@ -254,7 +267,8 @@ def serve(assets, prebuilt=None, announce=False):
                 if action == "stop":
                     break
                 print(json.dumps(response, allow_nan=False), flush=True)
-    smoke.require(not root.exists(), "cleanup failed")
+    if guarded is None:
+        smoke.require(not root.exists(), "cleanup failed")
     print(json.dumps(response), flush=True)
 
 
@@ -268,10 +282,20 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, deadline)
     signal.alarm(53)
     try:
+        guarded = None
+        if sys.argv[1:2] == ["--guarded"]:
+            guarded = Path(sys.argv[2])
+            del sys.argv[1:3]
+            if sys.stdin.buffer.readline(9) != b"prepare\n":
+                raise ProtocolError("guardian required")
+            if (guarded.parent != Path("/tmp") or not guarded.name.startswith("vander-cell-")
+                    or guarded.resolve(strict=True) != guarded or guarded.stat().st_uid != os.getuid()
+                    or guarded.stat().st_mode & 0o077 or any(guarded.iterdir())):
+                raise ProtocolError("invalid guardian workspace")
         if len(sys.argv) == 3 + len(IMAGES) and sys.argv[1] in ("--sealed", "--pre-stage"):
-            serve(None, (sys.argv[2], tuple(map(int, sys.argv[3:]))), sys.argv[1] == "--pre-stage")
+            serve(None, (sys.argv[2], tuple(map(int, sys.argv[3:]))), sys.argv[1] == "--pre-stage", guarded)
         elif len(sys.argv) == 2:
-            serve(Path(sys.argv[1]).resolve(strict=True))
+            serve(Path(sys.argv[1]).resolve(strict=True), guarded=guarded)
         else:
             raise ProtocolError("assets directory required")
     except Exception as exc:

@@ -120,7 +120,10 @@ class Gateway(Edge):
 
     def observing(self, db, sandbox, now):
         # Observe lifecycle only. The preview peer never connects to the guest.
-        from control.microvm import gone, latest, jobs
+        from control.microvm import gone, latest, jobs, incidents
+        target = db.execute("SELECT task FROM boxes WHERE id=?", (sandbox,)).fetchone()
+        if not target or incidents.blocked(db, target["task"]):
+            return False
         session = db.execute("""SELECT v.boot, v.scope, v.epoch FROM vm_sessions v
             JOIN credentials c ON v.owner=c.id JOIN boxes b ON b.id=v.box AND b.task=c.task
             WHERE v.box=? AND c.revoked=0 AND c.expires>?""", (sandbox, now)).fetchone()

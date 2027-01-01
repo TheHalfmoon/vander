@@ -105,9 +105,12 @@ class Service(Store):
         key_path=path=='/v1/keys' or path.startswith('/v1/keys/')
         with self.tx(shared=not owner and not key_path) as db:
             from . import owners
+            hosted=owners.hosted(db)
+            need(hosted or not getattr(self,'require_identity',False),503,'IDENTITY_UNAVAILABLE')
             binding=None
             now=int(self.clock())
             if owner:
+                need(not hosted,403,'OWNER_MFA')
                 actor,task,scopes='owner',None,[]
                 if key_path:
                     owners.restrict_bootstrap(db,path,data)
@@ -117,6 +120,9 @@ class Service(Store):
                 need(row,401,'AUTH')
                 if row['scopes']=='owner-mfa':
                     actor,binding=owners.authorize(db,row,method,path,data)
+                    if hosted:
+                        subject=owners.check_member(db,row['id'],binding['project'],['owner-mfa'])
+                        actor='project-owner/'+digest(json.dumps([actor,subject]))
                     task,scopes=None,[]
                 else:
                     need(not row['revoked'],401,'AUTH')
@@ -126,14 +132,16 @@ class Service(Store):
                     now=int(self.clock())
                     need(row['expires']>now,401,'AUTH')
                     project=db.execute("SELECT project FROM tasks WHERE id=?",(task,)).fetchone()['project']
-                    if owners.enrolled(db,project):
+                    if hosted:
+                        owners.check_member(db,actor,project,scopes)
+                    elif owners.enrolled(db,project):
                         need(db.execute("""SELECT 1 FROM bindings b JOIN members m ON b.member=m.member
                             AND b.project=m.project WHERE b.credential=? AND b.project=? AND m.role='owner'""",
                             (actor,project)).fetchone(),403,'MEMBERSHIP')
             if task:
                 self.reconcile(db,now,task)
             if method=='GET':
-                return 200,self.read(db,path,task,scopes,query or {})
+                return 200,self.read(db,path,task,scopes,query or {},actor=actor)
             need(0<len(key)<=128,400,'IDEMPOTENCY_REQUIRED')
             fp=digest(json.dumps([method,path,data,match],sort_keys=True))
             old=db.execute('SELECT * FROM requests WHERE actor=? AND request_key=?',(actor,key)).fetchone()
@@ -144,6 +152,11 @@ class Service(Store):
                 if old['status']==201:
                     raise Problem(409,'KEY_ALREADY_ISSUED',key_id=result['id'])
                 return old['status'],result
+            if hosted and binding and method=='DELETE':
+                need(db.execute('''SELECT 1 FROM bindings b JOIN credentials c ON b.credential=c.id
+                    WHERE b.project=? AND b.member=? AND c.id=? AND c.revoked=0''',
+                    (binding['project'],binding['member'],path.split('/')[-1])).fetchone(),
+                    404,'NOT_FOUND')
             status,result=self.write(db,method,path,data,match,task,scopes,now,actor)
             if binding and status==201:
                 db.execute('INSERT INTO bindings VALUES(?,?,?,?)',
@@ -154,7 +167,7 @@ class Service(Store):
                        (result or {}).get('id',path.split('/')[-1]))
             return status,result
 
-    def read(self,db,path,task,scopes,q):
+    def read(self,db,path,task,scopes,q,actor=None):
         if path.endswith(('/files','/tree')):
             need('files' in scopes,403,'SCOPE')
         else:
@@ -162,8 +175,12 @@ class Service(Store):
         budget=self.budget(db,'task/'+task)
         if path=='/v1/system':
             row=db.execute('SELECT project,agent,org FROM tasks WHERE id=?',(task,)).fetchone()
-            return dict(row,mode='linux-fixture' if self.linux else self.mode,task=task,
-                        scopes=sorted(scopes),**vars(self.limits))
+            info=dict(row,mode='linux-fixture' if self.linux else self.mode,task=task,
+                      scopes=sorted(scopes),**vars(self.limits))
+            if info['mode']=='linux-dev':
+                from .terminal import supported
+                info['live_terminal']=supported(self,db)
+            return info
         if path=='/v1/alerts':
             return dict(items=[dict(r) for r in db.execute(
                 "SELECT id,happened,action FROM audit WHERE resource=? AND action LIKE ? ORDER BY happened,id",(task,'budget-%'))])
@@ -191,6 +208,8 @@ class Service(Store):
                 job=db.execute('SELECT * FROM jobs WHERE id=?',(op['id'],)).fetchone()
                 return outcome(op,job,box)
             need('run' in scopes and 'files' in scopes,403,'SCOPE')
+            if op['action']=='terminal':
+                need(db.execute('SELECT 1 FROM jobs WHERE id=? AND actor=?',(op['id'],actor)).fetchone(),403,'SCOPE')
             need(op['frames'],410,'GONE')
             cursor=int(q.get('after','0'))
             need(cursor>=0)
@@ -242,6 +261,9 @@ class Service(Store):
                 db.execute('UPDATE credentials SET revoked=1 WHERE id=?',(path.split('/')[-1],))
                 return 204,None
             raise Problem(422,'PREVIEW_DISABLED')
+        if re.fullmatch('/v1/operations/[0-9a-f]{32}/terminal',path) and method=='POST':
+            from .terminal import send
+            return send(self,db,path.split('/')[-2],data,task,scopes,actor)
         if re.fullmatch('/v1/operations/[^/]+/cancel',path) and method=='POST':
             need('stop' in scopes,403,'SCOPE')
             op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()

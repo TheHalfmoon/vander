@@ -103,6 +103,7 @@ def notify(s,port,secret):
 if __name__=='__main__':
     os.umask(0o077)
     cli=argparse.ArgumentParser()
+    cli.add_argument('--renewable-grants',action='store_true')
     cli.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
     sub=cli.add_subparsers(dest='action',required=True)
     cmd=sub.add_parser('provision')
@@ -132,7 +133,11 @@ if __name__=='__main__':
     args=vars(cli.parse_args())
     action=args.pop('action')
     prices=args.pop('prices')
-    s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
+    factory=Service
+    if args.pop('renewable_grants'):
+        from .grants import RenewableService
+        factory=RenewableService
+    s=factory(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
               mode=os.getenv('VANDER_BACKEND','simulation'))
     if action=='invoice':
         from .evidence import archive

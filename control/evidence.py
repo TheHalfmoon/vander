@@ -12,7 +12,10 @@ def signature(key,data):
     return hmac.digest(key,b'vander-task-v1\0'+body(data),hashlib.sha256).hex()
 
 def export(service,task,key):
+    from .owners import hosted
     with service.tx() as db:
+        need(not hosted(db) and not getattr(service,'require_identity',False),403,'OWNER_MFA')
+        need(key is not None,503,'SIGNING_DISABLED')
         need(db.execute('SELECT id FROM tasks WHERE id=?',(task,)).fetchone(),404,'TASK')
         receipt=service.read(db,'/v1/tasks/'+task+'/receipt',task,['read'],{})
         entries=[dict(r) for r in db.execute("""SELECT j.* FROM journal j JOIN boxes b
@@ -49,7 +52,9 @@ def verify(statement,task,key):
         if prev:
             dt=sample['elapsed']-prev['elapsed']
             need(0<dt<=15000000 and sample['cpu']>=prev['cpu'] and sample['n']==prev['n']+1)
-            need(sample['ram']==prev['ram']+dt*(256 if prev['pids'] else 0))
+            if sample['action']=='restart':
+                need(not prev['pids'] and prev['size']>0 and sample['pids']>0 and sample['size']==0)
+            need(sample['ram']==prev['ram']+dt*(256 if prev['pids'] or sample['action']=='restart' else 0))
             need(sample['storage']==prev['storage']+dt*((prev['size']+1048575)//1048576))
             need(prev['action']!='stop')
         else:

@@ -13,6 +13,7 @@ SCOPE = dict(task="demo-task", budget_u=50000)
 class Lab(Client):
     """Use real SDK request construction and event parsing, with no sockets."""
     def __init__(self, terminal="exit", code=0):
+        super().__init__("synthetic-only", "http://127.0.0.1", deadline_ms=30000)
         self.calls = []
         self.terminal = terminal
         self.code = code
@@ -28,9 +29,11 @@ class Lab(Client):
         return dict(id="op", resource="box", status="succeeded", error=None)
 
     def events(self, operation, after=0):
-        terminal = dict(seq=2, channel=self.terminal, exit_code=self.code)
-        return frames([b'data: {"seq":1,"channel":"stdout","data":"ok"}',
-                       b"data: "+json.dumps(terminal).encode()], after)
+        stdout = dict(seq=1, channel="stdout", data="ok", exit_code=None)
+        terminal = dict(seq=2, channel=self.terminal, data="", exit_code=self.code)
+        lines = [line for event in (stdout, terminal)
+                 for line in (b"data: " + json.dumps(event).encode() + b"\n", b"\n")]
+        return frames(lines, after)
 
 
 class Golden(unittest.TestCase):

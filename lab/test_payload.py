@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock
 
 from .initrd import build
-from .payload import execute
+from .payload import execute, terminal
 
 
 class Payload(unittest.TestCase):
@@ -33,6 +33,31 @@ class Payload(unittest.TestCase):
         self.response(b"OK 1\nRESULT 256000000 256 1000000 1000000 4294967295\n")
         self.assertEqual(execute(self.guest, [1000000]*256)["sum"], 256000000)
         self.assertEqual(len(self.sent()[1]), 1030)
+
+    def test_terminal_frames(self):
+        for data, frame, output in [
+                ({"open": True}, b"TTYO", b"tty ready\n"),
+                ({"input": "count"}, b"TTYC", b"3\n"),
+                ({"input": "sum"}, b"TTYS", b"21\n"),
+                ({"rows": 1, "cols": 500}, b"TTYR\x01\x00\xf4\x01", b"size 1x500\n"),
+                ({"input": "quit"}, b"TTYQ", b"bye\n")]:
+            self.response(b"OK 2\n" + output)
+            self.assertEqual(terminal(self.guest, data), output.decode())
+            self.assertEqual(self.sent()[-2:], [b"CONNECT 5210\n", frame])
+
+    def test_terminal_reject_and_no_retry(self):
+        for data in ({"input": "sum;quit"}, {"open": 1}, {"rows": 501, "cols": 1}):
+            with self.assertRaises(ValueError):
+                terminal(self.guest, data)
+        self.guest.peer.connect.assert_not_called()
+        for output in (b"3\n", b"21\x1b\n", b"A"*97):
+            self.response(b"OK 2\n" + output)
+            with self.assertRaises(ValueError):
+                terminal(self.guest, {"input": "sum"})
+        self.response(b"OK 2\n")
+        with self.assertRaises(ConnectionError):
+            terminal(self.guest, {"input": "quit"})
+        self.assertEqual(self.sent().count(b"TTYQ"), 1)
 
     def test_reject_before_connect(self):
         for data in ([], [0]*257, [-1000001], [1000001], [False], [1.0], [None],

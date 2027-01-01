@@ -49,6 +49,82 @@ class ProcessorTests(unittest.TestCase):
     def send(self, *args, **kwargs):
         return self.endpoint.receive(*self.sign(self.payload(*args, **kwargs)))
 
+    def dispute(self, event, status="needs_response", cents=150, intent="A", case="red"):
+        data = self.payload(event, intent, "unused", cents, object="dispute",
+                            id="dp_test_" + case, status=status)
+        data["type"] = "charge.dispute." + ("created" if status == "needs_response" else "closed")
+        return self.endpoint.receive(*self.sign(data))
+
+    def test_case_after_refund(self, network):
+        self.send()
+        self.send("part", refund="part", cents=50)
+        self.sim.post("test-1", 3, "reserve", 1000, 100)
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            self.dispute("early", "won")
+        with self.assertRaisesRegex(ValueError, "limit"):
+            self.dispute("over", cents=151)
+        opened = self.dispute("open")
+        self.assertEqual(opened["wallet"]["held"], 0)
+        self.assertEqual(self.sim.post("test-1", 4, "trial", 1000)["status"], "suspended")
+        self.assertEqual(self.sim.post("test-2", 4, "trial", 1000)["status"], "ok")
+        with self.assertRaisesRegex(ValueError, "limit"):
+            self.send("extra", refund="extra", cents=1)
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            self.dispute("changed", "lost", 149)
+        with self.assertRaisesRegex(ValueError, "signed"):
+            self.sim.post("test-1", 5, "case-won", 1000, 1500000)
+        self.endpoint = self.open()
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda _: self.dispute("close", "lost"), range(5)))
+        self.assertEqual(results, [self.dispute("alias", "lost")] * 5)
+        self.assertEqual(results[0]["wallet"]["paid"], 0)
+        self.assertEqual(self.dispute("open"), opened)
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.dispute("conflict", "won")
+        audit = self.endpoint.reconcile("pi_test_A", {"re_test_part": 50})
+        self.assertTrue(audit["matched"])
+        self.assertEqual((audit["lost"], audit["pending"], audit["net"]), (150, 0, 0))
+        self.assertEqual(len(audit["audit"][-1]["deliveries"]), 2)
+        self.assertFalse(self.endpoint.reconcile("pi_test_A", {"re_test_other": 50})["matched"])
+        with self.sim._transaction() as db:
+            db.execute("UPDATE test_objects SET cents=49 WHERE id='re_test_part'")
+        with self.assertRaisesRegex(ValueError, "ledger mismatch"):
+            self.endpoint.reconcile("pi_test_A", {})
+        network.assert_not_called()
+
+    def test_concurrent_cases_and_shortfall(self, network):
+        self.send()
+        self.sim.post("test-1", 3, "subscribe", 1000)
+        self.dispute("open")
+        self.dispute("blue", cents=50, case="blue")
+        won = self.dispute("win", "won", 50, case="blue")
+        self.assertEqual(won["wallet"]["contested"], 1500000)
+        self.assertEqual(self.dispute("loss", "lost")["wallet"]["shortfall"], 500000)
+        self.assertEqual(self.sim.post("test-1", 4, "trial", 1000)["status"], "suspended")
+
+    def test_terms_and_withdrawal(self, network):
+        self.send()
+        def post(event, action):
+            return self.sim.post("test-1", event, action, 1000)
+        post(3, "terms-v2")
+        self.assertEqual(post(4, "consent-v1")["status"], "wrong-version")
+        self.assertEqual(post(5, "consent-v2")["wallet"]["acceptance"], 5)
+        post(6, "verify")
+        with self.assertRaisesRegex(ValueError, "consent changed"):
+            self.send("stale", "B", cents=300)
+        self.endpoint.authorize("pi_test_D", "test-1", 100)
+        post(7, "withdraw")
+        self.assertEqual(post(5, "consent-v2")["wallet"]["acceptance"], 5)
+        self.assertFalse(self.sim.history("test-1")[-1]["wallet"]["consent"])
+        self.assertEqual(self.send("return", refund="all")["wallet"]["paid"], 0)
+        post(8, "consent-v2")
+        post(9, "verify")
+        with self.assertRaisesRegex(ValueError, "consent changed"):
+            self.send("revoked", "D", cents=100)
+        records = Simulator(self.path).history("test-1")
+        self.assertEqual([r["wallet"]["acceptance"] for r in records if r["event"] in (1, 3, 5, 7, 8)],
+                         [1, 0, 5, 0, 8])
+
     def test_signed_boundary(self, network):
         raw, sig = self.sign(self.payload())
         for pair in [(raw+b" ", sig), (raw, sig+",v1=invalid"), self.sign(self.payload(), 699),
@@ -106,7 +182,25 @@ class ProcessorTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM events").fetchone()[0], 4)
         self.send()
         self.sim.post("test-1", 3, "reserve", 1000, 20)
-        with self.assertRaisesRegex(ValueError, "unavailable"):
-            self.send("refund", refund="all")
-        self.sim.post("test-1", 4, "finish", 1000, 0, 3)
-        self.assertEqual(self.send("refund", refund="all")["wallet"]["paid"], 0)
+        self.assertEqual(self.sim.post("test-1", 4, "refund", 1000, 20)["status"], "unavailable")
+        receipt = self.send("refund", refund="all")
+        self.assertEqual(receipt["wallet"]["paid"], 0)
+        self.assertEqual(receipt["wallet"]["held"], 0)
+        self.assertEqual(self.sim.post("test-1", 5, "finish", 1000, 0, 3)["status"], "invalid-hold")
+
+    def test_confirmed_refund_after_spend(self, network):
+        self.send()
+        self.sim.post("test-1", 3, "subscribe", 1000)
+        with self.assertRaises(ValueError):
+            self.sim.post("test-1", 4, "provider-refund", 1000, 2000000)
+        receipt = self.send("refund", refund="all")
+        self.endpoint = self.open()
+        self.assertEqual(self.send("refund", refund="all"), receipt)
+        self.assertEqual(self.send("alias", refund="all"), receipt)
+        wallet = receipt["wallet"]
+        self.assertEqual((wallet["paid"], wallet["shortfall"], wallet["refunded"]), (0, 1000000, 2000000))
+        self.assertFalse(wallet["subscribed"])
+        statement = self.endpoint.reconcile("pi_test_A", {"re_test_all": 200})
+        self.assertTrue(statement["matched"])
+        self.assertEqual(statement["net"], 0)
+        self.assertEqual(self.sim.post("test-1", 5, "reserve", 1000, 1000000)["status"], "suspended")

@@ -8,6 +8,8 @@ ROLES={'observer':{'read'},'developer':{'read','run','files','stop'},'lead':{'re
 def assign(service,project,member,role):
     need(re.fullmatch('[a-z0-9-]{1,48}',member) and role in (*ROLES,'disabled'))
     with service.tx() as db:
+        from .owners import hosted
+        need(not hosted(db),403,'HOSTED_IDENTITY')
         need(db.execute('SELECT 1 FROM tasks WHERE project=?',(project,)).fetchone(),404,'PROJECT')
         db.execute("""INSERT INTO members(project,member,role) VALUES(?,?,?)
             ON CONFLICT(project,member) DO UPDATE SET role=excluded.role""",(project,member,role))
@@ -18,6 +20,8 @@ def assign(service,project,member,role):
 def issue(service,project,member,task,request_id):
     need(re.fullmatch('[a-zA-Z0-9-]{1,80}',request_id))
     with service.tx() as db:
+        from .owners import hosted
+        need(not hosted(db),403,'HOSTED_IDENTITY')
         from .owners import enrolled
         need(not enrolled(db, project),403,'OWNER_MFA')
         row=db.execute('SELECT role FROM members WHERE project=? AND member=?',(project,member)).fetchone()

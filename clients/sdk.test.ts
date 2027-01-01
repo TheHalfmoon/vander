@@ -12,13 +12,13 @@ test('SSE chunks, duplicate sequence and auth',async t=>{
     assert(url.endsWith('/operations/o/events?after=0'))
     assert.equal(opts.redirect,'error')
     assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer fixture')
-    const bytes=new TextEncoder().encode('data: {"seq":1,"channel":"stdout","data":"مرحباً"}\r\n\r\ndata: {"seq":1}\n\ndata: {"seq":2,"channel":"exit","exit_code":0}\n\n')
+    const bytes=new TextEncoder().encode('data: {"seq":1,"channel":"stdout","data":"مرحباً","exit_code":null}\r\n\r\ndata: {"seq":1,"channel":"stdout","data":"","exit_code":null}\n\ndata: {"seq":2,"channel":"exit","data":"","exit_code":0}\n\n')
     return new Response(new ReadableStream({
       start(controller){
         for(const b of bytes)controller.enqueue(new Uint8Array([b]))
         controller.close()
       }
-    }))
+    }),{headers:{"Content-Type":"text/event-stream"}})
   })
   const result=[]
   for await(const frame of c.events('o'))result.push(frame)
@@ -81,4 +81,42 @@ test('no extra attempt after retry delay would cross deadline',async t=>{
   })
   await assert.rejects(new Client('fixture').system(),/Request deadline/)
   assert.equal(calls,1)
+})
+
+test('a terminal line still needs its delimiter and a valid frame',async t=>{
+  const input=[
+    'data: {"seq":1,"channel":"exit","data":"","exit_code":0}\n',
+    'data: {"seq":1,"channel":"exit","data":"","exit_code":null}\n\n',
+    'data: {"seq":3,"channel":"exit","data":"","exit_code":0}\n\n',
+  ]
+  t.mock.method(globalThis,'fetch',async()=>new Response(input.shift(),{headers:{'Content-Type':'text/event-stream'}}))
+  const c=new Client('fixture')
+  for(let i=0;i<3;i++)await assert.rejects(c.events('o').next(),/interrupted.*after=0/)
+})
+
+test('invalid delay never triggers a replay',async t=>{
+  let calls=0
+  t.mock.method(globalThis,'fetch',async()=>{
+    calls++
+    return Response.json({code:'RATE_LIMIT'}, {status:429,headers:{'Retry-After':'0.1'}})
+  })
+  await assert.rejects(new Client('fixture').system(),/429 RATE_LIMIT/)
+  assert.equal(calls,1)
+})
+
+test('waiting cannot give every poll a fresh deadline',async t=>{
+  const c=new Client('fixture','http://127.0.0.1:8787',250)
+  const op={resource:'b',id:'o',status:'pending' as const,error:null}
+  const started=performance.now()
+  t.mock.method(globalThis,'fetch',async()=>{
+    await new Promise(done=>setTimeout(done,180))
+    return Response.json({...op,status:'succeeded'})
+  })
+  await assert.rejects(c.wait(op),/deadline/)
+  assert(performance.now()-started<1000)
+})
+
+test('opening a non-SSE response preserves the original cursor',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({}))
+  await assert.rejects(new Client('fixture').events('o',3).next(),/interrupted.*operation=o after=3/)
 })

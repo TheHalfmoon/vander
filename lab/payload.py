@@ -34,9 +34,8 @@ def _result(frame):
     return dict(sum=total, count=count, min=low, max=high, sequence=seq)
 
 
-def execute(guest, data):
+def _exchange(guest, payload):
     """Use a pinned Fixture peer. Never retry an ambiguous mutation."""
-    payload = _encode(data)
     if guest.process.poll() is not None:
         raise ConnectionError("guest stopped")
     with guest.peer.connect("guest.sock") as channel:
@@ -47,7 +46,36 @@ def execute(guest, data):
         if not re.fullmatch(rb"OK [1-9][0-9]{0,9}", ok) or int(ok[3:]) >= 2**32:
             raise ConnectionError("vsock rejected")
         channel.sendall(payload)
-        result = _result(line(channel, deadline))
+        return line(channel, deadline)
+
+
+def tty_frame(data):
+    """Only fixed calculator tokens and bounded dimensions cross the wire."""
+    if type(data) is dict:
+        if data.keys() == {"open"} and data["open"] is True:
+            return b"TTYO", b"tty ready"
+        if data.keys() == {"input"} and type(data["input"]) is str:
+            commands = {"sum": (b"TTYS", b"21"), "count": (b"TTYC", b"3"), "quit": (b"TTYQ", b"bye")}
+            if data["input"] in commands:
+                return commands[data["input"]]
+        if data.keys() == {"rows", "cols"}:
+            rows, cols = data["rows"], data["cols"]
+            if all(type(x) is int and 1 <= x <= 500 for x in (rows, cols)):
+                return struct.pack("<4sHH", b"TTYR", rows, cols), f"size {rows}x{cols}".encode()
+    raise ValueError("invalid terminal command")
+
+
+def terminal(guest, data):
+    payload, expected = tty_frame(data)
+    reply = _exchange(guest, payload)
+    if reply != expected:
+        raise ValueError("unexpected terminal output")
+    return reply.decode("ascii") + "\n"
+
+
+def execute(guest, data):
+    payload = _encode(data)
+    result = _result(_exchange(guest, payload))
     if data is not None:
         count = (len(payload) - 6) // 4
         values = struct.unpack_from(f"<{count}i", payload, 6)

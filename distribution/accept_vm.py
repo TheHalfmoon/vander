@@ -7,6 +7,8 @@ import select
 import shutil
 import signal
 import socket
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -15,14 +17,15 @@ import zipfile
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 if __package__:
-    from . import manage
+    from . import deletion, manage
 else:
+    import deletion
     import manage
 
 
-def exercise(root, assets, package, setup_only):
+def exercise(root, assets, package, setup_only, desktop=False, predecessor=None, expected_digest=None):
     # Only use this checkout to build the archive and supply independently trusted bootstrap code.
-    for name in ("manage.py", "cell.py"):
+    for name in ("manage.py", "cell.py", "upgrade.py"):
         shutil.copyfile(Path(__file__).with_name(name), root / name)
     shutil.copyfile(package, root / "release.zip")
     key = Ed25519PrivateKey.generate()
@@ -43,16 +46,28 @@ def exercise(root, assets, package, setup_only):
             result.check_returncode()
         return result.stdout.strip()
 
-    # Build a distinct compatible predecessor by changing only a static UI asset.
-    with zipfile.ZipFile(root / "release.zip") as archive:
-        files = {name: archive.read(name) for name in archive.namelist()}
-    files["web/style.css"] += b"\n/* previous development fixture */\n"
-    manage.bundle(files, root / "previous.zip")
+    if predecessor is not None:
+        shutil.copyfile(predecessor, root / "previous.zip")
+        manage.check(manage.checksum(root / "previous.zip") == expected_digest
+                     and expected_digest != manage.checksum(root / "release.zip"), "invalid predecessor")
+    else:
+        with zipfile.ZipFile(root / "release.zip") as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        files["web/style.css"] += b"\n/* previous development fixture */\n"
+        manage.bundle(files, root / "previous.zip")
     cli("sign", "previous.zip", "1.json", "private", "1")
     cli("sign", "release.zip", "2.json", "private", "2")
     cli("sign", "previous.zip", "3.json", "private", "3")
+    # A valid release signature cannot authorize drift in trusted bootstrap inputs.
+    with zipfile.ZipFile(root / "release.zip") as source, zipfile.ZipFile(root / "drift.zip","w") as target:
+        for entry in source.infolist():
+            raw = source.read(entry)
+            if entry.filename == "supply/dev_assets.py":
+                raw += b"# drift"
+            target.writestr(entry, raw)
+    cli("sign", "drift.zip", "drift.json", "private", "2")
     (root / "private").unlink()
-    setup = ["public", "--workers", "2", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
+    setup = ["public", "--workers", "2", "--slots", "3", "--seconds", "8", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
     cli("setup", "node", "previous.zip", "1.json", *setup, reject=True)
     installed = json.loads((root / "node/cell.json").read_text())
@@ -71,8 +86,15 @@ def exercise(root, assets, package, setup_only):
                 cli("drain", home, reject=True)
                 if not setup_only:
                     # Use only the verified local package for the client and controller.
-                    client = root / ("client-" + home)
+                    client = root / ("client-" + home + "-" + digest)
                     manage.install(root / package_name, client, digest)
+                    if desktop and home == "node":
+                        # Start only the installed, digest-checked guest lab in its own bounded scope.
+                        subprocess.run(["systemd-run", "--quiet", "--user", "--scope",
+                            "-p", "Delegate=yes", "-p", "RuntimeMaxSec=60s", "-p", "TimeoutStopSec=2s",
+                            sys.executable, "-IB", "-c",
+                            "import sys; sys.path.insert(0,sys.argv[1]); from interactive.guest_check import check; check(sys.argv[2])",
+                            str(client), str(assets)], cwd=client, check=True, timeout=70, stdout=subprocess.PIPE)
                     code = """
 import sys, os
 sys.path.insert(0, os.environ['CLIENT_DIR'])
@@ -85,12 +107,18 @@ from pathlib import Path
 sys.path.insert(0,str(Path(os.environ['CLIENT_DIR']).parent))
 from control.evidence import verify
 restoring = os.environ["CELL"] == "restored"
+returned = os.environ["RETURNED"] == "1"
 if not restoring:
     for route, fields in [('organizations',dict(org='team')),
                           ('projects',dict(org='team',project='measure')),
                           ('tasks',dict(org='team',project='measure',task='trial',agent='reviewer'))]:
         admin.request('POST','/'+route,body=dict(fields,cap_u=6000),key=uuid.uuid4().hex)
+if not restoring:
+    extra = admin.issue('measure','trial',scopes=['read'],ttl_s=180)
+    admin.revoke(extra['id'])
 key = admin.issue('measure','trial',scopes=['read','run','stop','files','fork'],ttl_s=180)
+if not restoring:
+    Path("erase-id").write_text(key["id"])
 try:
     os.environ['VANDER_KEY'] = key['token']
     user = Client(key['token'],url)
@@ -112,24 +140,55 @@ try:
             try:
                 if summary(user,child) != first or summary(user,child,SECOND) != expected(SECOND,2):
                     raise RuntimeError("child checkpoint")
+                sibling = user.fork(parent,**opts)["resource"]
+                try:
+                    if summary(user,sibling) != first or summary(user,sibling,[19]) != expected([19],2):
+                        raise RuntimeError("sibling checkpoint")
+                    if summary(user,child) != expected(SECOND,2) or summary(user,sibling) != expected([19],2):
+                        raise RuntimeError("sibling isolation")
+                finally:
+                    user.stop(sibling)
                 user.resume(parent)
                 if summary(user,parent) != first or user.read(parent,"data.json") == user.read(child,"data.json"):
                     raise RuntimeError("write isolation")
             finally:
                 user.stop(child)
+        if not user.system().get("live_terminal"):
+            raise RuntimeError("guest input unavailable")
+        op = user.start(parent, ["pty-demo","live"], 8)
+        stream = user.events(op["id"])
+        if next(stream)["data"].strip() != "tty ready" or user.poll(op["id"])["status"] != "pending":
+            raise RuntimeError("no output before completion")
+        stream.close()
+        user.terminal(op["id"],rows=31,cols=110)
+        for command in ("sum","count","quit"):
+            user.terminal(op["id"],input=command)
+        frames = list(user.events(op["id"],after=1))
+        if ([f["data"].strip() for f in frames] != ["size 31x110","21","3","bye",""]
+                or frames[-1]["exit_code"] != 0 or summary(user,parent) != first):
+            raise RuntimeError("guest terminal continuity")
+    if restoring:
+        from vander import APIError
+        try:
+            list(user.events(op["id"]))
+        except APIError as error:
+            if error.status != 410:
+                raise
+        else:
+            raise RuntimeError("terminal survived stop")
     receipt = user.receipt("trial")
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
-            or len(receipt['attempts']) != (3 if restoring else 2)
+            or len(receipt['attempts']) != (5 if returned else 4 if restoring else 3)
             or user.request('GET','/balance')['held_u'] != 0):
         raise RuntimeError("settlement mismatch")
-    if not restoring:
+    if not returned:
         snapshot.write_text(json.dumps(receipt))
 finally:
     admin.revoke(key['id'])
 """
                     subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=root, timeout=80, check=True,
-                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
+                                   input=(root / home / "owner").read_text() + "\n", text=True, env={"RETURNED": str(int(home=="restored" and package_name=="previous.zip")), "SIGNING": signing, "CLIENT_DIR": str(client / "clients"), "CELL": home, "VANDER_URL": url, "PATH": "/usr/bin:/bin"})
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -146,10 +205,28 @@ finally:
     config.write_text(json.dumps(installed))
     cli("drain", "node")
     sha = cli("backup", "node", "snapshot.db")
+    head = deletion.initialize(root / "ledger.db")
+
+    def digests(path):
+        with closing(sqlite3.connect((root / path).as_uri() + "?mode=ro", uri=True)) as conn:
+            return dict(conn.execute("SELECT id,digest FROM credentials"))
+
+    if not setup_only:
+        credential = (root / "erase-id").read_text()
+        previous = digests("snapshot.db")
+        manage.check(len(previous) >= 2 and len(previous[credential]) == 64, "credential fixture")
+        head = cli("erase-credential", "node", credential, "--ledger", "ledger.db", "--head", head)
+        previous[credential] = "erased/" + credential
+        manage.check(digests("node/data.db") == previous, "erasure failed")
+    cli("upgrade", "node", "drift.zip", "drift.json", reject=True)
+    manage.check(json.loads((root / "node/cell.json").read_text()) == installed, "drift changed active release")
     cli("upgrade", "node", "release.zip", "2.json")
     cli("rollback", "node", reject=True)
     cli("upgrade", "node", "previous.zip", "1.json", reject=True)
-    cli("setup", "restored", "release.zip", "2.json", *setup, "--restore", "snapshot.db", sha)
+    cli("setup", "restored", "release.zip", "2.json", *setup, "--restore", "snapshot.db", sha,
+        "--ledger", "ledger.db", "--head", head)
+    if not setup_only:
+        manage.check(digests("restored/data.db") == previous, "credential resurrection or data loss")
     manage.check(owner != (root / "restored/owner").read_text(), "owner not rotated")
     before = json.loads(cli("diagnose", "node"))
     after = json.loads(cli("diagnose", "restored"))
@@ -158,6 +235,10 @@ finally:
     manage.check(before["sequence"] == 2 and (setup_only or before["vm_samples"] > 0), "journey missing")
     serve("restored", "release.zip")
     cli("drain", "restored")
+    if not setup_only:
+        with closing(sqlite3.connect(root / "restored/data.db")) as db:
+            count, retained = db.execute("SELECT count(*),count(frames) FROM operations WHERE action='terminal'").fetchone()
+            manage.check(count == 2 and retained == 0, "retained terminal history")
     final = json.loads(cli("diagnose", "restored"))
     manage.check(final["sandboxes"].get("TERMINATED", 0) ==
                  before["sandboxes"].get("TERMINATED", 0) + int(not setup_only), "restored admission")
@@ -167,22 +248,37 @@ finally:
     rollback = json.loads(cli("diagnose", "restored"))
     manage.check(rollback["sequence"] == 3 and all(rollback[k] == final[k]
                  for k in ("sandboxes", "vm_samples", "net_u")), "rollback lost history")
+    if not setup_only:
+        serve("restored", "previous.zip")
+        cli("drain", "restored")
+        with closing(sqlite3.connect(root / "restored/data.db")) as db:
+            totals = db.execute("SELECT count(*),count(frames) FROM operations WHERE action='terminal'").fetchone()
+            manage.check(totals == (3, 0), "rollback retained terminal history")
+        manage.check(digests("restored/data.db")[credential] == previous[credential], "rollback resurrection")
+        final = json.loads(cli("diagnose", "restored"))
+        manage.check(final["sandboxes"] == {"TERMINATED": 5}, "rollback admission")
     for home in ("node", "restored"):
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
-    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], guest_exercised=not setup_only,
-                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, terminal=final["sandboxes"])))
+    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
+                          samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--assets", required=True, type=Path)
-    cli.add_argument("--setup-only", action="store_true")
+    profiles = cli.add_mutually_exclusive_group()
+    profiles.add_argument("--setup-only", action="store_true")
+    profiles.add_argument("--desktop", action="store_true", help="Also exercise the installed private X11 microVM")
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--package", type=Path, help="Independently verified trusted build only")
     source.add_argument("--working-tree", action="store_true", help="Development drill before staging only")
+    cli.add_argument("--previous", type=Path, help="Trusted compatible earlier development package")
+    cli.add_argument("--previous-digest", help="Independently retained SHA-256 of earlier package")
     args = cli.parse_args()
+    if (args.previous is None) != (args.previous_digest is None):
+        cli.error("supply both predecessor and digest")
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         build = Path(tmp)
         archive = args.package
@@ -195,4 +291,4 @@ if __name__ == "__main__":
             manage.check(manage.checksum(archive) == manage.checksum(build / "repeat.zip"), "package mismatch")
         vault = build / "private"
         vault.mkdir(mode=0o700)
-        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only)
+        exercise(vault, args.assets.resolve(strict=True), archive, args.setup_only, args.desktop, args.previous, args.previous_digest)

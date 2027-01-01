@@ -25,8 +25,8 @@ CLI = PYTHON + ["clients/vander.py"]
 class Fixture(Service):
     fault = "exit"
 
-    def read(self, db, path, task, scopes, q):
-        result = super().read(db, path, task, scopes, q)
+    def read(self, db, path, task, scopes, q, actor=None):
+        result = super().read(db, path, task, scopes, q, actor=actor)
         mutation = os.getenv("VANDER_JOURNEY_MUTATION")
         if mutation == "charge" and path.endswith("/usage") and result["final"]:
             result["spent_u"] += 1

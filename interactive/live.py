@@ -51,6 +51,11 @@ class Handler(BaseHTTPRequestHandler):
         body = Path(__file__).with_name("viewer.html" if html else "viewer.js").read_bytes()
         if html and getattr(self.server, "desktop", False):
             body = body.replace(b"Local browser session", b"Private Linux desktop")
+        if html and self.server.gate.archive:
+            seconds = min(60, self.server.gate.archive.retention)
+            button = (f'<button id="persist">Allow screenshots and encrypted recording '
+                      f'for up to {seconds}s, including owner recovery</button>')
+            body = body.replace(b"<!-- archive -->", button.encode())
         self.reply(200, body, "text/html; charset=utf-8" if html else "application/javascript")
 
     def do_POST(self):
@@ -63,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         gate = self.server.gate
         args = ("lab", "viewer", token)
         try:
-            if self.path in ("/invite", "/control", "/review", "/revoke", "/audit"):
+            if self.path in ("/invite", "/control", "/review", "/persist", "/revoke", "/audit"):
                 if not secrets.compare_digest(self.server.owner, token):
                     raise PermissionError()
                 if self.path == "/revoke":
@@ -74,7 +79,8 @@ class Handler(BaseHTTPRequestHandler):
                     if hasattr(self.server, "metrics"):
                         report["desktop"] = dict(self.server.metrics)
                     return self.reply(200, json.dumps(report).encode(), "application/json")
-                scopes = {"/control": ["input"], "/review": ["capture", "record"], "/invite": []}[self.path]
+                scopes = {"/control": ["input"], "/review": ["capture", "record"], "/invite": [],
+                          "/persist": ["capture", "record", "persist"]}[self.path]
                 grant = gate.invite("lab", "owner", "viewer", scopes=scopes)
                 return self.reply(200, grant.encode())
             if self.path == "/join":
@@ -102,14 +108,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(403)
 
 
-def serve(owner, ready=print, stop=None):
+def serve(owner, ready=print, stop=None, *, archive=None):
     from playwright.sync_api import sync_playwright
+    if archive and archive.identity != ("lab", "owner", "browser"):
+        raise PermissionError("wrong recording source")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", owner):
         raise ValueError("Set VANDER_SESSION_OWNER to a fresh URL-safe random secret")
     with sync_playwright() as engine, HTTPServer(("127.0.0.1", 0), Handler) as server:
         browser = engine.chromium.launch(channel="msedge", headless=True, chromium_sandbox=True,
                                          args=["--disable-background-networking"])
-        server.gate = Session("lab", "owner")
+        server.gate = Session("lab", "owner", archive=archive)
         try:
             context = browser.new_context(offline=True, accept_downloads=False,
                                           java_script_enabled=False, service_workers="block",

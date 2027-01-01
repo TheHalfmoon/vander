@@ -37,6 +37,9 @@ def quarantine(s,db,oid):
         s.audit(db,'controller','quarantine',oid)
 
 def reconcile(s,db,now,task=None):
+    if not task and isinstance(db,Pg) and db.execute(
+            "SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped']:
+        db.execute("SELECT dispatch.prune()")
     clause=' AND box IN (SELECT id FROM boxes WHERE task=?)' if task else ''
     params=(task,) if task else ()
     for j in db.execute('SELECT * FROM jobs WHERE '+ACTIVE+' AND deadline<=?'+clause,(now,*params)).fetchall():
@@ -58,6 +61,9 @@ def enqueue(s,db,b,oid,data,now,actor):
     db.execute("INSERT INTO operations VALUES(?,?,?,?)",(oid,b['id'],'commands','[]'))
     db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",
                (oid,b['id'],actor,json.dumps(data),min(now+s.limits.queue_seconds,b['expires'])))
+    if data['argv']==['pty-demo','live']:
+        from .terminal import open_session
+        open_session(s,db,oid,data['argv'])
     db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,b['id']))
     return 202,dict(id=oid,resource=b['id'],status='pending',error=None)
 
@@ -67,7 +73,12 @@ def valid(db,job,now):
 
 def claim(s):
     need(s.mode=='linux-dev',403,'WRONG_BACKEND')
+    if hasattr(s,'dispatcher'):
+        return s.dispatcher.claim(s)
     with s.tx(shared=True) as db:
+        if isinstance(db,Pg):
+            need(not db.execute("SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped'],
+                 403,'WORKER_BINDING')
         candidates=db.execute("""SELECT j.id,b.task FROM jobs j JOIN boxes b ON b.id=j.box
             WHERE j.state='queued' ORDER BY j.deadline,j.id LIMIT 24""").fetchall()
         for candidate in candidates:
@@ -87,6 +98,8 @@ def claim(s):
             return
         data=json.loads(j['payload'])
         timeout=min(s.limits.seconds,data['timeout_s'],b['expires']-now-1)
+        if getattr(s,'renewable_grants',False):
+            timeout=min(timeout,s.grant_deadline(db,b,j['actor'],now)-now-3)
         if timeout<=0:
             fail(s,db,j,'EXPIRED')
             return
@@ -96,13 +109,21 @@ def claim(s):
         files={r['path']:r['content'] for r in db.execute('SELECT * FROM files WHERE box=?',(j['box'],))}
         return j['id'],lease,data['argv'],files,timeout
 
-def execute(s):
+def execute(s, *, claimed=None, runner=None):
     from runner.worker import run
-    args=claim(s)
+    run=runner or run
+    args=claim(s) if claimed is None else claimed
     if not args:
         return False
     oid,lease,argv,files,timeout=args
+    def bound(db):
+        if hasattr(s,'dispatcher'):
+            return s.dispatcher.duration(db,oid,lease)==timeout
+        return not isinstance(db,Pg) or not db.execute(
+            "SELECT to_regnamespace('dispatch') IS NOT NULL AS scoped").fetchone()['scoped']
     def current(db):
+        if not bound(db):
+            return None
         return db.execute("SELECT * FROM jobs WHERE state='launched' AND id=? AND lease=?",(oid,lease)).fetchone()
     def cancelled():
         with s.job_tx(oid) as db:
@@ -111,12 +132,19 @@ def execute(s):
         with s.job_tx(oid) as db:
             need(valid(db,current(db),int(s.clock())),409,'FENCED')
             append(db,oid,channel,text)
+    launched=False
     try:
         with s.job_tx(oid) as db:
             grant=db.execute("SELECT * FROM jobs WHERE state='running' AND id=? AND lease=?",(oid,lease)).fetchone()
-            need(valid(db,grant,int(s.clock())),409,'FENCED')
+            need(valid(db,grant,int(s.clock())) and bound(db),409,'FENCED')
             db.execute("UPDATE jobs SET state='launched' WHERE id=?",(oid,))
-        stats=run(argv,files,timeout,emit,cancelled=cancelled)
+        launched=True
+        options={}
+        if argv==['pty-demo','live']:
+            from .terminal import driver
+            need(runner is None,409,'TERMINAL_RUNNER')
+            options['terminal_driver']=driver(s,oid,lease)
+        stats=run(argv,files,timeout,emit,cancelled=cancelled,**options)
         with s.job_tx(oid) as db:
             j=current(db)
             now=int(s.clock())
@@ -135,12 +163,18 @@ def execute(s):
             db.execute("UPDATE jobs SET state='succeeded' WHERE id=?",(oid,))
             append(db,oid,'timeout' if stats['exit_code']==124 else 'exit','',stats['exit_code'])
             s.audit(db,'worker','settle',oid)
+            if getattr(s, 'renewable_grants', False):
+                need(valid(db, j, int(s.clock())), 409, 'FENCED')
         return True
     except Exception as error:
+        # A losing duplicate cannot fail the winning dispatch. If commit itself
+        # was ambiguous, the sweeper distinguishes pre- from post-launch.
+        if not launched:
+            return True
         with s.job_tx(oid) as db:
             j=db.execute('SELECT * FROM jobs WHERE id=? AND lease=? AND '+ACTIVE,(oid,lease)).fetchone()
             # A delayed worker cannot attest its own disappearance after lease loss.
-            if j and j['state']=='quarantine':
+            if not j or j['state']=='quarantine' or not bound(db):
                 return True
             if j and j['state'] in ('launched','stopping') and j['deadline']<=int(s.clock()):
                 quarantine(s,db,oid)

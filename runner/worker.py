@@ -41,9 +41,13 @@ if not (os.isatty(0) and os.isatty(1)):
     sys.exit(70)
 values = (3, 7, 11)
 print("tty ready")
-for _ in range(8):
+for _ in range(24):
     print("choose sum, count or quit")
     action = sys.stdin.readline(16)
+    if action == "size\\n":
+        size = os.get_terminal_size(0)
+        print(f"size {size.lines}x{size.columns}")
+        continue
     if action == "quit\\n":
         print("closed")
         break
@@ -68,7 +72,7 @@ def _prepare(argv, files, directory):
     if argv == ["stream-demo"]:
         return PYTHON + ["-c", STREAM]
     if command == "pty-demo":
-        if argv != ["pty-demo", "wait"] and (len(argv)>8 or any(
+        if argv not in (["pty-demo", "wait"], ["pty-demo", "live"]) and (len(argv)>8 or any(
                 choice not in ("sum", "count") for choice in argv[1:])):
             raise ValueError("Unsupported terminal choice")
         return PYTHON + ["-c", TERMINAL]
@@ -137,7 +141,7 @@ def _streams(terminal):
         os.close(master)
 
 
-def _drain(proc, emit, cancelled, master=None):
+def _drain(proc, emit, cancelled, master=None, pump=None):
     with selectors.DefaultSelector() as selector:
         selector.register(proc.stdout if master is None else master, selectors.EVENT_READ, "stdout")
         selector.register(proc.stderr, selectors.EVENT_READ, "stderr")
@@ -145,6 +149,8 @@ def _drain(proc, emit, cancelled, master=None):
         while selector.get_map():
             if cancelled and cancelled():
                 raise RuntimeError("Lease cancelled")
+            if pump:
+                pump()
             for key, _ in selector.select(.08):
                 buf = pending[key.data]
                 try:
@@ -165,16 +171,42 @@ def _drain(proc, emit, cancelled, master=None):
                     emit(key.data, line.decode("utf-8", "replace") + "\n")
 
 
-def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None):
+def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None, scratch="/tmp",
+        terminal_driver=None):
     """Emit stdout/stderr lines, then return Linux process metrics. Timeout exits 124."""
     if sys.platform != "linux" or os.geteuid() == 0:
         raise RuntimeError("An unprivileged Linux account is required")
     if type(timeout_s) not in (int, float) or not 0.001 <= timeout_s <= 60 or not callable(emit):
         raise ValueError("Invalid timeout or callback")
     try:
-        with tempfile.TemporaryDirectory(dir="/tmp", prefix="vander-") as directory:
+        with tempfile.TemporaryDirectory(dir=scratch, prefix="vander-") as directory:
             args = _prepare(argv, files, directory)
             terminal = argv[0] == "pty-demo"
+            live = argv == ["pty-demo", "live"]
+            if live != (terminal_driver is not None) or (live and not callable(terminal_driver)):
+                raise ValueError("Live terminal requires a dedicated driver")
+            waiting = False
+
+            def deliver(event):
+                nonlocal waiting
+                if not waiting:
+                    raise RuntimeError("No terminal prompt")
+                if set(event) == {"rows", "cols"} and all(
+                        type(n) is int and 1 <= n <= 500 for n in event.values()):
+                    import termios
+                    termios.tcsetwinsize(master, (event["rows"], event["cols"]))
+                    packet = b"size\n"
+                elif set(event) == {"input"} and event["input"] in ("sum", "count", "quit"):
+                    packet = (event["input"] + "\n").encode("ascii")
+                else:
+                    raise ValueError("Invalid terminal event")
+                if os.write(master, packet) != len(packet):
+                    raise RuntimeError("Incomplete terminal reply")
+                waiting = False
+
+            def pump():
+                if waiting:
+                    terminal_driver(deliver)
             if reply is not None and (argv != ["pty-demo"] or not callable(reply)):
                 raise ValueError("Interactive replies require pty-demo")
             choices = iter(argv[1:] + ["quit"])
@@ -190,12 +222,15 @@ def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None):
             result = {}
 
             def forward(channel, line):
-                nonlocal sent
+                nonlocal sent, waiting
                 if channel == "stderr" and line.startswith("VANDER_USAGE "):
                     result.update(json.loads(line.removeprefix("VANDER_USAGE ")))
                 elif channel == "stdout" or line == "second\n" or line.startswith("Expected a JSON array"):
                     emit(channel, line)
                     if terminal and channel=="stdout" and line=="choose sum, count or quit\n":
+                        if live:
+                            waiting = True
+                            return
                         if cancelled and cancelled():
                             raise RuntimeError("Lease cancelled")
                         if argv == ["pty-demo", "wait"]:
@@ -220,7 +255,7 @@ def run(argv, files, timeout_s, emit, cancelled=None, *, reply=None):
                 try:
                     if terminal:
                         stdin.close()
-                    _drain(proc, forward, cancelled, master)
+                    _drain(proc, forward, cancelled, master, pump if live else None)
                 except BaseException:
                     try:
                         os.killpg(proc.pid, signal.SIGTERM)

@@ -128,11 +128,13 @@ class DesktopHandler(Handler):
             self.reply(503)
 
 
-def serve(owner, ready=print, stop=None):
+def serve(owner, ready=print, stop=None, *, archive=None):
+    if archive and archive.identity != ("lab", "owner", "guest"):
+        raise PermissionError("wrong recording source")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", owner):
         raise ValueError("Provide a fresh VANDER_SESSION_OWNER")
     with panel() as page, HTTPServer(("127.0.0.1", 0), DesktopHandler) as server:
-        server.gate = Session("lab", "owner")
+        server.gate = Session("lab", "owner", archive=archive)
         server.owner = owner
         server.page = page
         server.desktop = True

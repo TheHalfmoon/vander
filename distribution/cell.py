@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manage
+import upgrade
 from manage import check
 
 VM = "firecracker-dev"
@@ -105,7 +106,7 @@ def preflight(mode, tmp, limits):
 
 def database(home, cfg):
     name = cfg.get("database", "data.db")
-    check(name in ("data.db", "data-v3.db"), "Invalid database generation")
+    check(upgrade.database_name(name), "Invalid database generation")
     return home / name
 
 
@@ -163,13 +164,19 @@ def vm_action(home, cfg, args, tmp, db, limits):
         check(os.access("/dev/kvm", os.R_OK | os.W_OK) and Path("/usr/bin/systemd-run").is_file(),
               "KVM access and systemd-run required")
         check(shutil.disk_usage("/tmp").free > 768 << 20, "Insufficient guest staging space")
+        from supply.provenance import verify_assets
+        verify_assets(assets)
         # MicroVM constructs and verifies its sealed template before publication.
     if action == "setup":
         check(args.cap >= 600, "Minimum VM budget is 600")
         (home / "owner").write_text(secrets.token_urlsafe(48))
         if args.restore:
             source, sha = args.restore
-            manage.snapshot(Path(source), db, sha, vm=True)
+            manage.snapshot(Path(source), db, sha, vm=True, ledger=args.ledger, head=args.head)
+    elif action == "erase-credential":
+        from distribution.deletion import erase
+        print(erase(db, args.ledger, args.head, args.credential))
+        return
     elif action == "backup":
         manage.snapshot(db, args.destination, vm=True)
         print(manage.checksum(args.destination))
@@ -180,7 +187,7 @@ def vm_action(home, cfg, args, tmp, db, limits):
         db = candidate
     elif action == "uninstall":
         manage.snapshot(db, tmp / "check.db", vm=True)
-        return remove_managed(home, db)
+        return remove_managed(home, db, vm=True)
     with closing(MicroVM(db, (home / "owner").read_text(), cap=cfg["cap"], mode=VM,
                          assets=assets, limits=limits)) as service:
         if action == "serve":
@@ -216,7 +223,11 @@ def operate(home, cfg, args, tmp):
     action = args.action
     db = database(home, cfg)
     mode = cfg["mode"]
+    if action == "erase-credential":
+        check(mode == VM, "Credential erasure requires VM backend")
     check(mode in MODES, "Unsupported backend")
+    if mode != VM and (action == "rollback" or (action == "upgrade" and not args.from_v2)):
+        return upgrade.transition(home, cfg, args, tmp, db, stage, verify, preflight, publish)
     if action != "setup":
         check(db.is_file() and not db.is_symlink(), "Missing database")
         with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
@@ -226,13 +237,10 @@ def operate(home, cfg, args, tmp):
                   "VM cells require forward-only signed updates")
     if action in ("setup", "upgrade"):
         stage(home, cfg, args)
-    elif action == "rollback":
-        check(cfg["previous"], "No previous version")
-        cfg.update(active=cfg["previous"], previous=None)
     release = cfg["active"]
     verify(cfg["key"], release)
     root = tmp / "release"
-    manage.install(home / (release["sha"] + ".zip"), root, release["sha"])
+    upgrade.install(home, release, root, historical=mode != VM and action not in ("setup", "upgrade"))
     manage.ROOT = root
     sys.path.insert(0, str(root))
     from control.policy import Limits
@@ -255,7 +263,7 @@ def operate(home, cfg, args, tmp):
         manage.snapshot(db, args.destination)
         print(manage.checksum(args.destination))
         return
-    if action in ("upgrade", "rollback"):
+    if action == "upgrade":
         Service, _ = preflight(mode, tmp, limits)
         copy = tmp / "test.db"
         migrate = action == "upgrade" and args.from_v2
@@ -299,12 +307,24 @@ def operate(home, cfg, args, tmp):
         remove_managed(home, db)
 
 
-def remove_managed(home, db):
+def remove_managed(home, db, *, vm=False):
     managed = {"data.db", "lock", "owner", "cell.json", db.name}
+    fences = home / (db.name + ".fences")
     files = list(home.iterdir())
+    receipts = []
+    if vm and fences in files:
+        check(db.name == "data.db" and not fences.is_symlink() and fences.is_dir(), "Unexpected directory")
+        receipts = list(fences.iterdir())
+        check(all(not p.is_symlink() and p.is_file() and re.fullmatch(
+              r"[0-9a-f]{32}\.(claim|fenced)", p.name) for p in receipts), "Unexpected receipt")
+        files.remove(fences)
     check(all(p.is_file() and not p.is_symlink() and
-              (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
+              (p.name in managed or upgrade.managed(p.name) or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
           "Unexpected files. Inspect before removal")
+    for path in receipts:
+        path.unlink()
+    if vm and fences.exists():
+        fences.rmdir()
     for path in files:
         if path.name != "lock":
             path.unlink()
@@ -315,7 +335,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="action", required=True)
     for name in ("setup", "sign", "upgrade", "rollback", "serve", "diagnose", "health",
-                 "backup", "export", "drain", "uninstall"):
+                 "backup", "export", "drain", "uninstall", "erase-credential"):
         p = sub.add_parser(name)
         if name != "sign":
             p.add_argument("home", type=Path)
@@ -340,6 +360,11 @@ def main():
             p.add_argument("--retention", type=int, default=3600)
             p.add_argument("--restore", nargs=2, metavar=("BACKUP", "DIGEST"))
             p.add_argument("--guided", action="store_true")
+        if name in ("setup", "erase-credential"):
+            p.add_argument("--ledger", type=Path, required=name == "erase-credential")
+            p.add_argument("--head", required=name == "erase-credential")
+        if name == "erase-credential":
+            p.add_argument("credential")
         if name in ("backup", "export"):
             p.add_argument("destination", type=Path)
         if name == "uninstall":
@@ -362,6 +387,9 @@ def main():
                    template="python-v1")
         check((args.mode == VM) == bool(args.assets), "Only firecracker-dev requires --assets")
         check(args.mode == VM or args.vm_idle is None, "Idle policy requires VM backend")
+        restore_vm = args.mode == VM and args.restore is not None
+        check((args.ledger is not None) == (args.head is not None) == restore_vm,
+              "Supply --ledger and --head only for VM restore")
         if args.mode == VM:
             cfg.update(vm_idle=args.vm_idle, assets=str(args.assets.resolve(strict=True)), cap=args.cap, template="summary-v1")
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
@@ -378,6 +406,7 @@ def main():
         return diagnostics(home, json.loads((home / "cell.json").read_bytes()), args.action == "health")
     with exclusive(home):
         cfg = json.loads((home / "cell.json").read_bytes())
+        upgrade.recover(home, cfg)
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
             operate(home, cfg, args, Path(tmp))
     if args.action == "uninstall":
