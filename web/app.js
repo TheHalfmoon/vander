@@ -1,0 +1,235 @@
+'use strict'
+const el = id => document.getElementById(id)
+const segment = encodeURIComponent
+let ar=false, token='', task='', selected=null, busy=false
+const t=(en,arabic)=>ar?arabic:en
+const usd=n=>'$'+(n/1e6).toFixed(6)
+const boxUrl=()=>'/sandboxes/'+segment(selected.id)
+const set=(id,value)=>{el(id).textContent=value}
+function status(message,error=false) {
+  set('status',message)
+  el('status').classList.toggle('error',error)
+}
+function route(){
+  const page=['console','docs'].includes(location.hash.slice(1))?location.hash.slice(1):'home'
+  for(const section of document.querySelectorAll('main>section')) section.hidden=section.id!==page
+  for(const a of document.querySelectorAll('nav a')){
+    if(a.hash==='#'+page) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
+  window.scrollTo(0,0)
+}
+addEventListener('hashchange',route)
+el('language').onclick=()=>{
+  ar=!ar
+  document.documentElement.lang=t('en','ar')
+  document.documentElement.dir=t('ltr','rtl')
+  el('language').lang=t('ar','en')
+  set('language',t('العربية','English'))
+  for(const node of document.querySelectorAll('[data-ar]')){
+    node.dataset.en??=node.textContent
+    node.textContent=t(node.dataset.en,node.dataset.ar)
+  }
+  status(token?t('Connected','متصل'):t('Connect a scoped key to begin.','اربط مفتاح المهمة للبدء.'))
+  if(token&&!busy) perform(refresh)
+}
+function reset(){
+  token=''
+  task=''
+  selected=null
+  el('access').open=true
+  el('workspace').hidden=true
+  el('selected').hidden=true
+  for(const id of ['key','owner','keyid']) el(id).value=''
+  for(const id of ['log','list','active','output','invoice','usage','box','available','held','spent']) set(id,'')
+  el('save').reset()
+  el('run').reset()
+}
+el('clear').onclick=()=>location.reload()
+addEventListener('pagehide',reset)
+async function perform(action){
+  if(busy) return
+  busy=true
+  el('controls').disabled=true
+  el('language').disabled=true
+  status(t('Working…','جارٍ التنفيذ…'))
+  try{
+    await action()
+    status(t('Done','تم'))
+  } catch(error){
+    status(t('Request failed. ','تعذر تنفيذ الطلب. ')+(error.publicMessage||t('Check your local server and refresh.','تحقق من الخادم المحلي وحدّث الصفحة.')),true)
+  } finally{
+    busy=false
+    el('controls').disabled=false
+    el('language').disabled=false
+  }
+}
+function fail(message){
+  const e=new Error()
+  e.publicMessage=message
+  throw e
+}
+async function api(path,method='GET',body,auth=token,revision=null){
+  if(!auth) fail(t('Enter a token.','أدخل رمز الوصول.'))
+  const headers={Authorization:'Bearer '+auth}
+  if(method!=='GET') headers['Idempotency-Key']=crypto.randomUUID()
+  if(revision!==null) headers['If-Match']='"'+revision+'"'
+  if(body) headers['Content-Type']='application/json'
+  const response=await fetch('/v1'+path,{method,headers,body:JSON.stringify(body),
+    cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!response.ok){
+    const err=await response.json().catch(()=>({}))
+    fail([response.status,err.code,err.request_id].filter(Boolean).join(' · '))
+  }
+  if(response.status===204) return
+  if(path.includes('/events?')) return response
+  return response.json()
+}
+async function settle(op){
+  const deadline=Date.now()+30000
+  while(op.status==='pending'){
+    if(Date.now()>deadline) fail(t('Still pending. Refresh before retrying.','العملية معلّقة. حدّث الصفحة قبل المحاولة.'))
+    await new Promise(r=>setTimeout(r,300))
+    op=await api('/operations/'+segment(op.id))
+  }
+  if(op.status!=='succeeded') fail(t('Operation failed','فشلت العملية'))
+  return op.resource
+}
+function log(message){
+  const row=document.createElement('li')
+  row.textContent=new Date().toLocaleTimeString()+' · '+message
+  el('log').prepend(row)
+  if(el('log').childElementCount>50) el('log').lastChild.remove()
+}
+async function refresh(){
+  el('invoice').hidden=true
+  const [balance,inventory]=await Promise.all([api('/balance'),api('/sandboxes')])
+  set('active',task+' · '+usd(balance.cap_u))
+  for(const name of ['available','spent','held']) set(name,usd(balance[name+'_u']))
+  const entries=inventory.items
+  set('list',entries.length?'':t('No sandboxes for this task yet.','لا توجد بيئات لهذه المهمة.'))
+  const id=selected?.id
+  selected=null
+  el('selected').hidden=true
+  for(const item of entries){
+    const b=document.createElement('button')
+    b.type='button'
+    b.textContent=item.state+' · '+item.id
+    b.setAttribute('aria-pressed',String(item.id===id))
+    b.onclick=()=>perform(async()=>{
+      if(item.id!==selected?.id) {
+        set('output','')
+        el('save').reset()
+        el('run').reset()
+      }
+      selected=item
+      await refresh()
+      el('selected').scrollIntoView({block:'nearest'})
+    })
+    el('list').append(b)
+  }
+  if(entries.some(item=>item.id===id)){
+    const path='/sandboxes/'+segment(id)
+    const [box,usage]=await Promise.all([api(path),api(path+'/usage')])
+    if(box.id!==id) fail(t('Sandbox mismatch','بيئة غير مطابقة'))
+    selected=box
+    set('box',box.state+' · '+box.id)
+    set('usage',JSON.stringify(usage,null,2))
+    el('editor').hidden=box.state!=='READY'
+    el('pause').hidden=box.state!=='READY'
+    el('resume').hidden=box.state!=='PAUSED'
+    el('stop').hidden=['TERMINATED','PURGED'].includes(box.state)
+    el('selected').hidden=false
+  }
+  el('workspace').hidden=false
+}
+async function connect(scoped,id=''){
+  const name=el('task').value.trim()
+  reset()
+  task=name
+  token=scoped
+  el('keyid').value=id
+  await refresh()
+  el('access').open=false
+  log(t('Connected','تم الاتصال'))
+}
+function form(id,handler){
+  el(id).onsubmit=event=>{event.preventDefault();perform(handler)}
+}
+form('connect',()=>connect(el('key').value.trim()))
+form('issue',async()=>{
+  const owner=el('owner').value.trim()
+  el('owner').value=''
+  const key=await api('/keys','POST',{project:el('project').value.trim(),task:el('task').value.trim(),
+    scopes:['run','files','read','stop'],ttl_s:3600},owner)
+  await connect(key.token,key.id)
+})
+form('revoke',async()=>{
+  const owner=el('owner').value.trim()
+  el('owner').value=''
+  await api('/keys/'+segment(el('keyid').value.trim()),'DELETE',undefined,owner)
+  reset()
+})
+form('create',async()=>{
+  const op=await api('/sandboxes','POST',{task,template:el('template').value,
+    budget_u:Number(el('cap').value),ttl_s:Number(el('ttl').value)})
+  selected={id:await settle(op)}
+  set('output','')
+  el('save').reset()
+  el('run').reset()
+  log(t('Created ','تم إنشاء ')+selected.id)
+  await refresh()
+})
+el('refresh').onclick=()=>perform(refresh)
+async function edit(path,method='POST',data){
+  return api(boxUrl()+path,method,data,token,selected.revision)
+}
+for(const action of ['pause','resume','stop']){
+  el(action).onclick=()=>perform(async()=>{
+    if(action==='stop'&&!confirm(t('Terminate this sandbox?','هل تريد إنهاء هذه البيئة؟'))) return
+    await settle(action==='stop'?await api(boxUrl(),'DELETE'):await edit('/'+action))
+    log(el(action).textContent+' · '+selected.id)
+    await refresh()
+  })
+}
+form('save',async()=>{
+  await settle(await edit('/files','PUT',{path:el('path').value,text:el('contents').value}))
+  log(t('File saved','تم حفظ الملف'))
+  await refresh()
+})
+el('load').onclick=()=>perform(async()=>{
+  const file=await api(boxUrl()+'/files?path='+segment(el('path').value))
+  el('contents').value=file.text
+})
+form('run',async()=>{
+  set('output','')
+  const argv=el('command').value.trim().split(/\s+/)
+  const op=await edit('/commands','POST',{argv,timeout_s:10})
+  const events=await api('/operations/'+segment(op.id)+'/events?after=0')
+  let buffer='', terminal=false, seq=0
+  for await(const chunk of events.body.pipeThrough(new TextDecoderStream())){
+    buffer+=chunk
+    if(buffer.length>1048576) throw new Error()
+    const lines=buffer.split('\n')
+    buffer=lines.pop()
+    for(const line of lines){
+      if(!line.startsWith('data:')) continue
+      const frame=JSON.parse(line.slice(5))
+      if(frame.seq!==++seq||terminal) throw new Error()
+      terminal=['exit','timeout','cancelled'].includes(frame.channel)
+      el('output').append(document.createTextNode(terminal?'\n'+frame.channel+' '+(frame.exit_code??''):frame.data))
+      if(el('output').textContent.length>1048576) throw new Error()
+    }
+  }
+  if(!terminal) fail(t('Incomplete output','مخرجات غير مكتملة'))
+  await settle(op)
+  log(t('Command finished','اكتمل الأمر'))
+  await refresh()
+})
+el('receipt').onclick=()=>perform(async()=>{
+  const bill=await api('/tasks/'+segment(task)+'/receipt')
+  set('invoice',JSON.stringify(bill,null,2))
+  el('invoice').hidden=false
+})
+status('Connect a scoped key to begin.')
+route()

@@ -1,0 +1,75 @@
+"""Run against a new loopback test DB only. Requires Playwright and local Edge."""
+import os
+from playwright.sync_api import sync_playwright, expect
+
+def main():
+    owner = os.environ["VANDER_OWNER"]
+    port = int(os.environ.get("VANDER_TEST_PORT", "8787"))
+    origin = f"http://127.0.0.1:{port}"
+    with sync_playwright() as engine:
+        browser = engine.chromium.launch(channel=os.getenv("VANDER_BROWSER", "msedge"), headless=True)
+        page = browser.new_page(viewport={"width":1280,"height":850})
+        page.set_default_timeout(6000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
+        find = page.locator
+
+        def fit():
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+        def click(css):
+            find(css).click()
+            expect(find("#status")).to_have_text("Done", timeout=7000)
+
+        page.goto(origin)
+        expect(find("#home")).to_be_visible()
+        fit()
+        find("nav a[href='#docs']").click()
+        page.set_viewport_size({"width":360, "height":800})
+        find("#language").click()
+        expect(find("html")).to_have_attribute("dir","rtl")
+        fit()
+        find("nav a[href='#console']").click()
+        fit()
+        find("#language").click()
+        find("#owner").fill("synthetic-invalid")
+        find("#issue button").click()
+        expect(find("#status")).to_have_class("error")
+        find("#owner").fill(owner)
+        click("#issue button")
+        assert not find("#owner").input_value()
+        assert not page.evaluate("localStorage.length + sessionStorage.length")
+        expect(find("#workspace")).to_be_visible()
+        click("#create button")
+        expect(find("#box")).to_contain_text("READY")
+        fit()
+        click("#save button:first-of-type")
+        find("#contents").fill("new")
+        click("#load")
+        expect(find("#contents")).to_have_value("print('ok')")
+        click("#run button")
+        expect(find("#output")).to_contain_text("hello")
+        click("#pause")
+        expect(find("#box")).to_contain_text("PAUSED")
+        click("#resume")
+        click("#stop")
+        expect(find("#box")).to_contain_text("TERMINATED")
+        click("#receipt")
+        expect(find("#invoice")).to_contain_text("net_u")
+        find("#language").click()
+        expect(find("#controls")).to_be_enabled()
+        fit()
+        find("#language").click()
+        expect(find("#controls")).to_be_enabled()
+        find("#access summary").click()
+        find("#owner").fill(owner)
+        click("#revoke button")
+        expect(find("#workspace")).to_be_hidden()
+        assert not errors, errors
+        browser.close()
+    print("PASS console · RTL, auth, files, command, pause/resume, terminate, receipt and revoke")
+
+if __name__=="__main__":
+    main()

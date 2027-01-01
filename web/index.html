@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Vander · Developer lab</title>
+<link rel="stylesheet" href="/web/style.css">
+<script defer src="/web/app.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="word" href="#home" aria-label="Vander"><svg width="33" height="32" viewBox="0 0 33 32" aria-hidden="true"><path d="M0 2h9l8 16 8-16h8L18 31h-3z"/><path d="M13 2h8l-4 8z"/></svg>vander</a>
+<a href="#docs" data-ar="الدليل">Docs</a><a href="#console" data-ar="لوحة التحكم">Console</a><button id="language" lang="ar">العربية</button>
+</nav></header>
+<main>
+<section id="home">
+<div class="hero">
+<div><div class="tag" data-ar="مختبر محلي / محاكاة">LOCAL LAB / SIMULATOR</div>
+<h1 data-ar="حدّد ميزانية لكل مهمة.">Give every task a budget.</h1>
+<p class="lead" data-ar="جرّب دورة حياة بيئة الوكيل وتابع الرصيد من الحجز إلى الإيصال. يحاكي المختبر أوامر محددة دون تشغيل شيفرة حقيقية أو تحصيل أموال.">Try the agent sandbox lifecycle and follow credit from reservation to receipt. This lab simulates selected commands without running arbitrary code or collecting payments.</p>
+<div class="row"><a class="primary" href="#console" data-ar="افتح لوحة التحكم">Open console</a><a class="ghost" href="#docs" data-ar="دليل البدء">Quickstart</a></div></div>
+<figure>
+<svg viewBox="0 0 480 332" role="img" aria-labelledby="drawing">
+<title id="drawing" data-ar="طبقات تمثل حالة البيئة والذاكرة والرصيد">Layers of sandbox state, memory and credit</title>
+<defs>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#377162"/></pattern>
+<pattern id="grid" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 15 30 0 60 15 30 30z" fill="none" stroke="#1d644f" stroke-width=".7"/></pattern>
+<g id="slice"><path d="M80 99v20l160 80 160-80V99" fill="#229574" stroke="#b8ffbf"/><path d="M240 199v-20l160-80v20z" fill="#115145"/><path d="M80 99 240 19 400 99 240 179z" fill="currentColor" stroke="#b8ffbf"/><path d="M80 99 240 19 400 99 240 179z" fill="url(#grid)"/><path d="M100 119l36 18" stroke="#d7ff9c" stroke-width="5" stroke-dasharray="2 4"/></g>
+</defs>
+<rect width="480" height="332" fill="url(#dots)"/>
+<path d="M80 99v130m320-130v130M240 19v293" stroke="#c5ffab" stroke-dasharray="3 5"/>
+<use href="#slice" y="114" color="#115145"/><use href="#slice" y="57" color="#20946f"/><use href="#slice" color="#c8ff98"/>
+<path d="M158 84l34-17 56 37 34-47 33 17-63 65z" fill="#06392e"/>
+</svg><figcaption dir="ltr"><span>01 / python-v1</span><span>SIM</span></figcaption>
+</figure></div>
+<div class="three">
+<article><small>01</small><h2 data-ar="مفتاح محدد النطاق">Scope a key</h2><p data-ar="أصدر مفتاحاً لمهمة واحدة. لا نحفظ بيانات الدخول في المتصفح بعد إعادة التحميل.">Issue a key for a single task. Reload to clear credentials from this page.</p></article>
+<article><small>02</small><h2 data-ar="حد الإنفاق">Set a ceiling</h2><p data-ar="حدّد ميزانية وعمر البيئة قبل إنشائها. يشمل العمر فترة التعليق.">Choose a budget and lifetime before creation. The lifetime includes time spent paused.</p></article>
+<article><small>03</small><h2 data-ar="تتبّع التكلفة">Trace the cost</h2><p data-ar="تابع الرصيد المحجوز والمستهلك. أنهِ جميع البيئات لمراجعة الإيصال النهائي.">Inspect held and spent credit. Terminate all attempts to review the final task receipt.</p></article>
+</div>
+</section>
+<section hidden id="docs">
+<div class="tag" data-ar="دليل المطور">DEVELOPER GUIDE</div><h1 data-ar="أول مهمة محلية">Your first local task</h1>
+<div class="pair"><article><h2 data-ar="البدء السريع">Quickstart</h2>
+<ol>
+<li data-ar="استخدم الخادم المحلي فقط. اختر المشروع والمهمة المُعدّين مسبقاً. أدخل رمز المالك لإصدار مفتاح أو استخدم مفتاح مهمة موجوداً.">Use the local server only. Choose an existing project and task. Enter the owner token to issue a key or use an existing scoped key.</li>
+<li data-ar="أنشئ بيئة ضمن الميزانية. الدولار يساوي مليون وحدة. مثلاً ٥٠٠٠٠ وحدة تساوي ٠٫٠٥ دولار.">Create a sandbox within your task ceiling. 1 USD = 1,000,000 µUSD. A limit of 50,000 µUSD equals $0.05.</li>
+<li data-ar="احفظ ملف المثال ثم شغّل أمر بايثون أدناه. يدعم المختبر المحاكاة فقط. لا تستخدم أسراراً أو بيانات عملاء.">Save the example file and run the Python command below. Simulation only. Never enter secrets or customer data.</li>
+<li data-ar="علّق البيئة ثم استأنفها وأنهِها. راجع الإيصال ثم ألغِ المفتاح. مسح الجلسة لا يوقف البيئات.">Pause, resume and terminate. Read the receipt and revoke the key. Clearing this page does not stop sandboxes.</li>
+</ol>
+<a class="primary" href="#console" data-ar="افتح لوحة التحكم">Open console</a></article>
+<article><h2 data-ar="أمثلة للأوامر">Example commands</h2>
+<pre>echo hello
+pwd
+cat hello.py
+python hello.py</pre>
+<h2 data-ar="مرجع الواجهة">API reference</h2>
+<p data-ar="استخدم رمز المهمة مع ترويسة التفويض. لكل تعديل مفتاح فريد. أرسل رقم الإصدار بين علامتي اقتباس عند تعديل البيئة.">Use the task bearer token. Send a unique key per mutation and the quoted current revision for sandbox edits.</p>
+<pre>POST /v1/sandboxes
+Authorization: Bearer &lt;task-key&gt;
+Idempotency-Key: &lt;unique-id&gt;
+Content-Type: application/json
+
+{"task":"demo-task",
+ "template":"python-v1",
+ "budget_u":50000,
+ "ttl_s":600}</pre>
+<details><summary data-ar="مسارات لوحة التحكم">Console endpoints</summary><pre>POST   /v1/keys
+DELETE /v1/keys/{key}
+GET    /v1/balance
+GET    /v1/sandboxes
+GET    /v1/sandboxes/{id}
+PUT    /v1/sandboxes/{id}/files
+GET    /v1/sandboxes/{id}/files?path=hello.py
+POST   /v1/sandboxes/{id}/commands
+GET    /v1/operations/{op}
+GET    /v1/operations/{op}/events?after=0
+POST   /v1/sandboxes/{id}/pause
+POST   /v1/sandboxes/{id}/resume
+GET    /v1/sandboxes/{id}/usage
+DELETE /v1/sandboxes/{id}
+GET    /v1/tasks/{task}/receipt</pre></details></article></div>
+</section>
+<section hidden id="console">
+<div class="tag" data-ar="محاكاة محلية / دون تحصيل">LOCAL SIMULATION / NO PAYMENTS</div>
+<h1 data-ar="لوحة التحكم">Console</h1>
+<div class="row"><p id="status" role="status" aria-live="polite"></p><button id="clear" data-ar="مسح الجلسة">Clear session</button></div>
+<fieldset id="controls">
+<details id="access" open><summary data-ar="الإعدادات ومفاتيح الوصول">Settings and API keys</summary>
+<div class="pair">
+<form id="connect"><label><span data-ar="المهمة">Task</span><input id="task" required value="demo-task"></label>
+<label><span data-ar="مفتاح المهمة">Scoped key</span><input type="password" required id="key" autocomplete="off"></label>
+<button class="primary" data-ar="اتصال">Connect</button></form>
+<form id="issue"><label><span data-ar="المشروع">Project</span><input required id="project" value="demo"></label>
+<label><span data-ar="رمز المالك للإصدار أو الإلغاء">Owner token to issue or revoke</span><input required type="password" id="owner" autocomplete="off"></label>
+<button data-ar="إصدار وربط مفتاح لساعة">Issue and connect for 1 hour</button></form>
+</div><form id="revoke" class="row"><label><span data-ar="معرّف المفتاح للإلغاء">Key ID to revoke</span><input id="keyid" required></label><button class="danger" data-ar="إلغاء المفتاح">Revoke key</button></form>
+</details>
+<div hidden id="workspace">
+<div class="row"><h2 id="active"></h2><button id="refresh" data-ar="تحديث">Refresh</button></div>
+<div class="three" id="balance"><article><span data-ar="المتاح">Available</span><strong id="available"></strong></article><article><span data-ar="المحجوز">Held</span><strong id="held"></strong></article><article><span data-ar="المستهلك">Spent</span><strong id="spent"></strong></article></div>
+<div class="pair">
+<article><h2 data-ar="إنشاء بيئة">New sandbox</h2>
+<form id="create">
+<label><span data-ar="القالب">Template</span><select id="template"><option>python-v1</option></select></label>
+<label><span data-ar="حد الإنفاق بالميكرو دولار">Ceiling (µUSD)</span><input id="cap" type="number" required min="140" max="1000000" value="50000"></label>
+<label><span data-ar="عمر البيئة بالثواني">Lifetime (seconds)</span><input id="ttl" required type="number" min="30" max="3600" value="600"></label>
+<button class="primary" data-ar="إنشاء">Create sandbox</button></form></article>
+<article><h2 data-ar="بيئات المهمة">Task sandboxes</h2><div id="list"></div></article></div>
+<article id="selected" hidden><div class="row"><h2 id="box"></h2><button id="pause" data-ar="تعليق">Pause</button><button id="resume" data-ar="استئناف">Resume</button><button id="stop" class="danger" data-ar="إنهاء">Terminate</button></div>
+<pre id="usage"></pre>
+<div class="pair" id="editor"><form id="save">
+<label><span data-ar="مسار الملف">File path</span><input id="path" required value="hello.py"></label>
+<label><span data-ar="محتوى الملف">File contents</span><textarea id="contents" maxlength="65536">print('ok')</textarea></label>
+<button data-ar="حفظ">Save</button> <button type="button" id="load" data-ar="قراءة">Read file</button></form>
+<form id="run"><label><span data-ar="أمر محاكاة">Simulated command</span><input id="command" required value="echo hello"></label><button class="primary" data-ar="تشغيل">Run</button>
+<pre role="log" id="output"></pre></form></div>
+</article>
+<article><div class="row"><h2 data-ar="الفوترة والسجل">Billing and activity</h2><button id="receipt" data-ar="إيصال المهمة">Task receipt</button></div><pre id="invoice" hidden></pre><ol id="log"></ol></article>
+</div>
+</fieldset>
+</section>
+</main>
+<footer><span>Vander</span><span data-ar="للتطوير المحلي فقط">Local development only</span></footer>
+</body></html>
