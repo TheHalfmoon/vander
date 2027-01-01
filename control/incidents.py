@@ -107,6 +107,23 @@ def _verify(vm, db, session):
     return v["scope"], proof, gross
 
 
+def _balances(vm, db):
+    # Dedicated development ledger. Other live sessions may still hold funds.
+    totals = {}
+    for row in db.execute("""SELECT m.*,b.task,t.org,t.project,t.agent FROM movements m
+                             JOIN boxes b ON b.id=m.box JOIN tasks t ON t.id=b.task"""):
+        period = "period/" + row["org"] + "/"
+        for key in ("box/"+row["box"], "task/"+row["task"], "project/"+row["project"],
+                    "agent/"+row["agent"], "org/"+row["org"], "wallet/"+row["org"],
+                    period+row["day"], period+row["day"][:7]):
+            held, spent = totals.get(key, (0, 0))
+            totals[key] = held + row["delta_hold"], spent + row["delta_spent"]
+    for row in db.execute("SELECT id,held,spent FROM budgets"):
+        need(totals.pop(row["id"], (0, 0)) == (row["held"], row["spent"]),
+             409, "ACCOUNTING_MISMATCH")
+    need(not totals, 409, "ACCOUNTING_MISMATCH")
+
+
 def confirm(vm, token, case):
     """Retry after sweep if pending. Never release funds or infer a stop from elapsed time."""
     _authorize(vm, token)
@@ -117,6 +134,7 @@ def confirm(vm, token, case):
             scope, proof, gross = _verify(vm, db, session)
             db.execute("""UPDATE incident_sessions SET scope=?,proof=?,gross_u=?
                 WHERE incident=? AND box=?""", (scope, proof, gross, case, session["box"]))
+        _balances(vm, db)
         if row["state"] == "suspended":
             _transition(vm, db, case, "confirmed")
 

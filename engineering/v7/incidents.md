@@ -39,3 +39,5 @@ VANDER_CELL_ASSETS=../dev-assets python3 -B -m unittest -v control.test_incident
 ```
 
 All three tests passed on Ubuntu WSL with KVM enabled. They exercised a live stop, missing guardian verification and restart recovery, a damaged receipt, inconsistent budget state, unauthorized actions, blocked replay and key replacement, overlapping cases, dynamic organization membership, and successful fresh launch after appeal. Without provisioned assets the two live tests skip.
+
+Review remediation compares every shared and per-box held and spent total against all committed movements in the same development transaction. The full scan is suitable for this small private ledger only. Wallet, organization and task residuals now block confirmation. All 14 stream, gateway and incident tests passed after correction in 30.641 seconds. Independent review predates the correction.

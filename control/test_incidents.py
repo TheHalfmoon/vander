@@ -98,6 +98,13 @@ class Incidents(unittest.TestCase):
             ops.confirm(vm, owner, case)
         with vm.tx() as db:
             db.execute("UPDATE budgets SET held=0 WHERE id=?", ("box/"+bid,))
+        for key in ("wallet/demo-org", "task/demo-task", "org/demo-org"):
+            with vm.tx() as db:
+                db.execute("UPDATE budgets SET held=held+1 WHERE id=?", (key,))
+            with self.assertRaisesRegex(Problem, "ACCOUNTING_MISMATCH"):
+                ops.confirm(vm, owner, case)
+            with vm.tx() as db:
+                db.execute("UPDATE budgets SET held=held-1 WHERE id=?", (key,))
         ops.confirm(vm, owner, case)
         ops.confirm(vm, owner, case)
         proof, = ops.inspect(vm, owner, case)["sessions"]
