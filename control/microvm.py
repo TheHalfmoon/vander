@@ -171,6 +171,9 @@ class MicroVM(Service):
                 for action in ('DELETE','UPDATE'):
                     db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
                 self.initialize_profile(db)
+                # Earlier cells retained completed transcripts until the time limit.
+                db.execute("""UPDATE operations SET frames=NULL WHERE action='terminal'
+                    AND frames IS NOT NULL AND box IN (SELECT id FROM boxes WHERE state='TERMINATED')""")
                 for b in db.execute("SELECT * FROM boxes WHERE state!='TERMINATED'").fetchall():
                     self.recover(db,b)
             from lab.cell import Template

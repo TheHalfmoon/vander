@@ -153,20 +153,29 @@ try:
                     raise RuntimeError("write isolation")
             finally:
                 user.stop(child)
-            if not user.system().get("live_terminal"):
-                raise RuntimeError("guest input unavailable")
-            op = user.start(parent, ["pty-demo","live"], 8)
-            stream = user.events(op["id"])
-            if next(stream)["data"].strip() != "tty ready" or user.poll(op["id"])["status"] != "pending":
-                raise RuntimeError("no output before completion")
-            stream.close()
-            user.terminal(op["id"],rows=31,cols=110)
-            for command in ("sum","count","quit"):
-                user.terminal(op["id"],input=command)
-            frames = list(user.events(op["id"],after=1))
-            if ([f["data"].strip() for f in frames] != ["size 31x110","21","3","bye",""]
-                    or frames[-1]["exit_code"] != 0 or summary(user,parent) != first):
-                raise RuntimeError("guest terminal continuity")
+        if not user.system().get("live_terminal"):
+            raise RuntimeError("guest input unavailable")
+        op = user.start(parent, ["pty-demo","live"], 8)
+        stream = user.events(op["id"])
+        if next(stream)["data"].strip() != "tty ready" or user.poll(op["id"])["status"] != "pending":
+            raise RuntimeError("no output before completion")
+        stream.close()
+        user.terminal(op["id"],rows=31,cols=110)
+        for command in ("sum","count","quit"):
+            user.terminal(op["id"],input=command)
+        frames = list(user.events(op["id"],after=1))
+        if ([f["data"].strip() for f in frames] != ["size 31x110","21","3","bye",""]
+                or frames[-1]["exit_code"] != 0 or summary(user,parent) != first):
+            raise RuntimeError("guest terminal continuity")
+    if restoring and not returned:
+        from vander import APIError
+        try:
+            list(user.events(op["id"]))
+        except APIError as error:
+            if error.status != 410:
+                raise
+        else:
+            raise RuntimeError("terminal survived stop")
     receipt = user.receipt("trial")
     proof = admin.request("GET","/tasks/trial/statement")
     if (verify(proof,"trial",bytes.fromhex(os.environ['SIGNING'])) != receipt['net_u']
@@ -226,6 +235,10 @@ finally:
     manage.check(before["sequence"] == 2 and (setup_only or before["vm_samples"] > 0), "journey missing")
     serve("restored", "release.zip")
     cli("drain", "restored")
+    if not setup_only:
+        with closing(sqlite3.connect(root / "restored/data.db")) as db:
+            count, retained = db.execute("SELECT count(*),count(frames) FROM operations WHERE action='terminal'").fetchone()
+            manage.check(count == 2 and retained == 0, "retained terminal history")
     final = json.loads(cli("diagnose", "restored"))
     manage.check(final["sandboxes"].get("TERMINATED", 0) ==
                  before["sandboxes"].get("TERMINATED", 0) + int(not setup_only), "restored admission")
