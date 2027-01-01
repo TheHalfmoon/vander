@@ -66,6 +66,16 @@ def exercise(root, assets, package, setup_only, desktop=False, predecessor=None,
                 raw += b"# drift"
             target.writestr(entry, raw)
     cli("sign", "drift.zip", "drift.json", "private", "2")
+    omissions = [name for name in manage.ORIGINS
+                 if name.startswith("supply/notice-") or name.endswith("-proof.json")]
+    manage.check(len(omissions) == 10, "publication inventory changed")
+    with zipfile.ZipFile(root / "release.zip") as source:
+        for i, omitted in enumerate(omissions):
+            with zipfile.ZipFile(root / f"missing{i}.zip", "w") as target:
+                for entry in source.infolist():
+                    if entry.filename != omitted:
+                        target.writestr(entry.filename, source.read(entry))
+            cli("sign", f"missing{i}.zip", f"missing{i}.json", "private", "2")
     (root / "private").unlink()
     setup = ["public", "--workers", "2", "--slots", "3", "--seconds", "8", "--port", port, "--mode", "firecracker-dev", "--assets", str(assets)]
     cli("setup", "node", "previous.zip", "1.json", *setup)
@@ -220,6 +230,9 @@ finally:
         manage.check(digests("node/data.db") == previous, "erasure failed")
     cli("upgrade", "node", "drift.zip", "drift.json", reject=True)
     manage.check(json.loads((root / "node/cell.json").read_text()) == installed, "drift changed active release")
+    for i in range(len(omissions)):
+        cli("upgrade", "node", f"missing{i}.zip", f"missing{i}.json", reject=True)
+        manage.check(json.loads(config.read_text()) == installed, "incomplete upgrade changed release")
     cli("upgrade", "node", "release.zip", "2.json")
     cli("rollback", "node", reject=True)
     cli("upgrade", "node", "previous.zip", "1.json", reject=True)
@@ -260,7 +273,7 @@ finally:
     for home in ("node", "restored"):
         cli("uninstall", home, "--delete-data")
         manage.check(not (root / home).exists(), "uninstall incomplete")
-    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
+    print(json.dumps(dict(package_sha256=manage.checksum(package), previous_sha256=installed["active"]["sha"], rejected_omissions=len(omissions), external_predecessor=predecessor is not None, rollback_admission=not setup_only, guest_exercised=not setup_only, desktop=desktop,
                           samples=before["vm_samples"], net_u=before["net_u"], restored=True, removed=True, signed_return=True, guest_pty=not setup_only, sandbox_states=final["sandboxes"])))
 
 
