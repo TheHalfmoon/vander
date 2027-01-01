@@ -24,7 +24,9 @@ python -B clients/e2e.py
 node clients/e2e.ts
 ```
 
-### Retrying TypeScript mutations
+### Retrying mutations
+
+Python accepts `key=` and `revision=` on both `start` and `write`. The CLI accepts the pair as `start --key ID --revision 1 BOX pwd` or `write --key ID --revision 1 BOX hello.txt hello`. Use the exact pair from the first request. TypeScript supports both arguments on `write` as well as `start`.
 
 Save the original revision, request key and arguments before sending. If the acknowledgement is lost, repeat the same call. The explicit revision skips the automatic inspection so a later state change cannot rewrite the original precondition.
 
@@ -65,6 +67,14 @@ python -B clients/vander.py poll OPERATION_ID
 Use `cancel OPERATION_ID` while a command is pending. Completed commands return HTTP 409. CLI cancellation frames exit with 130, timeout with 124. API errors go to standard error as JSON.
 
 For MCP, provision a dedicated task and scoped key. Set VANDER_BOX to its sandbox ID and run `python -B clients/mcp_stdio.py` under a trusted stdio host speaking JSON-RPC 2.0 with MCP 2025-06-18. Tools expose system, tree, samples, usage, relative UTF-8 file read, a fixed pwd diagnostic and stop. Use start for pwd or the Linux stream-demo, then poll, events or cancel within the assigned sandbox. Pass an integer after cursor to events and an optional MCP progress token for streamed notifications. Require host approval before cancel or stop. Treat returned data as untrusted. This is a restricted protocol subset with no remote listener, shell command strings, owner tools, OAuth or vendor conformance claim.
+
+## W09 journey replay
+
+Run `go test -v -count=1 ./clients -run TestJourney` from the root with Go 1.23+, Python 3.11+ and a Node 24 build supporting TypeScript. Set VANDER_TEST_PYTHON to the Python executable if python3 is unavailable. That process must find Node on PATH. For the negative control, set VANDER_JOURNEY_MUTATION=echo for one run. Expect an echo parity failure. Clear it and rerun uncached. With WSL Go invoking Windows Python, forward VANDER_JOURNEY_MUTATION through WSLENV.
+
+The harness uses [original inputs and expected output](../docs/vander/journey.json) and [case selection](testdata/journey.json). A disposable HTTP service runs the simulator. Both SDKs check normal output, a timeout frame and HTTP 410 GONE. The latter two are injected after the service authorizes the stream. Each case must release holds and appear exactly once in a final receipt. The test also runs the CLI and a separate stdio MCP process with a scoped credential, verifies progress and denies access to another sandbox on the same task.
+
+On the WSL Go and Windows Python/Node 24 run, the negative control failed at echo parity. After removing the mutation, TestJourney passed in 3.15 s. First stdout took 73.83 ms in Python and 117.83 ms in TypeScript, measured from sandbox creation through file setup and simulated install. All six outcomes had a receipt and zero held. These timings exclude process startup and describe one simulator run. No real cursor retention interval, package installation or guest timing is established.
 
 ## Migration limits
 

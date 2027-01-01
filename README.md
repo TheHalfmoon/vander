@@ -2,6 +2,10 @@
 
 Run the bilingual sandbox console, issue a scoped key, fork a workspace and inspect the task receipt. **Use synthetic data only.** Command responses and metering are simulations by default. No hosted service, tenant code, payments or production isolation. Keep loopback private.
 
+## Install and operate V3
+
+Start with the [signed local installer](distribution/README.md). Keep simulation, trusted Linux and the [hardware trial](supply/trial.md) separate. The [offline federation bridge](enterprise/README.md) requires a pinned issuer. The [preboot checks](edge/preboot.md) never open a public port. See PR #4 for the full source, evidence and outstanding qualification work.
+
 ## Run a real trusted workload
 
 Follow the [Linux development guide](engineering/v2.md) to run scoped commands, stream output, checkpoint files and inspect measured receipts. Use the bilingual console to switch between sandboxes, inspect files, fork a workspace and export receipts. [Firecracker qualification](supply/hardware.md) and commercial admission remain on hold.

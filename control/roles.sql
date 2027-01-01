@@ -6,7 +6,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO vander_service, vander_reports;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO vander_service;
-GRANT SELECT ON movements,postings,profile,settings,journal,samples,budgets,audit TO vander_reports;
+GRANT SELECT ON statements,movements,postings,profile,settings,journal,samples,budgets,audit TO vander_reports;
 GRANT INSERT ON movements,tasks,credentials,budgets,boxes,files,journal,operations,requests,audit,outbox,jobs,samples TO vander_service;
 GRANT UPDATE(revoked) ON credentials TO vander_service;
 GRANT UPDATE(held,spent) ON budgets TO vander_service;

@@ -90,6 +90,11 @@ class Commands(unittest.TestCase):
         for scope in ('task/'+self.task,'box/'+bid):
             with self.assertRaisesRegex(Problem,'IMMUTABLE_CAP'):
                 limit(self.s,scope,220)
+        from .evidence import archive,history
+        secret=uid().encode()
+        original=archive(self.s,self.task,secret)
+        self.assertEqual(original['net_u'],61)
+        self.assertEqual(original,archive(self.s,self.task,secret))
         changed=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(changed,first)
         with self.s.tx() as db:
@@ -98,6 +103,12 @@ class Commands(unittest.TestCase):
         receipt=self.get('tasks/'+self.task+'/receipt')
         self.assertEqual(receipt['receipt_version'],changed['receipt_version']+1)
         self.assertEqual(receipt['net_u'],41)
+        correction=archive(self.s,self.task,secret)
+        self.assertEqual(correction['credits_u'],20)
+        self.assertFalse(correction['collectible'])
+        self.assertEqual(history(self.s,self.task,original['version'],secret)['data']['receipt'],first)
+        with self.assertRaisesRegex(Problem,'SIGNATURE'):
+            history(self.s,self.task,correction['version'],uid().encode())
         with self.s.tx() as db:
             sums=db.execute("SELECT account,sum(amount) n FROM postings WHERE box=? GROUP BY account",(bid,)).fetchall()
             self.assertEqual({x['account']:int(x['n']) for x in sums},{'prepaid':-41,'usage':41})

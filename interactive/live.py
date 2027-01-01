@@ -1,11 +1,10 @@
 """Single-user local Edge viewer for a fixed offline form."""
 import os
+import json
 import re
 import secrets
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-
-from playwright.sync_api import sync_playwright
 
 from .session import Session
 
@@ -31,6 +30,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")
+        if self.path == "/join" and status == 200:
+            self.send_header("X-Session-Scopes", " ".join(sorted(self.server.gate.consent)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; "
@@ -60,19 +61,30 @@ class Handler(BaseHTTPRequestHandler):
         gate = self.server.gate
         args = ("lab", "viewer", token)
         try:
-            if self.path in ("/invite", "/control", "/revoke"):
+            if self.path in ("/invite", "/control", "/review", "/revoke", "/audit"):
                 if not secrets.compare_digest(self.server.owner, token):
                     raise PermissionError()
                 if self.path == "/revoke":
                     gate.revoke("lab", "owner")
                     return self.reply(204)
-                scopes = ["input"] if self.path == "/control" else []
+                if self.path == "/audit":
+                    report = gate.report("lab", "owner")
+                    return self.reply(200, json.dumps(report).encode(), "application/json")
+                scopes = {"/control": ["input"], "/review": ["capture", "record"], "/invite": []}[self.path]
                 grant = gate.invite("lab", "owner", "viewer", scopes=scopes)
                 return self.reply(200, grant.encode())
             if self.path == "/join":
                 return self.reply(200, gate.exchange(*args).encode())
-            if self.path == "/frame":
-                png = gate.frame(*args, self.server.page.screenshot)
+            if self.path in ("/record", "/pause"):
+                gate.set_recording(*args, self.path == "/record")
+                return self.reply(204)
+            if self.path == "/playback":
+                frames = gate.playback(*args)
+                if not frames:
+                    return self.reply(204)
+                return self.reply(200, frames[-1], "image/png")
+            if self.path in ("/frame", "/capture"):
+                png = gate.frame(*args, self.server.page.screenshot, screenshot=self.path == "/capture")
                 return self.reply(200, png, "image/png")
             if self.path == "/input":
                 version = self.headers.get("X-Version", "")
@@ -87,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(owner, ready=print, stop=None):
+    from playwright.sync_api import sync_playwright
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", owner):
         raise ValueError("Set VANDER_SESSION_OWNER to a fresh URL-safe random secret")
     with sync_playwright() as engine, HTTPServer(("127.0.0.1", 0), Handler) as server:

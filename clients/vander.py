@@ -172,6 +172,8 @@ class Client:
             raise ValueError("Unsupported action")
         if revision is None:
             revision = self.inspect(box)["revision"]
+        if type(revision) is not int or not 1 <= revision <= 2**53 - 1:
+            raise ValueError("Invalid sandbox revision")
         op = self.request("PUT" if action == "files" else "POST",
                           f"/sandboxes/{identifier(box)}/{action}", body=body, key=key, revision=revision)
         if action not in ("fork", "preview") and op["resource"] != box:
@@ -184,22 +186,22 @@ class Client:
     def resume(self, box):
         return self.wait(self.mutate(box, "resume"))
 
-    def write(self, box, path, text):
-        return self.wait(self.mutate(box, "files", dict(path=path, text=text)))
+    def write(self, box, path, text, key=None, revision=None):
+        return self.wait(self.mutate(box, "files", dict(path=path, text=text), key, revision))
 
     def read(self, box, path):
         return self.request("GET", f"/sandboxes/{identifier(box)}/files?" + urlencode(dict(path=path)))["text"]
 
     def events(self, operation, after=0):
-        if type(after) is not int or after < 0:
+        if type(after) is not int or not 0 <= after <= 2**53 - 1:
             raise ValueError("Invalid stream cursor")
         path = f"/operations/{identifier(operation)}/events?after={int(after)}"
         with self._open("GET", path) as response:
             yield from frames(response, after)
 
-    def start(self, box, argv, timeout_s=30, key=None):
+    def start(self, box, argv, timeout_s=30, key=None, revision=None):
         """Submit once and retain the operation ID for streaming, replay and cancellation."""
-        return self.mutate(box, "commands", dict(argv=list(argv), timeout_s=timeout_s), key=key)
+        return self.mutate(box, "commands", dict(argv=list(argv), timeout_s=timeout_s), key, revision)
 
     def run(self, box, argv, timeout_s=30):
         op = self.start(box, argv, timeout_s)
@@ -233,6 +235,9 @@ def main():
             cmd.add_argument("path")
         if name == "write":
             cmd.add_argument("text")
+        if name in ("write", "start"):
+            cmd.add_argument("--key", help="Original idempotency ID for replay")
+            cmd.add_argument("--revision", type=int, help="Original sandbox revision")
         if name in ("run", "start"):
             cmd.add_argument("--timeout-s", type=int, default=30)
             cmd.add_argument("argv", nargs="+")
@@ -244,6 +249,9 @@ def main():
             cmd.add_argument("--after", type=int, default=0)
     options = vars(parser.parse_args())
     action = options.pop("action")
+    if action in ("start", "write"):
+        if (options["key"] is None) != (options["revision"] is None) or options["key"] == "":
+            parser.error("Supply --key and --revision together for replay")
     result = getattr(Client(), action)(**options)
     if action in ("run", "events"):
         for event in result:

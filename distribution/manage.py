@@ -23,12 +23,12 @@ GROUPS = {
     "enterprise": "__init__.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
     "builds": "__init__.py policy.py test_policy.py",
-    "interactive": "live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
+    "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
     "commercial": "handoff.py test_handoff.py README.md adapter.py test_adapter.py",
     "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
-    "supply/firecracker": "contract.json LICENSE NOTICE",
+    "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
     "web": "index.html app.js style.css accept.py",
@@ -108,7 +108,7 @@ def validate_db(db):
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
         fixture.executescript((ROOT / "control/schema.sql").read_text("utf8"))
-        for table in ('journal','samples','audit','movements'):
+        for table in ('journal','samples','audit','movements','statements'):
             for action in ('UPDATE','DELETE'):
                 fixture.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"

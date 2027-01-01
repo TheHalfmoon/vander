@@ -164,7 +164,7 @@ class Store:
                     if sql.strip():
                         db.execute(sql.replace('CREATE VIEW IF NOT EXISTS','CREATE OR REPLACE VIEW') if pg else sql)
                 if not pg:
-                    for table in ('journal','samples','audit','movements'):
+                    for table in ('journal','samples','audit','movements','statements'):
                         for action in ('UPDATE','DELETE'):
                             db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
             yield Pg(db) if pg else db

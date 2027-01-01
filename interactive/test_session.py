@@ -26,6 +26,33 @@ class Consent(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.gate.frame(*self.args,lambda:self.fail())
 
+    def test_expired_recording(self):
+        grant = self.gate.invite("t","o","v",scopes=["record","input"],seconds=5)
+        args = ("t","v",self.gate.exchange("t","v",grant))
+        self.gate.set_recording(*args,True)
+        self.gate.frame(*args,lambda:FRAME)
+        self.now = 5
+        with self.assertRaises(PermissionError):
+            self.gate.input(*args,lambda:self.fail())
+        with self.assertRaises(PermissionError):
+            self.gate.playback(*args)
+        self.assertEqual(self.gate.report("t","o")["retained"],0)
+
+    def test_recording_interrupt_and_ring(self):
+        grant = self.gate.invite("t","o","v",scopes=["record"])
+        args = ("t","v",self.gate.exchange("t","v",grant))
+        self.gate.set_recording(*args,True)
+        def interrupted():
+            self.gate.set_recording(*args,False)
+            self.gate.set_recording(*args,True)
+            return FRAME
+        self.gate.frame(*args,interrupted)
+        self.assertEqual(self.gate.playback(*args),())
+        for _ in range(17):
+            self.gate.frame(*args,lambda:FRAME)
+        self.assertEqual(len(self.gate.playback(*args)),16)
+        self.assertEqual(self.gate.report("t","o")["dropped"],2)
+
     def test_identity_and_replay(self):
         with self.assertRaises(PermissionError):
             self.gate.exchange("t","v",self.token)

@@ -19,6 +19,10 @@ class Session:
         self.last = clock()
         self.epoch = 0
         self.audit = []
+        self.record_disabled = False
+        self.record_version = 0
+        self.dropped = 0
+        self.revoke_ns = None
         self.closed = False
         self._clear()
 
@@ -52,17 +56,30 @@ class Session:
             raise PermissionError("owner required")
 
     def revoke(self, tenant, actor, *, close=False):
+        start = time.perf_counter_ns()
         with self.lock:
             self._owner(tenant, actor)
             self.audit.append((self.last, self.epoch, "close" if close else "revoke"))
             self._clear()
             self.closed = close
+            self.revoke_ns = time.perf_counter_ns() - start
+
+    def report(self, tenant, actor):
+        with self.lock:
+            self._owner(tenant, actor)
+            return dict(epoch=self.epoch, joined=self.handle is not None,
+                        scopes=sorted(self.consent), recording=self.recording,
+                        recording_disabled=self.record_disabled, retained=len(self.frames),
+                        dropped=self.dropped, revoke_ns=self.revoke_ns,
+                        events=self.audit[-20:])
 
     def invite(self, tenant, actor, viewer, *, scopes=(), seconds=60):
         """Replace all previous grants. View only unless explicitly permitted."""
         with self.lock:
             self._owner(tenant, actor)
             rights = frozenset(scopes)
+            if "record" in rights and self.record_disabled:
+                raise PermissionError("recording disabled")
             if not viewer or not rights <= {"input", "capture", "record"}:
                 raise ValueError("invalid viewer or scope")
             if type(seconds) is not int or not 1 <= seconds <= 300:
@@ -110,9 +127,16 @@ class Session:
 
     def set_recording(self, tenant, viewer, handle, enabled):
         with self.lock:
-            self._check(tenant, viewer, handle, "record")
+            self._check(tenant, viewer, handle, "view")
             if type(enabled) is not bool:
                 raise ValueError("boolean required")
+            if "record" not in self.consent or self.record_disabled:
+                if enabled:
+                    self.audit.append((self.last, self.epoch, "record-denied"))
+                    self.record_disabled = True
+                    self._clear()
+                raise PermissionError("recording not authorized")
+            self.record_version += 1
             self.recording = enabled
             self.audit.append((self.last, self.epoch, "record" if enabled else "pause"))
 
@@ -122,12 +146,21 @@ class Session:
         with self.lock:
             self._check(tenant, viewer, handle, scope)
             recording = self.recording
+            version = self.record_version
         data = capture_png()
         with self.lock:
-            self._check(tenant, viewer, handle, scope)
+            try:
+                self._check(tenant, viewer, handle, scope)
+            except PermissionError:
+                self.dropped += 1
+                raise
             if not isinstance(data, bytes) or len(data) > 1048576 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
                 raise ValueError("bounded PNG expected")
-            if self.recording and recording:
+            if recording and version != self.record_version:
+                self.dropped += 1
+            elif self.recording and recording:
+                if len(self.frames) == 16:
+                    self.dropped += 1
                 self.frames.append(data)
                 self.frames = self.frames[-16:]
             if screenshot:

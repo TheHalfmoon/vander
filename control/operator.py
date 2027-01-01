@@ -89,6 +89,7 @@ if __name__=='__main__':
     cmd=sub.add_parser('team-key')
     for arg in ('project','member','task','request_id'):
         cmd.add_argument(arg)
+    sub.add_parser('invoice').add_argument('task')
     sub.add_parser('compact')
     sub.add_parser('drain')
     sub.add_parser('notify').add_argument('port',type=int)
@@ -102,7 +103,10 @@ if __name__=='__main__':
     prices=args.pop('prices')
     s=Service(os.environ['VANDER_DB'],os.environ['VANDER_OWNER'],prices=json.load(prices) if prices else None,
               mode=os.getenv('VANDER_BACKEND','simulation'))
-    if action=='compact':
+    if action=='invoice':
+        from .evidence import archive
+        print(json.dumps(archive(s,args['task'],os.environ['VANDER_STATEMENT_KEY'].encode())))
+    elif action=='compact':
         print(json.dumps(compact(s)))
     elif action=='assign':
         assign(s,**args)

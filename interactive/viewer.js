@@ -5,22 +5,38 @@ async function post(path, token, extra = {}) {
   if (!response.ok) throw Error('Access denied')
   return response
 }
-for (const id of ['invite', 'control', 'revoke']) {
+for (const id of ['invite', 'control', 'review', 'revoke', 'audit']) {
   el(id).onclick = async () => {
     const owner = el('owner').value
     el('owner').value = ''
     try {
       const response = await post(id, owner)
+      if(id==='audit'){
+        const info=await response.json()
+        el('report').textContent=[
+          info.joined?'Joined':'No viewer', info.recording?'Recording':'Not recording',
+          info.recording_disabled?'Recording disabled':'', info.retained+' stored',
+          info.dropped+' dropped', info.revoke_ns===null?'':'Last gate revoke '+info.revoke_ns+' ns',
+          ...info.events.map(event=>event[2])
+        ].filter(Boolean).join(' · ')
+        return
+      }
+      el('report').textContent=''
       el('grant').textContent = await response.text() || 'Revoked'
     } catch { el('grant').textContent = 'Owner access denied' }
   }
 }
-let handle = '', picture = ''
+let handle = '', picture = '', still = ''
 function clearView() {
   handle = ''
   el('frame').hidden = true
   el('frame').removeAttribute('src')
   URL.revokeObjectURL(picture)
+  URL.revokeObjectURL(still)
+  el('still').removeAttribute('src')
+  el('review-tools').hidden = el('still').hidden = true
+  el('record').disabled = false
+  el('pause').disabled = true
   el('send').disabled = true
   el('status').textContent = 'Disconnected'
 }
@@ -42,13 +58,42 @@ el('join').onclick = async () => {
   el('ticket').value = ''
   el('join').disabled = true
   try {
-    handle = await (await post('join', token)).text()
+    const response=await post('join', token)
+    handle = await response.text()
+    el('review-tools').hidden=!response.headers.get('X-Session-Scopes')?.split(' ').includes('record')
     el('status').textContent = 'Live'
     el('send').disabled = false
     poll(handle)
   } catch { el('status').textContent = 'Invitation denied' }
   finally { el('join').disabled = false }
 }
+for(const action of ['record','pause','capture','playback']){
+  el(action).onclick=async()=>{
+    const key=handle
+    try{
+      const response=await post(action,key)
+      if(key!==handle) return
+      if(action==='record'||action==='pause'){
+        el('record').disabled=action==='record'
+        el('pause').disabled=action==='pause'
+        el('status').textContent=action==='record'?'Recording':'Recording paused'
+        return
+      }
+      if(response.status===204){
+        el('status').textContent='No recorded frames'
+        return
+      }
+      const blob=await response.blob()
+      if(key!==handle) return
+      URL.revokeObjectURL(still)
+      still=URL.createObjectURL(blob)
+      el('still').src=still
+      el('still').hidden=false
+      el('status').textContent=action==='capture'?'Screenshot':'Recorded frame'
+    }catch{if(handle===key) clearView()}
+  }
+}
+addEventListener('pagehide',clearView)
 el('send').onclick = async () => {
   try {
     await post('input', handle, {'X-Version': el('version').value})

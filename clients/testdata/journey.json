@@ -1,0 +1,5 @@
+{
+  "source": "docs/vander/journey.json",
+  "cases": ["exit", "timeout", "expired"],
+  "scopedChecks": ["cli-replay", "mcp-progress", "mcp-deny"]
+}

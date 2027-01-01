@@ -106,7 +106,9 @@ export class Client {
     if(!['preview','fork'].includes(action)&&op.resource!==box)throw new Error('Resource mismatch')
     return op
   }
-  async write(box:string,path:string,text:string){return this.wait(await this.mutate(box,'files',{path,text}))}
+  async write(box:string,path:string,text:string,key?:string,originalRevision?:number){
+    return this.wait(await this.mutate(box,'files',{path,text},key,originalRevision))
+  }
   async read(box:string,path:string){
     return (await this.#json('GET','/sandboxes/'+id(box)+'/files?path='+encodeURIComponent(path))).text
   }
