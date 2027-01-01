@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
-    "": ".gitattributes README.md LICENSE NOTICE",
+    "": ".gitattributes README.md LICENSE NOTICE go.mod",
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
@@ -26,19 +26,33 @@ GROUPS = {
     "interactive": "session.ts session.test.ts live.py live_check.py viewer.js viewer.html __init__.py README.md browser_check.py session.py test_session.py",
     "migration": "README.md adapter.py test_adapter.py golden.json",
     "snapshots": "client.py README.md __init__.py store.py test_store.py",
-    "commercial": "handoff.py test_handoff.py README.md adapter.py test_adapter.py",
+    "commercial": "webhook.py test_webhook.py handoff.py test_handoff.py README.md adapter.py test_adapter.py",
     "runtime": "contract.py coordinator.py guardian.py test_coordinator.py trial.py watch.py firecracker.py guest.py qualification.py test_firecracker.py __init__.py adapter.py fleet.py host.py meter.py test_runtime.py",
     "supply/firecracker": "contract.json LICENSE NOTICE README.md",
     "supply": "trial.md update_contract.py hardware.md __init__.py components.lock.json launch-review.md origin.py origin_test.py",
     "economics": "support.py prices.py README.md cases.json optimize.py test_optimize.py",
-    "web": "index.html app.js style.css accept.py",
-    "distribution": "cell.py test_cell.py README.md manage.py test_release.py",
+    "web": "index.html app.js style.css accept.py overview.html overview.js overview.css cross_vm.py check_overview.py",
+    "distribution": "cell.py test_cell.py README.md manage.py test_release.py accept_vm.py",
+    "lab": "__init__.py account.py cell.py deadline.py guest.c initrd.py kernel.json payload.py scope.py series.py smoke.py test_account.py test_cell.py test_payload.py test_scope.py test_series.py test_smoke.py",
+    "clients/testdata": "journey.json firecracker.jsonl",
 }
+GROUPS["control"] += " admin.py test_admin.py microvm.py test_microvm.py recovery.py test_recovery.py contention.py go_fixture.py operations.go operations_test.go reserve_integration_test.go"
+GROUPS["clients"] += " firecracker.py firecracker.ts firecracker_accept.py test_firecracker.py journey.py journey.ts journey_test.go"
+GROUPS["supply"] += " dev_assets.py dev_modules.py test_dev_assets.py test_dev_modules.py"
+GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICENSE"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
 REQUIRED = {"control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
+
+
+REQUIRED.update({"runtime/upstream_memory.py", "runtime/upstream_LICENSE",
+                 "web/check_overview.py", "web/overview.html", "web/overview.css", "web/overview.js",
+                 "control/microvm.py", "control/recovery.py", "supply/dev_assets.py", "supply/dev_modules.py",
+                 "lab/__init__.py", "lab/cell.py", "lab/guest.c", "lab/initrd.py", "lab/kernel.json",
+                 "lab/payload.py", "lab/scope.py", "lab/smoke.py", "lab/deadline.py", "clients/firecracker.py",
+                 "supply/origin.py", "supply/components.lock.json", "runtime/firecracker.py", "runtime/contract.py"})
 
 
 def check(ok, message):
@@ -60,12 +74,24 @@ def tracked():
             continue
         mode, oid, stage = metadata.split()
         check(mode in (b"100644", b"100755") and stage == b"0", "Invalid index entry")
-        files[name] = git("cat-file", "blob", oid.decode())
+        files[name] = oid
+    # One Git process also avoids paying WSL mount traversal once per member.
+    raw = subprocess.check_output(["git", "cat-file", "--batch"], cwd=ROOT,
+                                  input=b"".join(oid + b"\n" for oid in files.values()))
+    stream = io.BytesIO(raw)
+    for name, expected in files.items():
+        oid, kind, size = stream.readline().split()
+        check(oid == expected and kind == b"blob" and size.isdigit(), "Unexpected Git object")
+        data = stream.read(int(size))
+        check(len(data) == int(size) and stream.read(1) == b"\n", "Truncated Git object")
+        files[name] = data
+    check(not stream.read(1), "Extra Git response")
     return files
 
 
 def validate(files):
     check(REQUIRED <= set(files) <= ALLOWED, "Missing or unexpected package member")
+    check(files["runtime/upstream_LICENSE"].strip(), "Empty upstream license")
     check(sum(map(len, files.values())) <= 16 << 20, "Oversized source package")
 
 
@@ -131,15 +157,29 @@ def initialize(db, legacy=False):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS locked_{table}_{action} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable'); END")
 
 
-def validate_db(db, legacy=False):
+def validate_db(db, legacy=False, vm=False):
     db.execute("PRAGMA trusted_schema=OFF")
     check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "Damaged database")
     check(not db.execute("PRAGMA foreign_key_check").fetchall(), "Dangling reference")
     with closing(sqlite3.connect(":memory:")) as fixture:
         initialize(fixture, legacy)
+        if vm:
+            from control.microvm import SCHEMA
+            fixture.executescript(SCHEMA)
+            for action in ("UPDATE", "DELETE"):
+                fixture.execute(f"CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
         check(db.execute(sql).fetchall() == fixture.execute(sql).fetchall(), "Schema mismatch")
     check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
+    if vm:
+        check(db.execute("SELECT backend FROM profile").fetchall() == [("firecracker-dev",)], "VM backend required")
+        check(not db.execute("""SELECT 1 FROM jobs WHERE state NOT IN ('succeeded','failed') OR payload IS NOT NULL
+                              UNION ALL SELECT 1 FROM credentials WHERE revoked!=1""").fetchone(), "Drain VM credentials and jobs")
+        check(not db.execute("""SELECT 1 FROM boxes b LEFT JOIN vm_sessions v ON v.box=b.id
+            WHERE v.box IS NULL OR NOT EXISTS (SELECT 1 FROM vm_samples s JOIN journal j ON j.box=s.box
+            WHERE s.box=b.id AND s.action='stop' AND s.pids=0 AND j.reason='firecracker-dev'
+            AND s.cpu=j.cpu AND s.ram=j.ram AND s.n=(SELECT max(n) FROM vm_samples WHERE box=b.id))""").fetchone(),
+            "Missing VM settlement evidence")
     if legacy:
         check(not db.execute("SELECT 1 FROM credentials WHERE revoked!=1").fetchone(), "Drain credentials first")
         check(not db.execute("""SELECT 1 FROM journal WHERE debit<0 OR reason='refund'
@@ -164,7 +204,10 @@ def validate_db(db, legacy=False):
         scopes=['box/'+box,'task/'+task,'agent/'+agent,'project/'+project,'org/'+org,'wallet/'+org]
         for day,cpu,ram,gross,net in db.execute(
                 'SELECT day,sum(cpu),sum(ram),sum(max(debit,0)),sum(debit) FROM journal WHERE box=? GROUP BY day',(box,)):
-            expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour'])//(3600000000*1024)
+            storage = db.execute("SELECT storage FROM vm_samples WHERE box=? ORDER BY n DESC LIMIT 1",
+                                 (box,)).fetchone()[0] if vm else 0
+            expected=(cpu*1024*prices['cpu_u_per_hour']+ram*prices['ram_u_per_gib_hour']+
+                      storage*prices['stored_u_per_gib_hour'])//(3600000000*1024)
             check(gross==expected and net>=0,'Tariff mismatch')
             for name in scopes+['period/'+org+'/'+day,'period/'+org+'/'+day[:7]]:
                 totals[name]+=net if name.startswith('wallet/') else gross
@@ -174,7 +217,8 @@ def validate_db(db, legacy=False):
           'Workspace data remains')
 
 
-def snapshot(source, dest, expected=None, *, migrate_v2=False):
+def snapshot(source, dest, expected=None, *, migrate_v2=False, vm=False):
+    check(not (vm and migrate_v2), "Cannot convert an existing backend to a VM cell")
     check(source.is_file() and not source.is_symlink(), "Regular file required")
     check(not dest.exists() and not dest.is_symlink(), "Destination must be new")
     check(not any(Path(str(dest) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")),
@@ -194,11 +238,11 @@ def snapshot(source, dest, expected=None, *, migrate_v2=False):
                 if migrate_v2:
                     validate_db(db, legacy=True)
                     initialize(db)
-                validate_db(db)
+                validate_db(db, vm=vm)
                 if expected is not None:
                     with db:
                         db.execute("UPDATE credentials SET revoked=1")
-                    validate_db(db)
+                    validate_db(db, vm=vm)
         os.chmod(candidate, 0o600)
         os.link(candidate, dest)  # Atomic, no overwrite. Requires hard link support.
 

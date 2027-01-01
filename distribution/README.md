@@ -21,7 +21,24 @@ Accept defaults for simulation on 127.0.0.1 port 8787. For unattended setup omit
 
 In another terminal run `python -I -B cell.py health node` to probe the UI, unauthorized API response and database. Schedule this command locally and alert on nonzero exit, low free space or growing pending audit deliveries. `python -I -B cell.py diagnose node` returns only local aggregates and works while stopped. Neither command proves worker isolation or successful delivery. Stop with Ctrl+C before maintenance. Avoid external writers. Abrupt termination may leave temporary extracted sources in the private parent.
 
-## Maintenance with the signed bootstrap
+## Signed Firecracker development cell
+
+Use a trusted, unprivileged x86-64 Linux development account with KVM access, delegated user systemd scopes, CPU, memory and PID controllers, a static C compiler toolchain and at least 768 MiB temporary space. Stage the pinned Firecracker, jailer, guest kernel and guest modules separately. Keep them in a private directory outside both the application home and the checkout. Never put binaries, keys or customer data into the release ZIP. The jailer artifact is verified but unused. This mode runs only a fixed synthetic calculation with no production isolation claim.
+
+Use the independently authenticated V4 bootstrap scripts and signed ZIP described above. From the private vault run
+
+```sh
+python3 -I -B cell.py setup vm vander.zip release.json trusted.pub --mode firecracker-dev --assets ../dev-assets
+python3 -I -B cell.py serve vm
+```
+
+Setup stages and verifies external assets and builds the workload initrd in temporary storage. It does not boot a guest. The controller creates a separate owner secret in vm/owner. Keep the owner secret private and the asset directory at its configured location. Open http://127.0.0.1:8787/overview and follow the Firecracker quickstart. Only the fixed summary-v1 workload is offered. A VM lives at most 45 seconds. Run `python3 -I -B cell.py health vm` while serving. The aggregate diagnostics include sample count, peak bytes and current KVM access. A successful health check alone cannot qualify execution.
+
+Terminate all VMs and stop the controller before maintenance. Run the maintenance commands below with vm as the home. VM drain refuses unresolved sessions, revokes scoped credentials and clears retained operation frames. Backup verifies terminal VM samples, storage charges, balances and drained state. Missing settlement evidence requires manual reconciliation. Restore to a new home with the same mode and external assets, a current signed release and `--restore backup.db BACKUP_DIGEST`. Reconcile against independently retained settlement evidence before serving. VM updates are forward only. Rollback, backend conversion and V2 import are refused. To deploy a reviewed compatible older codebase, issue a new higher signed sequence without rewinding the database.
+
+For a disposable acceptance drill, run `python3 -B distribution/accept_vm.py --assets ../dev-assets` from a reviewed clean Git checkout. This builds twice from index blobs, signs with ephemeral test keys, and runs the exact bootstrap and packaged client in an isolated temporary directory. It exercises health, guest computation, pause, restore, guest memory continuity, settlement, backup, forward activation, replay rejection, restore to a second home and uninstallation. Use `--setup-only` to omit the guest launch or `--package PATH` for an already authenticated release ZIP. The drill signs whatever trusted input it receives. It cannot establish provenance. The `--working-tree` option is solely for testing uncommitted development changes.
+
+## Simulator and Linux worker maintenance with the signed bootstrap
 
 Drain terminates remaining workspaces and revokes task keys. Export produces sensitive JSON Lines of organization, membership, usage, cost and audit data, excluding workspace contents and credentials. Protect exports as backups. Retain the backup digest separately. Sign the next package as above using sequence 2 and transfer it to the vault.
 

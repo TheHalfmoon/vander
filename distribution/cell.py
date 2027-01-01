@@ -19,7 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manage
 from manage import check
 
-MODES = ("simulation", "linux-dev")
+VM = "firecracker-dev"
+MODES = ("simulation", "linux-dev", VM)
 
 
 def message(sequence, issued, sha):
@@ -112,11 +113,18 @@ def diagnostics(home, cfg, live):
     with closing(sqlite3.connect(database(home, cfg).as_uri() + "?mode=ro", uri=True)) as db:
         check(db.execute("PRAGMA quick_check").fetchall() == [("ok",)], "Database damaged")
         check(db.execute("SELECT backend FROM profile").fetchall() == [(cfg["mode"],)], "Backend mismatch")
+        check(cfg["mode"] in MODES, "Unknown mode")
         report = dict(mode=cfg["mode"], sequence=cfg["active"]["sequence"],
                       free_bytes=shutil.disk_usage(home).free,
-                      sandboxes=dict(db.execute("SELECT state,count(*) FROM boxes GROUP BY state")),
+                      sandboxes=dict(db.execute("""SELECT CASE WHEN state IN ('STARTING','READY','PAUSED',
+                          'TERMINATED','QUARANTINE','STOPPING') THEN state ELSE 'OTHER' END,count(*)
+                          FROM boxes GROUP BY 1""")),
                       pending_events=db.execute("SELECT count(*) FROM outbox WHERE delivered=0").fetchone()[0],
                       net_u=db.execute("SELECT coalesce(sum(debit),0) FROM journal").fetchone()[0])
+        if cfg["mode"] == VM:
+            report.update(vm_samples=db.execute("SELECT count(*) FROM vm_samples").fetchone()[0],
+                          peak_bytes=db.execute("SELECT coalesce(max(peak),0) FROM vm_samples").fetchone()[0],
+                          kvm_access=os.access("/dev/kvm", os.R_OK | os.W_OK), production=False)
     if live:
         for path, expected in (("/", 200), ("/v1/system", 401)):
             with closing(http.client.HTTPConnection("127.0.0.1", cfg["port"], timeout=3)) as client:
@@ -131,13 +139,88 @@ def diagnostics(home, cfg, live):
 
 def export(service, dest):
     with service.tx() as db, dest.open("x", encoding="utf8") as out:
-        for table in ("tasks", "members", "budgets", "journal", "audit", "samples", "settings", "boxes"):
+        tables = ("tasks", "members", "budgets", "journal", "audit", "samples", "settings", "boxes",
+                  "credits", "movements", "postings", "statements")
+        if service.mode == VM:
+            tables += ("vm_samples",)
+        for table in tables:
             for row in db.execute(f"SELECT * FROM {table}"):
                 print(json.dumps(dict(table=table, row=dict(row))), file=out)
 
 
+def vm_action(home, cfg, args, tmp, db, limits):
+    """Separate lifecycle. No migration, backend substitution or database rewind."""
+    check(sys.platform == "linux" and os.geteuid() != 0 and os.uname().machine == "x86_64",
+          "Firecracker development requires an unprivileged x86-64 Linux host")
+    check(not getattr(args, "from_v2", False), "Incompatible VM migration")
+    from control.microvm import MicroVM
+    from control.__main__ import Server
+    assets = Path(cfg["assets"])
+    action = args.action
+    check(assets.is_absolute() and assets.is_dir() and not assets.resolve().is_relative_to(home.resolve()),
+          "External VM assets required")
+    if action in ("setup", "upgrade", "serve"):
+        from lab.cell import prepare
+        check(os.access("/dev/kvm", os.R_OK | os.W_OK) and Path("/usr/bin/systemd-run").is_file(),
+              "KVM access and systemd-run required")
+        check(shutil.disk_usage("/tmp").free > 768 << 20, "Insufficient guest staging space")
+        with tempfile.TemporaryDirectory(dir="/tmp") as stage_dir:
+            prepare(assets, Path(stage_dir))
+    if action == "setup":
+        check(args.cap >= 600, "Minimum VM budget is 600")
+        (home / "owner").write_text(secrets.token_urlsafe(48))
+        if args.restore:
+            source, sha = args.restore
+            manage.snapshot(Path(source), db, sha, vm=True)
+    elif action == "backup":
+        manage.snapshot(db, args.destination, vm=True)
+        print(manage.checksum(args.destination))
+        return
+    elif action == "upgrade":
+        candidate = tmp / "candidate.db"
+        manage.snapshot(db, candidate, vm=True)
+        db = candidate
+    elif action == "uninstall":
+        manage.snapshot(db, tmp / "check.db", vm=True)
+        return remove_managed(home, db)
+    with closing(MicroVM(db, (home / "owner").read_text(), cap=cfg["cap"], mode=VM,
+                         assets=assets, limits=limits)) as service:
+        if action == "serve":
+            with Server(service, cfg["port"]) as server:
+                print(f"Vander {VM} http://127.0.0.1:{server.server_port}", flush=True)
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    pass
+        elif action == "drain":
+            with service.tx() as conn:
+                check(not conn.execute("SELECT 1 FROM boxes WHERE state!='TERMINATED'").fetchone()
+                      and not conn.execute("SELECT 1 FROM jobs WHERE state NOT IN ('succeeded','failed')").fetchone(),
+                      "Resolve unsettled or quarantined VMs before drain")
+                conn.execute("UPDATE credentials SET revoked=1")
+                conn.execute("UPDATE operations SET frames=NULL")
+                service.audit(conn, "operator", "drain-vm", "cell")
+        elif action == "export":
+            export(service, args.destination)
+        else:
+            check(action in ("setup", "upgrade"), "Unsupported VM operation")
+    if action in ("setup", "upgrade"):
+        cfg["previous"] = None
+        publish(home, cfg)
+
+
 def operate(home, cfg, args, tmp):
     action = args.action
+    db = database(home, cfg)
+    mode = cfg["mode"]
+    check(mode in MODES, "Unsupported backend")
+    if action != "setup":
+        check(db.is_file() and not db.is_symlink(), "Missing database")
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+            check(conn.execute("SELECT backend FROM profile").fetchall() == [(mode,)], "Backend mismatch")
+        if mode == VM:
+            check(action != "rollback" and cfg["active"]["sequence"] == cfg["highest"],
+                  "VM cells require forward-only signed updates")
     if action in ("setup", "upgrade"):
         stage(home, cfg, args)
     elif action == "rollback":
@@ -149,10 +232,10 @@ def operate(home, cfg, args, tmp):
     manage.install(home / (release["sha"] + ".zip"), root, release["sha"])
     manage.ROOT = root
     sys.path.insert(0, str(root))
-    db = database(home, cfg)
-    mode = cfg["mode"]
     from control.policy import Limits
     limits = Limits(**cfg["limits"])
+    if mode == VM:
+        return vm_action(home, cfg, args, tmp, db, limits)
     if action == "setup":
         check(not args.from_v2 or args.restore, "Supply a detached V2 backup and trusted digest")
         Service, _ = preflight(mode, tmp, limits)
@@ -210,14 +293,18 @@ def operate(home, cfg, args, tmp):
                 pass
     elif action == "uninstall":
         manage.snapshot(db, tmp / "check.db")
-        managed = {"data.db", "lock", "owner", "cell.json", db.name}
-        files = list(home.iterdir())
-        check(all(p.is_file() and not p.is_symlink() and
-                  (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
-              "Unexpected files. Inspect before removal")
-        for path in files:
-            if path.name != "lock":
-                path.unlink()
+        remove_managed(home, db)
+
+
+def remove_managed(home, db):
+    managed = {"data.db", "lock", "owner", "cell.json", db.name}
+    files = list(home.iterdir())
+    check(all(p.is_file() and not p.is_symlink() and
+              (p.name in managed or re.fullmatch(r"[a-f0-9]{64}\.zip", p.name)) for p in files),
+          "Unexpected files. Inspect before removal")
+    for path in files:
+        if path.name != "lock":
+            path.unlink()
 
 
 def main():
@@ -240,6 +327,7 @@ def main():
         if name == "setup":
             p.add_argument("public", type=Path)
             p.add_argument("--mode", choices=MODES, default="simulation")
+            p.add_argument("--assets", type=Path, help="External pinned firecracker-dev assets")
             p.add_argument("--port", type=int, default=8787)
             p.add_argument("--cap", type=int, default=1000000)
             p.add_argument("--workers", type=int, default=1)
@@ -260,7 +348,7 @@ def main():
     if args.action == "setup":
         if args.guided:
             args.port = int(input(f"Loopback port [{args.port}] ") or args.port)
-            args.mode = input(f"simulation or linux-dev [{args.mode}] ") or args.mode
+            args.mode = input(f"simulation, linux-dev or firecracker-dev [{args.mode}] ") or args.mode
             if not args.restore:
                 args.cap = int(input(f"Demo task cap in micro-units [{args.cap}] ") or args.cap)
         check(1024 <= args.port <= 65535 and 500 <= args.cap <= 10**12, "Port or cap out of range")
@@ -268,6 +356,9 @@ def main():
         cfg = dict(key=args.public.read_bytes().hex(), highest=0, port=args.port, mode=args.mode,
                    limits=dict(workers=args.workers, slots=args.slots, seconds=args.seconds, retention=args.retention),
                    template="python-v1")
+        check((args.mode == VM) == bool(args.assets), "Only firecracker-dev requires --assets")
+        if args.mode == VM:
+            cfg.update(assets=str(args.assets.resolve(strict=True)), cap=args.cap, template="summary-v1")
         with tempfile.TemporaryDirectory(dir=home.parent) as tmp:
             candidate = Path(tmp) / "cell"
             candidate.mkdir(mode=0o700)

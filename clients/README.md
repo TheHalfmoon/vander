@@ -4,6 +4,31 @@ Python 3.11+ and Node 24. No install, dependencies or cloud credentials. Run fro
 
 ## Quickstart
 
+### Firecracker development guest
+
+On a trusted Linux KVM lab host with the approved kernel, modules, VMM and jailer staged in a private directory, run the following from the repository root with Python 3.11+ and Node 24. This starts four real guest journeys serially. Each uses a fresh SQLite database, loopback port, disposable owner and dedicated demo-task key. It checks key revocation and removes the temporary database after service shutdown.
+
+```sh
+python3 -B clients/firecracker_accept.py --assets ../dev-assets
+```
+
+The [recorded runs](testdata/firecracker.jsonl) include the input summaries, memory restoration results, per-phase samples, usage and receipt line. The harness independently reconstructs CPU, RAM and snapshot intervals, the shadow charge and its rounding remainder. Run `python3 -B -m unittest discover -s clients -p test_firecracker.py` to check those records offline, including rejection of a one-unit charge mutation.
+
+For an existing `firecracker-dev` server set VANDER_URL to its numeric loopback HTTP origin and VANDER_KEY to a demo-task key with read, files, run and stop scopes. Keep owner credentials out of this shell. Run one example at a time, with no other open sandbox on the task.
+
+```sh
+python3 -B clients/firecracker.py
+node clients/firecracker.ts
+python3 -B clients/vander.py firecracker
+python3 -B clients/firecracker.py --mcp
+```
+
+These examples refuse simulation. The development backend maps the python-v1 compatibility name to summary-v1. Only synthetic integer lists are accepted. The examples wait for creation, write data.json, issue json-summary, pause and restore RAM, check last-result without rewriting the input, submit replacement data, then stop and verify the receipt. Each sandbox has a 3,000 µUSD shadow budget and 45-second lifetime. The fixed guest provides neither a Python interpreter nor a shell.
+
+The MCP example owns setup and cleanup in Python. It passes only the scoped key, endpoint and assigned box to a local stdio subprocess with VANDER_ENABLE_SUMMARY=1. That opt-in adds summary, last_result, pause and resume. The summary tool overwrites only data.json. Keep these tools disabled for any untrusted host.
+
+### Simulation
+
 Use a task-scoped VANDER_KEY in the client process. Request read, files, run and stop for the demo task. Set an expiry beyond the intended cleanup window. Keep the owner bearer out of client, agent and MCP environments.
 
 ```python

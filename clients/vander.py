@@ -226,8 +226,11 @@ def main():
     p = sub.add_parser("create")
     p.add_argument("task")
     p.add_argument("--budget-u", type=int, required=True)
+    p.add_argument("--ttl-s", type=int, default=600)
+    p.add_argument("--wait", action="store_true", help="Wait for a pending creation")
     p.add_argument("--key", required=True, help="Unique idempotency ID, reuse only on retry")
     sub.add_parser("system")
+    sub.add_parser("firecracker", help="Run the scoped synthetic guest recovery journey")
     for name in ("tree", "samples", "start", "inspect", "pause", "resume", "usage", "stop", "read", "write", "run"):
         cmd = sub.add_parser(name)
         cmd.add_argument("box")
@@ -249,10 +252,18 @@ def main():
             cmd.add_argument("--after", type=int, default=0)
     options = vars(parser.parse_args())
     action = options.pop("action")
+    if action == "firecracker":
+        from firecracker import journey
+        print(json.dumps(journey()))
+        return 0
     if action in ("start", "write"):
         if (options["key"] is None) != (options["revision"] is None) or options["key"] == "":
             parser.error("Supply --key and --revision together for replay")
-    result = getattr(Client(), action)(**options)
+    wait = options.pop("wait", False)
+    client = Client()
+    result = getattr(client, action)(**options)
+    if wait:
+        result = client.wait(result)
     if action in ("run", "events"):
         for event in result:
             print(json.dumps(event), flush=True)

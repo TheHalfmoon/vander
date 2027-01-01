@@ -1,5 +1,7 @@
 """Loopback engineering server. Optional fixed Linux fixture."""
 import argparse
+import re
+import secrets
 import json
 import os
 import threading
@@ -10,7 +12,8 @@ from urllib.parse import urlsplit,parse_qsl
 from .store import BASE,Problem,need
 from .service import Service
 
-FILES={'/':('web/index.html','text/html'),'/web/style.css':('web/style.css','text/css'),
+FILES={'/overview':('web/overview.html','text/html'),'/overview.js':('web/overview.js','application/javascript'),
+       '/overview.css':('web/overview.css','text/css'), '/':('web/index.html','text/html'),'/web/style.css':('web/style.css','text/css'),
        '/web/app.js':('web/app.js','application/javascript'),'/openapi.json':('docs/vander/api.json','application/json')}
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,10 +34,18 @@ class Handler(BaseHTTPRequestHandler):
         size=int(self.headers.get('Content-Length','0'))
         need(0<=size<=400000 and 'Transfer-Encoding' not in self.headers,413,'SIZE')
         data=json.loads(self.rfile.read(size).decode('utf8')) if size else {}
+        statement=re.fullmatch(r'/v1/tasks/([a-z0-9-]{1,48})/statement',u.path)
+        if statement:
+            from .evidence import export
+            need(self.command=='GET' and not size and not u.query,405,'METHOD')
+            service=self.server.service
+            need(secrets.compare_digest(auth[7:],service.owner),403,'SCOPE')
+            need(self.server.statement_key is not None,503,'SIGNING_DISABLED')
+            return 200,json.dumps(export(service,statement[1],self.server.statement_key)).encode(),'application/json'
         status,out=self.server.service.request(self.command,u.path,auth[7:],data,
             self.headers.get('Idempotency-Key',''),self.headers.get('If-Match',''),
             dict(parse_qsl(u.query,max_num_fields=10)))
-        if u.path.endswith('/events') and self.server.service.mode=='linux-dev':
+        if u.path.endswith('/events') and self.server.service.mode in ('linux-dev','firecracker-dev'):
             return status,self.stream(u,auth[7:],out),'text/event-stream'
         if u.path.endswith('/events'):
             return status,''.join('data: '+json.dumps(x)+'\n\n' for x in out).encode(),'text/event-stream'
@@ -90,7 +101,10 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=do_DELETE=do_PUT=dispatch
 
 class Server(ThreadingHTTPServer):
-    def __init__(self,service,port=0):
+    def __init__(self,service,port=0,*,statement_key=None):
+        if statement_key is not None:
+            need(type(statement_key) is bytes and len(statement_key)==32,400,'SIGNING_KEY')
+        self.statement_key=statement_key
         self.service=service
         self.slots=threading.BoundedSemaphore(24)
         self.times=deque()
@@ -164,7 +178,8 @@ if __name__=='__main__':
     p.add_argument('--prices',type=argparse.FileType('r',encoding='utf8'))
     p.add_argument('--cap',type=int,default=1000000)
     p.add_argument('--linux-fixture',action='store_true')
-    p.add_argument('--backend',choices=['simulation','linux-dev'],default='simulation')
+    p.add_argument('--backend',choices=['simulation','linux-dev','firecracker-dev'],default='simulation')
+    p.add_argument('--assets',help='Verified guest assets directory for firecracker-dev')
     p.add_argument('--provisioned',action='store_true')
     p.add_argument('--wake-on-command',action='store_true')
     pg=p.add_mutually_exclusive_group()
@@ -186,15 +201,23 @@ if __name__=='__main__':
     from .reuse import SerialPostgres
     from .pool import PooledPostgres
     factory=PooledPostgres if args.pool_size is not None else SerialPostgres if args.reuse_postgres else Service
+    extra={}
+    if args.backend=='firecracker-dev':
+        if not args.assets or args.provisioned or args.pool_size or args.reuse_postgres or args.wake_on_command:
+            p.error('Firecracker development requires --assets, dedicated SQLite and explicit resume')
+        from .microvm import MicroVM
+        factory=MicroVM
+        extra={'assets':args.assets}
     service=factory(args.db,os.environ.get('VANDER_OWNER',''),args.cap,json.load(args.prices) if args.prices else None,
-                    mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,
+                    mode='linux-fixture' if args.linux_fixture else args.backend,bootstrap=not args.provisioned,limits=limits,**extra,
                     **({'pool_size':args.pool_size} if args.pool_size is not None else {}))
     service.auto_wake=args.wake_on_command
     if args.linux_fixture:
         from .linux import run
         run('check')
         service.linux=True
-    with Server(service,args.port) as server:
+    signing=os.environ.pop('VANDER_STATEMENT_HEX',None)
+    with Server(service,args.port,statement_key=bytes.fromhex(signing) if signing is not None else None) as server:
         print('Vander '+service.mode+' listening on http://127.0.0.1:'+str(server.server_port),flush=True)
         try:
             server.serve_forever()

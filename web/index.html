@@ -10,6 +10,7 @@
 </head>
 <body>
 <header><nav>
+<a id="overview" href="/overview" data-ar="نظرة عامة">Overview</a>
 <a class="word" href="#home" aria-label="Vander"><svg width="33" height="32" viewBox="0 0 33 32" aria-hidden="true"><path d="M0 2h9l8 16 8-16h8L18 31h-3z"/><path d="M13 2h8l-4 8z"/></svg>vander</a>
 <a href="#docs" data-ar="الدليل">Docs</a><a href="#console" data-ar="لوحة التحكم">Console</a><button id="language" lang="ar">العربية</button>
 </nav></header>
@@ -110,6 +111,14 @@ GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 <p data-ar="مسح الجلسة لا يوقف البيئات ولا يلغي المفاتيح.">Clearing the session leaves sandboxes and keys active.</p>
 <div hidden id="workspace">
 <div class="row runtime"><b id="mode" dir="ltr"></b><span id="context" dir="ltr"></span><span id="warning"></span></div>
+<article id="vmguide" hidden>
+<h2 data-ar="أول عملية حسابية في الآلة الافتراضية">Your first microVM calculation</h2>
+<ol>
+<li data-ar="أنشئ بيئة واحفظ ملف data.json الجاهز. استخدم من ١ إلى ٢٥٦ عدداً صحيحاً بين سالب مليون ومليون.">Create a sandbox and save the prefilled data.json. Use 1–256 integers from −1,000,000 to 1,000,000.</li>
+<li data-ar="شغّل json-summary data.json ثم علّق الآلة واستأنفها.">Run json-summary data.json, then pause and resume the VM.</li>
+<li data-ar="اختر last-result وشغّله للتحقق من النتيجة في الذاكرة. أنهِ البيئة وافتح الإيصال.">Select last-result and run it to check the result in memory. Terminate the sandbox and open the receipt.</li>
+</ol>
+</article>
 <article class="account">
 <div class="row"><h2 data-ar="صلاحيات المهمة">Task access</h2><b id="permissions" dir="ltr"></b></div>
 <div id="policy" hidden>
@@ -139,12 +148,14 @@ GET    /v1/tasks/{task}/receipt</pre></details></article></div>
 <div><span data-ar="استخدام الذاكرة">Memory usage</span><b id="ram"></b></div>
 <div><span data-ar="تكلفة البيئة">Sandbox cost</span><b id="cost"></b></div>
 <div><span data-ar="الرصيد المحجوز">Reserved</span><b id="reserve"></b></div>
+<div id="metered" hidden><span data-ar="التكلفة المقاسة قبل التسوية">Measured before settlement</span><b id="measured"></b></div>
 </div>
 <details class="raw"><summary data-ar="بيانات الاستخدام">Usage data</summary><pre id="usage"></pre></details>
 <div id="samples" class="scroll" hidden><table>
 <caption data-ar="قياسات أوامر لينكس">Linux command measurements</caption>
 <thead><tr><th data-ar="العملية">Operation</th><th data-ar="المعالج">CPU</th><th data-ar="المدة">Elapsed</th><th data-ar="ذروة الذاكرة">Peak RAM</th><th data-ar="حجم الملفات">Files</th><th data-ar="رمز الخروج">Exit</th></tr></thead>
 <tbody id="measurements"></tbody></table></div>
+<p hidden id="vmhint" data-ar="احفظ data.json ثم شغّل الأمر. بعد التعليق والاستئناف اختر last-result وشغّله.">Save data.json, then run the command. After pause and resume, select last-result and run it.</p>
 <div class="pair" id="editor"><form id="save"><h2 data-ar="الملفات">Files</h2><div id="tree"></div>
 <label><span data-ar="مسار الملف">File path</span><input id="path" maxlength="240" required value="hello.py"></label>
 <label><span data-ar="محتوى الملف">File contents</span><textarea id="contents" spellcheck="false" maxlength="65536">print('ok')</textarea></label>

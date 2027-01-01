@@ -62,7 +62,7 @@ class Store:
     def __init__(self,path,owner,cap=1000000,prices=None,clock=time.time,idle=150,fifo=False,mode='simulation',bootstrap=True,limits=None):
         if len(owner)<32 or not owner.isascii() or not owner.isprintable():
             raise ValueError('Use a random owner token of at least 32 ASCII characters')
-        need(mode in ('simulation','linux-dev','linux-fixture'),400,'BACKEND')
+        need(mode in ('simulation','linux-dev','linux-fixture') or (mode=='firecracker-dev' and getattr(self,'vm_backend',False)),400,'BACKEND')
         self.mode=mode
         self.limits=limits or Limits()
         need(isinstance(self.limits,Limits))
