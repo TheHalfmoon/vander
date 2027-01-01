@@ -43,7 +43,8 @@ class Wire(unittest.TestCase):
         self.spec = json.loads(self.http('GET', '/openapi.json', {}, None, 200)[1])
         self.ops = {op['operationId']: (method.upper(), path, op)
                     for path, methods in self.spec['paths'].items() for method, op in methods.items()}
-        self.assertEqual(len(self.ops), 28)
+        self.assertEqual(len(self.ops), 29 if mode=='linux-dev' else 28)
+        self.assertEqual('terminal' in self.ops, mode=='linux-dev')
         self.covered = set()
         self.token = self.owner
         org = dict(org='org', cap_u=3000)

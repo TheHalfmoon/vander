@@ -141,7 +141,7 @@ class Service(Store):
             if task:
                 self.reconcile(db,now,task)
             if method=='GET':
-                return 200,self.read(db,path,task,scopes,query or {})
+                return 200,self.read(db,path,task,scopes,query or {},actor=actor)
             need(0<len(key)<=128,400,'IDEMPOTENCY_REQUIRED')
             fp=digest(json.dumps([method,path,data,match],sort_keys=True))
             old=db.execute('SELECT * FROM requests WHERE actor=? AND request_key=?',(actor,key)).fetchone()
@@ -167,7 +167,7 @@ class Service(Store):
                        (result or {}).get('id',path.split('/')[-1]))
             return status,result
 
-    def read(self,db,path,task,scopes,q):
+    def read(self,db,path,task,scopes,q,actor=None):
         if path.endswith(('/files','/tree')):
             need('files' in scopes,403,'SCOPE')
         else:
@@ -204,6 +204,8 @@ class Service(Store):
                 job=db.execute('SELECT * FROM jobs WHERE id=?',(op['id'],)).fetchone()
                 return outcome(op,job,box)
             need('run' in scopes and 'files' in scopes,403,'SCOPE')
+            if op['action']=='terminal':
+                need(db.execute('SELECT 1 FROM jobs WHERE id=? AND actor=?',(op['id'],actor)).fetchone(),403,'SCOPE')
             need(op['frames'],410,'GONE')
             cursor=int(q.get('after','0'))
             need(cursor>=0)
@@ -255,6 +257,9 @@ class Service(Store):
                 db.execute('UPDATE credentials SET revoked=1 WHERE id=?',(path.split('/')[-1],))
                 return 204,None
             raise Problem(422,'PREVIEW_DISABLED')
+        if re.fullmatch('/v1/operations/[0-9a-f]{32}/terminal',path) and method=='POST':
+            from .terminal import send
+            return send(self,db,path.split('/')[-2],data,task,scopes,actor)
         if re.fullmatch('/v1/operations/[^/]+/cancel',path) and method=='POST':
             need('stop' in scopes,403,'SCOPE')
             op=db.execute('SELECT * FROM operations WHERE id=?',(path.split('/')[-2],)).fetchone()

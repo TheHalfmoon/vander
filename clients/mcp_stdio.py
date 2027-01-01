@@ -2,9 +2,10 @@
 import json
 import os
 import sys
-from vander import APIError, Client, identifier
+from vander import APIError, Client, identifier, validate_terminal
 
 OP = {"operation": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$"}}
+DIMENSION = {"type": "integer", "minimum": 1, "maximum": 500}
 
 TOOLS = {
     "system": ("Read task identity and runtime mode", {}),
@@ -32,6 +33,13 @@ def input_schema(name, fields):
         schema.update(properties=fields | REPLAY, dependentRequired={"key": ["revision"], "revision": ["key"]})
     elif name in ("cancel", "stop"):
         schema.update(properties=dict(fields, key=REPLAY["key"]))
+    elif name == "terminal":
+        schema.update(properties=dict(fields, key=REPLAY["key"], rows=DIMENSION, cols=DIMENSION,
+                                      input={"type": "string", "enum": ["sum", "count", "quit"]}),
+                      oneOf=[{"required": ["input"]}, {"required": ["rows", "cols"]}],
+                      dependentRequired={"rows": ["cols"], "cols": ["rows"]})
+    elif name == "events":
+        schema.update(properties=dict(fields, limit={"type": "integer", "minimum": 1, "maximum": 256}))
     return schema
 
 
@@ -46,7 +54,14 @@ GUEST_TOOLS = {
 
 
 def enabled_tools():
-    return TOOLS | GUEST_TOOLS if os.getenv("VANDER_ENABLE_SUMMARY") == "1" else TOOLS
+    tools = TOOLS.copy()
+    if os.getenv("VANDER_ENABLE_SUMMARY") == "1":
+        tools.update(GUEST_TOOLS)
+    if os.getenv("VANDER_ENABLE_TERMINAL") == "1":
+        tools["start"] = ("Submit a diagnostic or open a 30 second live pty-demo",
+                          {"command": {"type": "string", "enum": ["pwd", "stream-demo", "pty-demo"]}})
+        tools["terminal"] = ("Send a menu choice or resize the assigned live pty-demo", OP)
+    return tools
 
 
 def invoke(c, box, name, args, progress=None):
@@ -78,11 +93,19 @@ def invoke(c, box, name, args, progress=None):
     if name in ("tree", "samples"):
         return getattr(c, name)(box)
     if name == "start":
+        if args["command"] == "pty-demo" and "terminal" in tools:
+            return c.start(box, ["pty-demo", "live"], timeout_s=30, **replay)
         if args["command"] not in ("pwd", "stream-demo"):
             raise ValueError
         return c.start(box, [args["command"]], timeout_s=5, **replay)
-    if name in ("poll", "events", "cancel"):
+    if name in ("poll", "events", "cancel", "terminal"):
         operation = identifier(args["operation"])
+        if name == "terminal":
+            control = {k: v for k, v in args.items() if k in ("input", "rows", "cols")}
+            validate_terminal(control)
+        if name == "events" and "limit" in args and (
+                type(args["limit"]) is not int or not 1 <= args["limit"] <= 256):
+            raise ValueError
         state = c.poll(operation)
         if state["resource"] != box or state["id"] != operation:
             raise ValueError
@@ -90,11 +113,15 @@ def invoke(c, box, name, args, progress=None):
             return state
         if name == "cancel":
             return c.cancel(operation, **replay)
+        if name == "terminal":
+            return c.terminal(operation, **control, **replay)
         output = []
         for frame in c.events(operation, args["after"]):
             output.append(frame)
             if progress:
                 progress(frame)
+            if len(output) == args.get("limit"):
+                break
         return output
     if name == "read":
         path = args["path"]

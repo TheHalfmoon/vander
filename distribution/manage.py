@@ -17,8 +17,8 @@ GROUPS = {
     "docs/vander": "README.md api.json architecture.md bench.md bench.py build.py corruption.py dashboard.html decision.json economics.md failure.json handoff.md inputs.json journey.json journey.py journey.ts manifest.txt model.py orders.json orders.md product.md race.sh race.sql rea.md receipt.json requirements.json results.md review.md sources.md tests.py trust.md verify.py view.txt",
     "engineering": "v2.md quick.json README.md linux.json load.py load.json fifo.json",
     "runner": "__init__.py worker.py README.md test_worker.py bench.py",
-    "control": "incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
-    "clients": "README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
+    "control": "terminal.py test_terminal.py incidents.py test_incidents.py sleep.py vault.py test_sleep.py test_vault.py intervals.py test_intervals.py test_metered.py grants.py test_grants.py dispatch.py witness.py test_witness.py test_pty.py pool.py policy.py reuse.py team.py test_team.py cross.py evidence.py pg_measure.py pg_measure.sh roles.sql jobs.py test_measured.py __init__.py __main__.py schema.sql service.py linux.py bench_linux.py operator.py test_operator.py store.py test_service.py accept.py postgres.sh",
+    "clients": "terminal.test.ts test_terminal.py README.md e2e.py e2e.ts mcp_stdio.py sdk.test.ts test_clients.py vander.py vander.ts",
     "edge": "__init__.py stream.py test_stream.py netns.py netns_probe.py test_netns.py gateway.py test_gateway.py test_vm_gateway.py policy.py preboot.md test_policy.py",
     "enterprise": "__init__.py pg_identity.py oidc.py test_oidc.py provider.py test_provider.py bridge.py test_bridge.py README.md",
     "byoc": "README.md __init__.py operator.py test_operator.py",
@@ -44,7 +44,7 @@ GROUPS["runtime"] += " upstream_memory.py upstream_memory_test.py upstream_LICEN
 GROUPS["supply"] += " provenance.py inventory.py runtime.spdx.json notices.txt test_provenance.py"
 GROUPS["supply/firecracker"] += " THIRD-PARTY"
 ALLOWED = {(Path(prefix) / name).as_posix() for prefix, names in GROUPS.items() for name in names.split()}
-REQUIRED = {"control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
+REQUIRED = {"control/terminal.py","control/incidents.py", "lab/portable.py", "control/sleep.py", "control/vault.py", "control/intervals.py", "control/grants.py", "control/__init__.py", "control/__main__.py", "control/schema.sql",
             "control/service.py", "control/store.py", "web/index.html", "web/app.js",
             "web/style.css", "distribution/manage.py", "clients/vander.py",
             "clients/vander.ts", "README.md", "engineering/README.md", "engineering/v2.md", "engineering/quick.json", "engineering/linux.json", "control/operator.py","control/jobs.py","control/team.py","runner/worker.py","control/pool.py","control/policy.py","distribution/cell.py","supply/firecracker/contract.json","supply/firecracker/LICENSE","supply/firecracker/NOTICE"} | {x for x in ALLOWED if x.startswith("docs/vander/")}
@@ -219,6 +219,11 @@ def validate_db(db, legacy=False, vm=False):
             fixture.executescript(SCHEMA)
             for action in ("UPDATE", "DELETE"):
                 fixture.execute(f"CREATE TRIGGER locked_vm_{action} BEFORE {action} ON vm_samples BEGIN SELECT RAISE(ABORT,'immutable'); END")
+        terminal = not vm and not legacy and db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='terminal_inputs'").fetchone()
+        if terminal:
+            from control.terminal import install as install_terminal
+            install_terminal(fixture)
         sql = "SELECT type,name,sql FROM sqlite_schema ORDER BY type,name"
         expected = fixture.execute(sql).fetchall()
         actual = db.execute(sql).fetchall()
@@ -233,6 +238,9 @@ def validate_db(db, legacy=False, vm=False):
             expected = [row for row in expected if row[1] != "vm_guardians"
                         and row[1] != "sqlite_autoindex_vm_guardians_1"]
         check(actual == expected, "Schema mismatch")
+        if terminal:
+            check(db.execute("SELECT backend FROM profile").fetchall()==[("linux-dev",)]
+                  and not db.execute("SELECT 1 FROM terminal_inputs").fetchone(), "Drain terminal sessions")
     check(db.execute("SELECT count(*) FROM settings WHERE id=1").fetchone()[0], "Missing tariff")
     if vm:
         check(db.execute("SELECT backend FROM profile").fetchall() == [("firecracker-dev",)], "VM backend required")

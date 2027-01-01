@@ -131,6 +131,14 @@ def document(service):
                             **dict.fromkeys(fields, NAME))
         add(route, 'create' + route[:-1].title(), 'CatalogEntry', 'owner', name, 'post')
 
+    if (backend == 'linux-dev' and not getattr(service,'profile_prefix','')
+            and not str(getattr(service,'path','')).startswith(('postgres:', 'postgresql:'))):
+        dimension = dict(type='integer',minimum=1,maximum=500)
+        schemas['TerminalInput'] = dict(oneOf=[
+            obj(input=dict(type='string',enum=['sum','count','quit'])),
+            obj(rows=dimension,cols=dimension)])
+        schemas['TerminalAck'] = obj(id=IDENTIFIER,seq=UINT)
+        add('operations/{id}/terminal','terminal','TerminalAck','run','TerminalInput','post')
     operations = {op['operationId']: op for path in paths.values() for op in path.values()}
     for op in operations.values():
         op['responses']['default'] = reply('Request rejected. Retry only retryable failures with the '

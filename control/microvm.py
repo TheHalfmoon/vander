@@ -258,8 +258,8 @@ class MicroVM(Service):
                         p['gross_u']=gross
         return result
 
-    def read(self,db,path,task,scopes,q):
-        result=super().read(db,path,task,scopes,q)
+    def read(self,db,path,task,scopes,q,actor=None):
+        result=super().read(db,path,task,scopes,q,actor=actor)
         if path=='/v1/system':
             result.update(template='summary-v1',minimum_u=self.hold,max_lifetime_s=45)
         if path.endswith(('/usage','/samples')):

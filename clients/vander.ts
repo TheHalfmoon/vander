@@ -31,6 +31,9 @@ export interface Sample {
   exit_code?:number
 }
 export interface Create {task:string; budget_u:number; template:string; ttl_s:number}
+export type TerminalControl = {input:'sum'|'count'|'quit'; rows?:never; cols?:never}
+  | {rows:number; cols:number; input?:never}
+export interface TerminalAck {id:string; seq:number}
 export interface Frame {seq:number; channel:'stdout'|'stderr'|'exit'|'timeout'|'cancelled'; data:string; exit_code:number|null}
 export interface Usage {measured_u?:number; cpu_us:number; ram_mib_us:number; stored_mib_us:number; held_u:number; spent_u:number; final:boolean}
 export class HTTPError extends Error {
@@ -117,6 +120,19 @@ export class Client {
   }
   poll(op:string):Promise<Operation>{return this.#json('GET','/operations/'+id(op))}
   cancel(op:string,key?:string):Promise<Operation>{return this.#json('POST','/operations/'+id(op)+'/cancel',undefined,key)}
+  async terminal(op:string,control:TerminalControl,key?:string):Promise<TerminalAck>{
+    const fields=Object.keys(control).sort().join(',')
+    const {input,rows,cols}=control
+    const dimension=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=500
+    let body:TerminalControl
+    if(fields==='input'&&(input==='sum'||input==='count'||input==='quit'))body={input}
+    else if(fields==='cols,rows'&&dimension(rows)&&dimension(cols))body={rows,cols}
+    else throw new Error('Invalid terminal control')
+    if(key!==undefined&&(typeof key!=='string'||!/^[!-~]{1,128}$/.test(key)))throw new Error('Invalid idempotency key')
+    const ack=await this.#json('POST','/operations/'+id(op)+'/terminal',body,key)
+    if(ack?.id!==op||!Number.isSafeInteger(ack.seq)||ack.seq<1)throw new Error('Invalid terminal acknowledgement')
+    return ack
+  }
   async wait(op:Operation){
     const deadline=performance.now()+this.#deadlineMs
     const {resource,id:expected}=op

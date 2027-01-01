@@ -29,6 +29,15 @@ def identifier(value):
     return value
 
 
+def validate_terminal(control):
+    if control.keys() == {"input"} and control["input"] in ("sum", "count", "quit"):
+        return
+    if control.keys() == {"rows", "cols"} and all(
+            type(n) is int and 1 <= n <= 500 for n in control.values()):
+        return
+    raise ValueError("Supply one terminal choice or both dimensions (1–500)")
+
+
 def frames(lines, after=0):
     pending = None
     for line in lines:
@@ -196,6 +205,17 @@ class Client:
     def cancel(self, operation, key=None):
         return self.request("POST", "/operations/" + identifier(operation) + "/cancel", key=key)
 
+    def terminal(self, operation, *, key=None, **control):
+        """Send input='sum'|'count'|'quit' or rows=24, cols=80. Ack seq is independent of events."""
+        validate_terminal(control)
+        if key is not None and (type(key) is not str or not re.fullmatch(r"[!-~]{1,128}", key)):
+            raise ValueError("Invalid idempotency key")
+        ack = self.request("POST", f"/operations/{identifier(operation)}/terminal", body=control, key=key)
+        if (type(ack) is not dict or ack.get("id") != operation or type(ack.get("seq")) is not int
+                or not 1 <= ack["seq"] < 2**53):
+            raise RuntimeError("Invalid terminal acknowledgement")
+        return ack
+
     def wait(self, op, timeout_s=30, *, poll_s=None):
         if poll_s is not None and not .025 <= poll_s <= 1:
             raise ValueError("Polling interval must be 25–1000 ms")
@@ -335,13 +355,18 @@ def main():
             cmd.add_argument("--timeout-s", type=int, default=30)
             cmd.add_argument("argv", nargs="+")
     sub.add_parser("receipt").add_argument("task")
-    for name in ("poll", "cancel", "events"):
+    for name in ("poll", "cancel", "events", "terminal"):
         cmd = sub.add_parser(name)
         cmd.add_argument("operation")
-        if name == "cancel":
+        if name in ("cancel", "terminal"):
             cmd.add_argument("--key", help="Original idempotency ID for replay")
+        if name == "terminal":
+            cmd.add_argument("--input", choices=("sum", "count", "quit"), default=argparse.SUPPRESS)
+            for dimension in ("--rows", "--cols"):
+                cmd.add_argument(dimension, type=int, default=argparse.SUPPRESS)
         if name == "events":
             cmd.add_argument("--after", type=int, default=0)
+            cmd.add_argument("--limit", type=int, help="Return after 1–256 events")
     options = vars(parser.parse_args())
     action = options.pop("action")
     if action == "firecracker":
@@ -352,17 +377,24 @@ def main():
         if (options["key"] is None) != (options["revision"] is None) or options["key"] == "":
             parser.error("Supply --key and --revision together for replay")
     wait = options.pop("wait", False)
+    limit = options.pop("limit", None)
+    if limit is not None and not 1 <= limit <= 256:
+        parser.error("Supply --limit between 1 and 256")
     client = Client()
     result = getattr(client, action)(**options)
     if wait:
         result = client.wait(result)
     if action in ("run", "events"):
-        for event in result:
+        for count, event in enumerate(result, 1):
             print(json.dumps(event), flush=True)
             if event["channel"] == "exit":
                 return event["exit_code"]
             if event["channel"] == "cancelled":
                 return 130
+            if event["channel"] == "timeout":
+                return 124
+            if count == limit:
+                return 0
         return 124
     print(json.dumps(result))
     return 0

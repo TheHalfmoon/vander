@@ -61,6 +61,9 @@ def enqueue(s,db,b,oid,data,now,actor):
     db.execute("INSERT INTO operations VALUES(?,?,?,?)",(oid,b['id'],'commands','[]'))
     db.execute("INSERT INTO jobs VALUES(?,?,?,?,'queued',NULL,?,NULL)",
                (oid,b['id'],actor,json.dumps(data),min(now+s.limits.queue_seconds,b['expires'])))
+    if data['argv']==['pty-demo','live']:
+        from .terminal import open_session
+        open_session(s,db,oid,data['argv'])
     db.execute('UPDATE boxes SET touched=? WHERE id=?',(now,b['id']))
     return 202,dict(id=oid,resource=b['id'],status='pending',error=None)
 
@@ -136,7 +139,12 @@ def execute(s, *, claimed=None, runner=None):
             need(valid(db,grant,int(s.clock())) and bound(db),409,'FENCED')
             db.execute("UPDATE jobs SET state='launched' WHERE id=?",(oid,))
         launched=True
-        stats=run(argv,files,timeout,emit,cancelled=cancelled)
+        options={}
+        if argv==['pty-demo','live']:
+            from .terminal import driver
+            need(runner is None,409,'TERMINAL_RUNNER')
+            options['terminal_driver']=driver(s,oid,lease)
+        stats=run(argv,files,timeout,emit,cancelled=cancelled,**options)
         with s.job_tx(oid) as db:
             j=current(db)
             now=int(s.clock())
