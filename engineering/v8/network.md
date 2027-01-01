@@ -33,7 +33,7 @@ revision requires explicit enrollment. Forked guests inherit no network grants.
 
 ## Local checks
 
-Both tests passed on Ubuntu WSL2 with an unprivileged account. The fork test
+Four tests passed on Ubuntu WSL2 with an unprivileged account. The fork test
 rejects a different credential in the same task and a duplicate attachment.
 It exercises default denial, enable, disable and rollback, transfers a package
 into the sandbox as a JSON array of bytes, pauses, forks and resumes. Two

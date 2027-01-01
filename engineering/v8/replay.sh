@@ -29,7 +29,7 @@ export VANDER_GUEST_CAPTURE=1
 systemd-run --quiet --user --scope -p Delegate=yes -p RuntimeMaxSec=60s -p TimeoutStopSec=2s python3 -B -m unittest interactive.test_enrolled.Enrolled.test_guest
 export VANDER_TAKEOVER=1
 systemd-run --quiet --user --scope -p Delegate=yes -p RuntimeMaxSec=60s -p TimeoutStopSec=2s python3 -B -m unittest -v interactive.test_takeover
-python3 -B -m migration.sdk_live "$VANDER_SDK_CACHE" --assets "$d/assets" --guest-wire
+python3 -B -m migration.sdk_live "$VANDER_SDK_CACHE" --assets "$VANDER_CELL_ASSETS" --guest-wire
 python3 -B -m unittest migration.test_sdk migration.test_sdk_live migration.test_adapter
 python3 -B -m migration.sdk_check "$VANDER_SDK_CACHE"
 VANDER_PTY_EXPIRY=1 python3 -B -m unittest control.test_pty distribution.test_cell enterprise.test_oidc

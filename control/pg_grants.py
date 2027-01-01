@@ -49,7 +49,8 @@ def fund(dsn, org, amount, reference):
 
 class PgRenewableService(RenewableService):
     """Use the regular tenant API, job queue, leases, journal, sweeper and outbox."""
-    profile_prefix = 'pg-prepaid-v1/'
+    profile_prefix = 'pg-prepaid-v2/'
+    sweep_page = 128
 
     def __init__(self, path, owner, cap=1000000, prices=None, *, mode='linux-dev',
                  bootstrap=False, limits=None):
@@ -58,6 +59,42 @@ class PgRenewableService(RenewableService):
         migration.preflight(path)
         Service.__init__(self, path, owner, cap, prices, clock=self._now, mode=mode,
                          bootstrap=False, limits=limits)
+        with self.tx() as db:
+            self._check_completion_schema(db)
+
+    @staticmethod
+    def _check_completion_schema(db):
+        # record_completion uses a positional INSERT. Refuse pilot layouts and
+        # mutable evidence before the server can accept or launch any work.
+        valid = db.execute("""SELECT 1 FROM pg_class c
+            WHERE c.oid=to_regclass('vander_prepaid.completions')
+              AND c.relkind='r' AND c.relpersistence='p' AND NOT c.relrowsecurity
+              AND NOT c.relhassubclass AND NOT c.relispartition AND NOT c.relhasrules
+              AND NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid=c.oid AND NOT tgisinternal)
+              AND ARRAY(SELECT a.attname || ':' || format_type(a.atttypid,a.atttypmod)
+                  FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0
+                  ORDER BY a.attnum) = ARRAY['id:text','lease:text','period:text','cpu:bigint',
+                      'wall:bigint','peak:bigint','stored:bigint','code:integer','stopping:boolean']
+              AND NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0
+                  AND (NOT a.attnotnull OR a.attisdropped OR a.atthasdef OR a.attidentity<>''))
+              AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=c.oid AND contype='p'
+                  AND conkey=ARRAY[1]::smallint[] AND NOT condeferrable)
+              AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=c.oid AND contype='f'
+                  AND conkey=ARRAY[1]::smallint[] AND confrelid='public.jobs'::regclass
+                  AND confkey=ARRAY[1]::smallint[] AND convalidated AND conenforced
+                  AND confdeltype='a' AND confupdtype='a' AND NOT condeferrable)
+              AND has_table_privilege(c.oid,'SELECT') AND has_table_privilege(c.oid,'INSERT')
+              AND NOT has_any_column_privilege(c.oid,'UPDATE')
+              AND NOT has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER')
+              AND NOT has_any_column_privilege('vander_test_funder',c.oid,'SELECT,INSERT,UPDATE')
+              AND NOT has_table_privilege('vander_test_funder',c.oid,'DELETE,TRUNCATE,TRIGGER')
+              AND has_table_privilege(to_regclass('vander_prepaid.sweep_cursor'),'SELECT')
+              AND has_column_privilege(to_regclass('vander_prepaid.sweep_cursor'),'deadline','UPDATE')
+              AND has_column_privilege(to_regclass('vander_prepaid.sweep_cursor'),'job','UPDATE')
+            """).fetchone()
+        need(valid, 503, 'PREPAID_SCHEMA')
+        need(db.execute("SELECT 1 FROM vander_prepaid.sweep_cursor WHERE slot=1").fetchone(),
+             503, 'PREPAID_SCHEMA')
 
     def _now(self):
         # Use PG time across controllers, including after waiting for advisory locks.
@@ -72,7 +109,7 @@ class PgRenewableService(RenewableService):
         with Service.transaction(self, False) as db:
             db.execute("SET LOCAL search_path=pg_catalog,vander_prepaid,public,pg_temp")
             valid = db.execute("""SELECT 1 FROM public.profile
-                WHERE id=1 AND backend='pg-prepaid-v1/linux-dev'
+                WHERE id=1 AND backend='pg-prepaid-v2/linux-dev'
                 AND pg_has_role(session_user,'vander_service','MEMBER')
                 AND NOT pg_has_role(session_user,'vander_test_funder','MEMBER')
                 AND current_setting('transaction_isolation')='read committed'
@@ -182,10 +219,48 @@ class PgRenewableService(RenewableService):
             self.audit(db,'worker','settle',oid)
             return True
 
-    def sweep(self):
+    def _retry_page(self):
         with self.tx() as db:
-            pending = db.execute("""SELECT id FROM jobs WHERE state='quarantine'
-                AND reason='SETTLEMENT_PENDING' ORDER BY deadline,id LIMIT 128""").fetchall()
-        for row in pending:
-            self.post_completion(row['id'])
-        super().sweep()
+            cursor = db.execute("""SELECT deadline,job FROM vander_prepaid.sweep_cursor
+                                   WHERE slot=1 FOR UPDATE""").fetchone()
+            need(cursor, 503, 'PREPAID_SCHEMA')
+            pending = db.execute("""SELECT id,deadline FROM jobs WHERE state='quarantine'
+                AND reason='SETTLEMENT_PENDING'
+                ORDER BY (deadline,id)<=(?,?),deadline,id LIMIT ?""",
+                (cursor['deadline'],cursor['job'],self.sweep_page)).fetchall()
+            if pending:
+                last = pending[-1]
+                db.execute("UPDATE vander_prepaid.sweep_cursor SET deadline=?,job=? WHERE slot=1",
+                           (last['deadline'],last['id']))
+            return pending
+
+    def sweep(self):
+        failed = False
+        try:
+            for row in self._retry_page():
+                try:
+                    self.post_completion(row['id'])
+                except Exception:
+                    # The job transaction rolled back. Keep its hold and retry later.
+                    failed = True
+        finally:
+            try:
+                super().sweep()
+            except Exception:
+                # A damaged grant can also fail the base READY-box invariant.
+                # Retry expiry by task so that unrelated grants still expire.
+                with self.tx() as db:
+                    tasks = db.execute("SELECT DISTINCT task FROM boxes WHERE state!='TERMINATED'").fetchall()
+                    for task in tasks:
+                        try:
+                            with db.db.transaction():
+                                self.reconcile(db, int(self.clock()), task['task'])
+                        except Exception:
+                            continue
+                raise
+        # The HTTP health gate must not reopen just because a failed row was
+        # outside this page, or because another controller advanced the cursor.
+        with self.tx() as db:
+            outstanding = db.execute("""SELECT 1 FROM jobs WHERE state='quarantine'
+                AND reason='SETTLEMENT_PENDING' LIMIT 1""").fetchone()
+        need(not failed and not outstanding, 503, 'SETTLEMENT_PENDING')

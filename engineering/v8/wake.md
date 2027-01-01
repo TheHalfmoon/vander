@@ -24,3 +24,5 @@ A cancellation injected while the live boot acknowledgement was held originally 
 The new sibling case closes the actual controller-to-guardian input during replacement after observing Firecracker and before any boot reply is readable. The failed sibling has authenticated stop proof and no hold. The parent and survivor retain 1200 units. A replacement fork and survivor return the original result. Final holds and in-memory checkpoint references are empty. This complements the existing lost-acknowledgement and independent-write cases. It does not establish physical storage erasure.
 
 On the WSL2 development host the nine cases before adding the sibling interruption passed in 64.080 s. The sibling interruption passed separately in 6.094 s. These are local engineering observations. Recovery after loss of the independent vault, secure physical disposal, distribution qualification and production reliability remain outside this evidence.
+
+The READY transaction checks the original owner, requesting actor, job, incident and box lifetime at a single timestamp after boot. See control/test_wake_recovery.py for the acknowledgement barrier and settlement assertions.

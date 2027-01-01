@@ -20,7 +20,6 @@ GRANT USAGE ON SCHEMA vander_prepaid TO vander_service, vander_test_funder;
 GRANT SELECT ON vander_prepaid.funding TO vander_service, vander_test_funder;
 GRANT INSERT(reference,wallet,amount) ON vander_prepaid.funding TO vander_test_funder;
 GRANT SELECT,INSERT,DELETE ON vander_prepaid.active_grants TO vander_service;
-UPDATE public.profile SET backend='pg-prepaid-v1/linux-dev' WHERE id=1;
 
 CREATE TABLE vander_prepaid.completions (
     id text PRIMARY KEY REFERENCES public.jobs(id), lease text NOT NULL,
@@ -28,3 +27,11 @@ CREATE TABLE vander_prepaid.completions (
     peak bigint NOT NULL, stored bigint NOT NULL, code integer NOT NULL, stopping boolean NOT NULL
 );
 GRANT INSERT,SELECT ON vander_prepaid.completions TO vander_service;
+
+-- A shared cursor rotates the bounded retry page even across controller restarts.
+CREATE TABLE vander_prepaid.sweep_cursor (
+    slot integer PRIMARY KEY CHECK(slot=1), deadline bigint NOT NULL, job text NOT NULL
+);
+INSERT INTO vander_prepaid.sweep_cursor VALUES(1,0,'');
+GRANT SELECT,UPDATE(deadline,job) ON vander_prepaid.sweep_cursor TO vander_service;
+UPDATE public.profile SET backend='pg-prepaid-v2/linux-dev' WHERE id=1;

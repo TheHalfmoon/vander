@@ -21,6 +21,7 @@ class Prepaid(unittest.TestCase):
         from psycopg import sql
         from engineering.v6.pg_cutover import fixture
         admin, urls = fixture()
+        cls.admin_dsn = admin.path
         cls.migrator = urls['migrate6']
         migration.migrate(cls.migrator)
         install(admin.path)
@@ -278,6 +279,133 @@ Crash(dsn,owner).request('POST',url+'/renew',token,None,key,'"1"')
     def test_rollback_guard(self):
         with self.assertRaisesRegex(migration.Incompatible, 'prepaid'):
             migration.migrate(self.migrator,rollback=True)
+
+    def test_schema_required_before_startup(self):
+        import psycopg
+        table = "vander_prepaid.completions"
+        def profile(version):
+            return f"UPDATE public.profile SET backend='pg-prepaid-v{version}/linux-dev' WHERE id=1"
+        cases = [
+            (profile(1), profile(2), 'PROFILE'),
+            (f"ALTER TABLE {table} RENAME TO legacy",
+             f"ALTER TABLE vander_prepaid.legacy RENAME TO completions", 'PREPAID_SCHEMA'),
+            (f"ALTER TABLE {table} ALTER COLUMN code TYPE bigint",
+             f"ALTER TABLE {table} ALTER COLUMN code TYPE integer", 'PREPAID_SCHEMA'),
+            (f"ALTER TABLE {table} ALTER COLUMN stopping DROP NOT NULL",
+             f"ALTER TABLE {table} ALTER COLUMN stopping SET NOT NULL", 'PREPAID_SCHEMA'),
+            (f"REVOKE INSERT ON {table} FROM vander_service",
+             f"GRANT INSERT ON {table} TO vander_service", 'PREPAID_SCHEMA'),
+            (f"GRANT UPDATE(cpu) ON {table} TO vander_service",
+             f"REVOKE UPDATE(cpu) ON {table} FROM vander_service", 'PREPAID_SCHEMA'),
+            (f"GRANT DELETE ON {table} TO vander_test_funder",
+             f"REVOKE DELETE ON {table} FROM vander_test_funder", 'PREPAID_SCHEMA')]
+        with psycopg.connect(self.admin_dsn,autocommit=True) as db:
+            for change, undo, code in cases:
+                with self.subTest(change=change):
+                    db.execute(change)
+                    try:
+                        with self.assertRaisesRegex(Problem,code):
+                            PgRenewableService(self.dsn,self.owner)
+                    finally:
+                        db.execute(undo)
+        PgRenewableService(self.dsn,self.owner)
+
+    def _pending_pair(self):
+        from unittest.mock import patch
+        self.start(900)
+        task = uid()
+        actor = self.issue(task)
+        other = self.create(task,actor)
+        idle_task = uid()
+        idle = self.create(idle_task,self.issue(idle_task))
+        pending = []
+        with patch.object(self.service,'post_completion',side_effect=OSError('before posting')):
+            for box, token in [(self.box,self.actor['token']),(other,actor['token'])]:
+                oid = self.api('POST','/v1/sandboxes/'+box+'/commands',token,
+                               dict(argv=['pwd'],timeout_s=2),uid(),'"1"')[1]['id']
+                ticket = jobs.claim(self.service)
+                self.assertEqual(ticket[0],oid)
+                jobs.execute(self.service,claimed=ticket,runner=lambda *a,**kw:
+                             dict(cpu_us=500000,wall_us=600000,peak_kib=1024,exit_code=0))
+                pending.append(oid)
+        with self.service.tx() as db:
+            # Make the damaged debit unambiguously first, irrespective of prior tests.
+            db.execute("UPDATE jobs SET deadline=1 WHERE id=?",(pending[0],))
+            db.execute("UPDATE vander_prepaid.sweep_cursor SET deadline=0,job=''")
+        return *pending, idle
+
+    def _verify_repair(self, bad, good, idle):
+        with self.peer.tx() as db:
+            self.assertEqual(self.peer.budget(db,'box/'+idle)['held'],0)
+            self.assertEqual(self.peer.budget(db,'box/'+self.box)['held'],140)
+            self.assertEqual(jobs.active(db,self.box)['reason'],'SETTLEMENT_PENDING')
+            self.assertIsNone(db.execute("SELECT 1 FROM journal WHERE id=?",(bad,)).fetchone())
+            self.assertGreater(db.execute("SELECT debit FROM journal WHERE id=?",(good,)).fetchone()['debit'],0)
+        from .__main__ import Server
+        with Server(self.peer,0) as http:
+            http.unhealthy = True
+            http.service_actions()
+            self.assertFalse(http.unhealthy)
+        self.service.sweep()
+        with self.peer.tx() as db:
+            for oid in (bad,good):
+                for table in ('samples','journal','vander_prepaid.completions'):
+                    self.assertEqual(db.execute('SELECT count(*) n FROM '+table+' WHERE id=?',
+                                                (oid,)).fetchone()['n'],1)
+                self.assertEqual(db.execute("SELECT count(*) n FROM audit WHERE resource=? AND action='settle'",
+                                            (oid,)).fetchone()['n'],1)
+            paid = db.execute("SELECT sum(debit) total FROM journal WHERE id IN (?,?)",(bad,good)).fetchone()['total']
+            wallet = self.peer.budget(db,'wallet/'+self.org)
+            self.assertEqual((wallet['held'],wallet['spent']),(0,paid))
+
+    def test_pending_bad_first_row(self):
+        self._lease_failure(paged=False)
+
+    def test_pending_health_across_pages(self):
+        self._lease_failure(paged=True)
+
+    def _lease_failure(self, *, paged):
+        import psycopg
+        from unittest.mock import patch
+        from .__main__ import Server
+        bad,good,idle = self._pending_pair()
+        with psycopg.connect(self.admin_dsn,autocommit=True) as db:
+            lease, = db.execute("SELECT lease FROM jobs WHERE id=%s",(bad,)).fetchone()
+            db.execute("UPDATE vander_prepaid.completions SET lease='damaged' WHERE id=%s",(bad,))
+            try:
+                if paged:
+                    for expected in (bad,good):
+                        service = PgRenewableService(self.dsn,self.owner)
+                        service.sweep_page = 1
+                        with patch.object(service,'clock',lambda:time.time()+40), Server(service,0) as http:
+                            http.service_actions()
+                            self.assertTrue(http.unhealthy)
+                            with self.assertRaisesRegex(Problem,'RECONCILIATION_UNAVAILABLE'):
+                                http.admit()
+                        self.assertEqual(db.execute("SELECT job FROM vander_prepaid.sweep_cursor").fetchone(),
+                                         (expected,))
+                else:
+                    with patch.object(self.service,'clock',lambda:time.time()+40), \
+                            self.assertRaisesRegex(Problem,'SETTLEMENT_PENDING'):
+                        self.service.sweep()
+            finally:
+                db.execute("UPDATE vander_prepaid.completions SET lease=%s WHERE id=%s",(lease,bad))
+        self._verify_repair(bad,good,idle)
+
+    def test_pending_expiry_survives_bad_grant(self):
+        import psycopg
+        from unittest.mock import patch
+        bad,good,idle = self._pending_pair()
+        with psycopg.connect(self.admin_dsn,autocommit=True) as db:
+            grant = db.execute("DELETE FROM vander_prepaid.active_grants WHERE box=%s RETURNING *",
+                               (self.box,)).fetchone()
+            try:
+                with patch.object(self.service,'clock',lambda:time.time()+40), \
+                        self.assertRaisesRegex(Problem,'GRANT_INVARIANT'):
+                    self.service.sweep()
+            finally:
+                db.execute("INSERT INTO vander_prepaid.active_grants VALUES(%s,%s,%s,%s,%s)",grant)
+        self._verify_repair(bad,good,idle)
 
     def test_cli_enrollment(self):
         import select, signal

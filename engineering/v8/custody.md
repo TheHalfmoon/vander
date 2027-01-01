@@ -1,4 +1,4 @@
-# R038 Â· Split snapshot custody
+# R038 - Split snapshot custody
 
 A dedicated development cell can place wrapped checkpoint keys and the revocation witness in separate private directories outside the controller database and the encrypted image tree. Each snapshot uses a fresh AES-256-GCM wrapping key in the witness. The key registry holds only the wrapped 32-byte checkpoint key, a random nonce, identity and fingerprint. Associated data binds the enrollment, snapshot and canonical task, box, revision, sequence and expiry. The existing encrypted image format and guest compatibility checks remain unchanged.
 

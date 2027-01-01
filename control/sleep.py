@@ -20,6 +20,16 @@ def metadata(db, b, revision):
     return json.dumps([b["task"], b["id"], revision, seq, b["expires"]], separators=(",", ":"))
 
 
+def _check_wake(db, box, job, owner, now):
+    # A different credential on the same task may have requested the wake.
+    current = jobs.active(db, box["id"])
+    need(current and current["id"] == job["id"] and current["state"] == "queued"
+         and not incidents.blocked(db, box["task"]) and box["expires"] > now
+         and jobs.valid(db, current, now) and db.execute(
+             "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
+             (owner, now)).fetchone(), 409, "FENCED")
+
+
 class Continued:
     """Convert a replacement scope's cumulative counters to session totals."""
     def __init__(self, channel, prior):
@@ -238,17 +248,10 @@ class DurableVM(MicroVM):
             with portable.restore(self.directory,row["sid"],secret,self.template.initrd_sha256,
                                   binding=row["binding"]) as ref:
                 with self.tx() as db:
-                    current = jobs.active(db,bid)
-                    now = int(self.clock())
-                    need(current and not incidents.blocked(db,b["task"]) and current["id"]==j["id"] and current["state"]=="queued"
-                         and jobs.valid(db,current,now) and b["expires"]>now and db.execute(
-                         "SELECT 1 FROM credentials WHERE id=? AND revoked=0 AND expires>?",
-                         (v["owner"],now)).fetchone(),409,"FENCED")
+                    _check_wake(db, b, j, v["owner"], int(self.clock()))
                 reply = channel.call("boot",ref,15)
             with self.tx() as db:
-                current = jobs.active(db,bid)
-                need(current and not incidents.blocked(db,b["task"]) and current["id"]==j["id"] and current["state"]=="queued"
-                     and jobs.valid(db,current,int(self.clock())),409,"FENCED")
+                _check_wake(db, b, j, v["owner"], int(self.clock()))
                 # Retain ciphertext until boot acknowledgement. The final
                 # interval includes both allocated RAM and snapshot storage.
                 prior = self._advance(db,b,row,False,reply["elapsed_us"])

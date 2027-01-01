@@ -1,4 +1,4 @@
-# R036 Â· Trusted single-epoch resource sampling
+# R036 - Trusted single-epoch resource sampling
 
 **Development only.** This is shadow reconciliation. Existing posted charges remain unchanged. Use a clean Linux checkout on private native storage and the reviewed assets. Run as an ordinary user.
 
@@ -20,7 +20,7 @@ Use fresh private databases per epoch. Meter.append signs each point with Ed2551
 
 Ten fault and accounting cases passed on Windows and WSL, including abrupt process exit between commits, concurrent posting, stale writers, missing intervals, changed payloads, reading the wrong epoch and exceeding a grant. The statement comparison unit test uses a synthetic archive. The HTTP drill used actual archived evidence.
 
-|WSL drill|Samples|Elapsed ns|CPU Âµs|Snapshot byte-ns|Posted / shadow ÂµUSD|
+|WSL drill|Samples|Elapsed ns|CPU us|Snapshot byte-ns|Posted / shadow uUSD|
 |---|---:|---:|---:|---:|---:|
 |Direct cell|33|3188752414|2047008|328921077799355529|n/a / 15|
 |HTTP|22|2149384939|685176|302447599655603638|5 / 5|

@@ -1,4 +1,4 @@
-# R032 Ã‚Â· Transactional prepaid grants on PostgreSQL 18
+# R032 - Transactional prepaid grants on PostgreSQL 18
 
 Scope is the trusted local Linux development worker, a dedicated PostgreSQL 18 cluster and controlled prepaid records. This path cannot authorize payment-provider traffic or untrusted tenant execution. It reuses the existing HTTP service, request-key ledger, grant controller, command queue, hold and journal transactions, immutable audit events and transactional outbox. The local authority is a separately provisioned database role.
 
@@ -36,3 +36,5 @@ The expanded schema rollback refuses prepaid state. Keep this profile separate f
 ## Pending debit recovery
 
 A completed run enters a measured state under the existing quarantine index. Recorded completions are immutable to the service. The next financial transaction either renews under current authorization or closes without renewal after expiry. Its journal charges the original period. A sweep retries up to 128 pending operations, each under the task lock. The issuer cannot start another job against a pending debit. Retry after a lost response returns without a second posting. An unconfirmed measurement has no automatic release. This is an initial schema for fresh development clusters. Provision from the latest 005 script and never reuse a pilot schema that lacks the completions table.
+
+Use the [v2 schema and recovery procedure](grant-retest.md) for current installations. The earlier counts above describe development iterations.

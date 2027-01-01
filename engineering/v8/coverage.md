@@ -10,7 +10,7 @@ The [register](requirements.csv) keeps the original 71 and ten later extensions 
 | R029 B | Scoped OIDC and identity regressions |
 | R030 B | Local cgroup and authenticated guardian fencing |
 | R031 A | Retain language decision. Rebenchmark current SDK paths without changing implementation language |
-| R033 B | Recovery, witness and household ledger checks using test funds |
+| R033 B | Recovery, witness and prepaid ledger checks using test funds |
 | R045 A | Guest interactive output, retention expiry, cursor and cancellation |
 | R069 B | Bilingual console and overview with unsupported capabilities gated |
 
