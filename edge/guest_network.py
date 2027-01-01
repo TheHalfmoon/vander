@@ -13,6 +13,7 @@ class GuestNetworks(Gateway):
             raise ValueError("requires a local Firecracker cell")
         super().__init__(service, database)
         self.leased = set()
+        self.failed = set()
 
     def lookup(self, sandbox, key_id):
         with self.service.tx() as db:
@@ -24,7 +25,7 @@ class GuestNetworks(Gateway):
     def authorized(self, w, principal, action):
         session = self.sessions.get(principal)
         return (action == "package" and session is not None and session[0] == w
-                and self.lookup(w.sandbox, session[1]) == w)
+                and self.lookup(w.sandbox, session[1]) == w and w not in self.failed)
 
     @contextmanager
     def attach(self, owner, sandbox, key_id):
@@ -40,6 +41,7 @@ class GuestNetworks(Gateway):
         finally:
             with self.lock:
                 self.leased.remove(sandbox)
+                self.failed.discard(w)
                 if w in self.active:
                     self.revoke(w)
 
@@ -98,14 +100,21 @@ class _Lease:
     def configure(self, enabled):
         with self.edge.lock:
             self._live()
-            self._net.configure(enabled)
-            self._record("policy-enable" if enabled else "policy-disable", True)
+            self._change(lambda: self._net.configure(enabled), "policy-enable" if enabled else "policy-disable")
 
     def rollback(self):
         with self.edge.lock:
             self._live()
-            self._net.rollback()
-            self._record("policy-rollback", True)
+            self._change(self._net.rollback, "policy-rollback")
+
+    def _change(self, apply, event):
+        try:
+            apply()
+            self._record(event, True)
+        except BaseException:
+            self.edge.failed.add(self.workload)
+            self._stop.set()
+            raise
 
     def fetch(self):
         """Only the fixed, synthetic mirror can supply bytes to the controller."""

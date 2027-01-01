@@ -45,6 +45,33 @@ class LiveNetwork(unittest.TestCase):
         with self.assertRaises(PermissionError):
             lease.fetch()
 
+    def _audit_fault(self, rollback):
+        from unittest.mock import patch
+        key = self.owner.issue("demo", "demo-task")
+        client = Client(key["token"], self.url)
+        ticket = client.create("demo-task", 1200)
+        client.wait(ticket)
+        with self.edge.attach(self.vm.owner, ticket["resource"], key["id"]) as lease:
+            if rollback:
+                lease.configure(True)
+                lease.configure(False)
+            audit = self.edge._audit
+            def fail(w, event, allowed):
+                if event == ("policy-rollback" if rollback else "policy-enable"):
+                    raise OSError("audit unavailable")
+                return audit(w,event,allowed)
+            with patch.object(self.edge,"_audit",side_effect=fail), self.assertRaises(OSError):
+                lease.rollback() if rollback else lease.configure(True)
+            with self.assertRaises(PermissionError):
+                lease.fetch()
+            self.check_closed(lease)
+
+    def test_enable_fault(self):
+        self._audit_fault(False)
+
+    def test_rollback_fault(self):
+        self._audit_fault(True)
+
     def test_revoke(self):
         key = self.owner.issue("demo", "demo-task")
         replacement = self.owner.issue("demo", "demo-task")
