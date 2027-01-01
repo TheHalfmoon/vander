@@ -11,3 +11,5 @@ Additional focused reviews cover [R046](review46.md), [R048](review48.md), [R049
 - Panels 6, 7, 10–13 at 259ad87 ran 92 offline checks and skipped four opt-ins. Major [wake authorization](review37.md) and [frame-audit](review50.md) failures reproduced. Separate reviewers passed five mocked wake checks at 640da36 and five Linux viewer checks at d048966. Fixed the R040 test count in [network](network.md).
 
 These decisions apply only to the reviewed behavior. Full release approval remains withheld.
+
+The independent reviewer at 29edf91 reran installed Edge, Python and TypeScript in a clean archive. The shared receipt issue is closed for these clients. Installed desktop and language guests still use separate lifecycles. Corrected registers and replay syntax were rechecked. At 7db6af1 the PG reviewer independently passed both new R032-04 checks in 1.645 seconds without skips. The safe refusal can leave the full hold outstanding indefinitely. This is a financial recovery limitation.
