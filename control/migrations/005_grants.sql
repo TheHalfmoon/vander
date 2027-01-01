@@ -21,3 +21,10 @@ GRANT SELECT ON vander_prepaid.funding TO vander_service, vander_test_funder;
 GRANT INSERT(reference,wallet,amount) ON vander_prepaid.funding TO vander_test_funder;
 GRANT SELECT,INSERT,DELETE ON vander_prepaid.active_grants TO vander_service;
 UPDATE public.profile SET backend='pg-prepaid-v1/linux-dev' WHERE id=1;
+
+CREATE TABLE vander_prepaid.completions (
+    id text PRIMARY KEY REFERENCES public.jobs(id), lease text NOT NULL,
+    period text NOT NULL, cpu bigint NOT NULL, wall bigint NOT NULL,
+    peak bigint NOT NULL, stored bigint NOT NULL, code integer NOT NULL
+);
+GRANT INSERT,SELECT ON vander_prepaid.completions TO vander_service;

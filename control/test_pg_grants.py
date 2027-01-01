@@ -134,6 +134,8 @@ class Prepaid(unittest.TestCase):
         self.api('DELETE','/v1/keys/'+issued['id'],self.owner,key=uid())
         with self.peer.tx() as db:
             self.assertEqual(self.peer.budget(db,'task/'+task)['held'],0)
+            rows = db.execute("SELECT held,spent FROM budgets WHERE id LIKE ?",('period/'+self.org+'/%',)).fetchall()
+            self.assertEqual([(r['held'],r['spent']) for r in rows],[(0,0),(0,0)])
 
     def test_concurrent_renewal_then_revoke(self):
         self.start()
@@ -325,3 +327,53 @@ Crash(dsn,owner).request('POST',url+'/renew',token,None,key,'"1"')
                 http.shutdown()
                 thread.join()
         self.check(2,140,0)
+
+    def test_atomic_interrupted_posting(self):
+        from unittest.mock import patch
+        self.start()
+        oid = self.submit()
+        with patch.object(self.service,'renew',side_effect=RuntimeError('after debit')):
+            jobs.execute(self.service)
+        self.check(1,140,0)
+        with self.assertRaisesRegex(Problem,'BUSY'):
+            self.submit()
+        with self.peer.tx() as db:
+            self.assertEqual(jobs.active(db,self.box)['reason'],'SETTLEMENT_PENDING')
+        restarted = PgRenewableService(self.dsn,self.owner)
+        with ThreadPoolExecutor(2) as pool:
+            result=list(pool.map(lambda service: service.post_completion(oid),[self.peer,restarted]))
+        self.assertCountEqual(result,[True,False])
+        self.assertFalse(restarted.post_completion(oid))
+        self.check(2,140,1)
+        with restarted.tx() as db:
+            for table in ('samples','journal','vander_prepaid.completions'):
+                self.assertEqual(db.execute('SELECT count(*) n FROM '+table+' WHERE id=?',(oid,)).fetchone()['n'],1)
+            self.assertEqual(db.execute("SELECT count(*) n FROM audit WHERE resource=? AND action='settle'",(oid,)).fetchone()['n'],1)
+
+    def test_pending_month_boundary(self):
+        from unittest.mock import patch
+        from datetime import datetime, timezone
+        from .store import day
+        now = int(datetime(2027,2,1,tzinfo=timezone.utc).timestamp())-20
+        with patch.object(self.service,'clock',lambda:now), patch.object(self.peer,'clock',lambda:now):
+            self.actor = self.api('POST','/v1/keys',self.owner,dict(project=self.org,task=self.task,
+                scopes=['run','stop','files','read'],ttl_s=600),uid())[1]
+            self.start()
+            oid = self.submit()
+            ticket = jobs.claim(self.service)
+            with patch.object(self.service,'post_completion',side_effect=OSError('before posting')):
+                jobs.execute(self.service,claimed=ticket,runner=lambda *a,**kw:
+                             dict(cpu_us=500000,wall_us=600000,peak_kib=1024,exit_code=0))
+            old = day(now)
+            now += 22
+            self.check(1,140,0)
+            self.peer.sweep()
+            self.peer.sweep()
+            jobs.execute(self.peer,claimed=ticket,runner=lambda *a,**kw:self.fail('duplicate launch'))
+            self.check(2,0,1)
+            with self.peer.tx() as db:
+                spent = self.peer.budget(db,'task/'+self.task)['spent']
+                for period in (old,old[:7]):
+                    b = self.peer.budget(db,'period/'+self.org+'/'+period)
+                    self.assertEqual((b['held'],b['spent']),(0,spent))
+                self.assertIsNone(self.peer.budget(db,'period/'+self.org+'/'+day(now)))

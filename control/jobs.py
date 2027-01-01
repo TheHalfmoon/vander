@@ -133,6 +133,7 @@ def execute(s, *, claimed=None, runner=None):
             need(valid(db,current(db),int(s.clock())),409,'FENCED')
             append(db,oid,channel,text)
     launched=False
+    measured=False
     try:
         with s.job_tx(oid) as db:
             grant=db.execute("SELECT * FROM jobs WHERE state='running' AND id=? AND lease=?",(oid,lease)).fetchone()
@@ -158,6 +159,11 @@ def execute(s, *, claimed=None, runner=None):
             if runner is None:
                 options['before_launch']=authorize
         stats=run(argv,files,timeout,emit,cancelled=cancelled,**options)
+        if hasattr(s,'record_completion'):
+            measured=True
+            s.record_completion(oid,lease,stats,sum(len(t.encode()) for t in files.values()))
+            s.post_completion(oid)
+            return True
         with s.job_tx(oid) as db:
             j=current(db)
             now=int(s.clock())
@@ -188,6 +194,10 @@ def execute(s, *, claimed=None, runner=None):
             j=db.execute('SELECT * FROM jobs WHERE id=? AND lease=? AND '+ACTIVE,(oid,lease)).fetchone()
             # A delayed worker cannot attest its own disappearance after lease loss.
             if not j or j['state']=='quarantine' or not bound(db):
+                return True
+            if measured and j['state']=='launched':
+                db.execute("UPDATE jobs SET state='quarantine',reason='MEASUREMENT_UNCONFIRMED' WHERE id=?",(oid,))
+                s.audit(db,'controller','measurement-unconfirmed',oid)
                 return True
             if j and j['state'] in ('launched','stopping') and j['deadline']<=int(s.clock()):
                 quarantine(s,db,oid)

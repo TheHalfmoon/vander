@@ -1,4 +1,4 @@
-# R032 Â· Transactional prepaid grants on PostgreSQL 18
+# R032 Ã‚Â· Transactional prepaid grants on PostgreSQL 18
 
 Scope is the trusted local Linux development worker, a dedicated PostgreSQL 18 cluster and controlled prepaid records. This path cannot authorize payment-provider traffic or untrusted tenant execution. It reuses the existing HTTP service, request-key ledger, grant controller, command queue, hold and journal transactions, immutable audit events and transactional outbox. The local authority is a separately provisioned database role.
 
@@ -32,3 +32,7 @@ On a new expanded cluster prepared using engineering/v6/pg.md and roles.sql, cal
     python3 -B -m control --backend linux-dev --renewable-grants --provisioned --tenant-schema expanded
 
 The expanded schema rollback refuses prepaid state. Keep this profile separate from dispatch, hosted identity, pooling and automatic wake. A launch rechecks available time at claim consumption and immediately before starting the Linux monitor. The 14-case integrated run additionally checks CLI startup, migration rollback refusal, remaining launch time and the 200/240 ceiling race on a shared 250-unit task. One 140-unit hold survived, and revocation released both daily and monthly reservations. The SQLite timing fixture now advances the clock after launch to exercise the intended settlement-time quarantine. A separate late claim test proves the new guard prevents launch. Forty regression checks passed with Node 24.
+
+## Pending debit recovery
+
+A completed run enters a measured state under the existing quarantine index. Recorded completions are immutable to the service. The next financial transaction either renews under current authorization or closes without renewal after expiry. Its journal charges the original period. A sweep retries up to 128 pending operations, each under the task lock. The issuer cannot start another job against a pending debit. Retry after a lost response returns without a second posting. An unconfirmed measurement has no automatic release. This is an initial schema for fresh development clusters. Provision from the latest 005 script and never reuse a pilot schema that lacks the completions table.

@@ -6,7 +6,7 @@ import time
 from . import jobs, migration
 from .grants import RenewableService
 from .service import Service, operation
-from .store import need, uid
+from .store import DEN, day, need, uid
 
 
 def install(admin):
@@ -127,3 +127,62 @@ class PgRenewableService(RenewableService):
                 db.execute("INSERT INTO operations VALUES(?,?,'renew',NULL)", (oid,b['id']))
                 return 202,operation(dict(id=oid,box=b['id']))
         return super().write(db,method,path,data,match,task,scopes,now,actor)
+
+    def record_completion(self, oid, lease, stats, stored):
+        """Commit measured work before attempting the financial transaction."""
+        with self.job_tx(oid) as db:
+            j = db.execute("SELECT * FROM jobs WHERE id=? AND lease=? AND state='launched'",
+                           (oid,lease)).fetchone()
+            now = int(self.clock())
+            need(jobs.valid(db,j,now),409,'FENCED')
+            b = db.execute("SELECT * FROM boxes WHERE id=?",(j['box'],)).fetchone()
+            self.grant_deadline(db,b,j['actor'],now)
+            need(b['state']=='READY' and b['hold_day']==day(now),409,'EXPIRED')
+            cpu,wall,peak,code = (stats[k] for k in ('cpu_us','wall_us','peak_kib','exit_code'))
+            need(all(type(v) is int and 0<=v<=10**9 for v in (cpu,wall,peak,stored))
+                 and wall and peak and type(code) is int and code in (0,65,124),503,'METER')
+            need((self.units(cpu,((peak+1023)//1024)*wall)+DEN-1)//DEN<=self.hold,
+                 503,'GRANT_EXCEEDED')
+            db.execute("INSERT INTO vander_prepaid.completions VALUES(?,?,?,?,?,?,?,?)",
+                       (oid,lease,b['hold_day'],cpu,wall,peak,stored,code))
+            db.execute("UPDATE jobs SET state='quarantine',reason='SETTLEMENT_PENDING' WHERE id=?",(oid,))
+            self.audit(db,'worker','measurement-recorded',oid)
+
+    def post_completion(self, oid):
+        """Single transaction per recorded job. Late recovery never renews authority."""
+        with self.job_tx(oid) as db:
+            j = db.execute("SELECT * FROM jobs WHERE id=?",(oid,)).fetchone()
+            if j['state']=='succeeded':
+                return False
+            need(j['state']=='quarantine' and j['reason']=='SETTLEMENT_PENDING',409,'FENCED')
+            row = db.execute("SELECT * FROM vander_prepaid.completions WHERE id=? AND lease=?",
+                             (oid,j['lease'])).fetchone()
+            b = db.execute("SELECT * FROM boxes WHERE id=?",(j['box'],)).fetchone()
+            need(row and row['period']==b['hold_day'] and
+                 self.budget(db,'box/'+b['id'])['held']==self.hold,409,'SETTLEMENT')
+            now = int(self.clock())
+            grant = db.execute('SELECT * FROM active_grants WHERE box=?',(b['id'],)).fetchone()
+            need(grant and grant['actor']==j['actor'],409,'SETTLEMENT')
+            db.execute("INSERT INTO samples VALUES(?,?,?,?,?,?)",
+                       (oid,row['cpu'],row['wall'],row['peak'],row['stored'],row['code']))
+            self.settle(db,b,oid,row['period'],row['cpu'],((row['peak']+1023)//1024)*row['wall'],'linux-dev')
+            db.execute("UPDATE jobs SET state='succeeded',reason=NULL WHERE id=?",(oid,))
+            jobs.append(db,oid,'timeout' if row['code']==124 else 'exit','',row['code'])
+            if (b['state']=='READY' and grant['issued']<=now<grant['deadline']
+                    and day(now)==row['period'] and jobs.valid(db,j,now)):
+                self.renew(db,b['id'],now)
+                db.execute("UPDATE boxes SET touched=? WHERE id=?",(now,b['id']))
+                need(jobs.valid(db,j,int(self.clock())),409,'FENCED')
+            else:
+                fresh = db.execute("SELECT * FROM boxes WHERE id=?",(b['id'],)).fetchone()
+                self.stop(db,fresh,b['state']=='STOPPING' or b['expires']<=now,'recovered')
+            self.audit(db,'worker','settle',oid)
+            return True
+
+    def sweep(self):
+        with self.tx() as db:
+            pending = db.execute("""SELECT id FROM jobs WHERE state='quarantine'
+                AND reason='SETTLEMENT_PENDING' ORDER BY deadline,id LIMIT 128""").fetchall()
+        for row in pending:
+            self.post_completion(row['id'])
+        super().sweep()
