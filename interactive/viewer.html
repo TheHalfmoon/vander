@@ -22,7 +22,7 @@ img{width:100%;border-radius:8px}section,details{padding:16px 0;border-top:1px s
 <output id="status" aria-live="polite">Disconnected</output>
 <img id="frame" hidden alt="Live release form">
 <div id="review-tools" hidden>
-<p>Only synthetic content. Up to 16 frames are kept in memory until access ends.</p>
+<p>Use synthetic content only. Closing the tab stops polling. The server clears up to 16 stored frames on revocation, replacement or the first expiry sweep after access ends.</p>
 <button id="record">Start recording</button><button id="pause" disabled>Pause recording</button>
 <button id="capture">Take screenshot</button><button id="playback">Show last recorded frame</button>
 <img id="still" hidden alt="Selected still image"></div>

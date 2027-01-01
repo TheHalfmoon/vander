@@ -117,9 +117,10 @@ def serve(owner, ready=print, stop=None):
             server.owner = owner
             server.address = "127.0.0.1:" + str(server.server_port)
             server.timeout = .2
-            ready("http://" + server.address)
-            while stop is None or not stop.is_set():
-                server.handle_request()
+            with server.gate.watch_expiry():
+                ready("http://" + server.address)
+                while stop is None or not stop.is_set():
+                    server.handle_request()
         finally:
             server.gate.revoke("lab", "owner", close=True)
             browser.close()

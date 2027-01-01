@@ -1,4 +1,5 @@
 import unittest
+import time
 
 from interactive.session import Session
 
@@ -25,6 +26,28 @@ class Consent(unittest.TestCase):
         self.now = 60
         with self.assertRaises(PermissionError):
             self.gate.frame(*self.args,lambda:self.fail())
+
+    def test_disconnected_recording_is_purged_without_requests(self):
+        with self.gate.watch_expiry():
+            grant = self.gate.invite("t","o","v",scopes=["record"],seconds=60)
+            args = ("t","v",self.gate.exchange("t","v",grant))
+            self.gate.set_recording(*args,True)
+            self.gate.frame(*args,lambda:FRAME)
+            self.assertEqual(self.gate.frames,[FRAME])
+            # Viewer disconnects. No gate calls, including report(), after this point.
+            with self.gate.lock:
+                self.now = 61
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                with self.gate.lock:
+                    if not self.gate.frames:
+                        break
+                time.sleep(.01)
+            with self.gate.lock:
+                self.assertEqual(self.gate.frames,[])
+                self.assertIsNone(self.gate.handle)
+                self.assertFalse(self.gate.recording)
+                self.assertEqual(self.gate.audit[-1][2],"expired")
 
     def test_expired_recording(self):
         grant = self.gate.invite("t","o","v",scopes=["record","input"],seconds=5)

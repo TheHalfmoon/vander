@@ -7,6 +7,7 @@ import hashlib
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 
 
 class Session:
@@ -49,6 +50,27 @@ class Session:
             self.audit.append((now, self.epoch, "expired"))
             self._clear()
         return now
+
+    @contextmanager
+    def watch_expiry(self):
+        """Sweep independently of HTTP traffic, including stalled client sockets."""
+        stop = threading.Event()
+
+        def sweep():
+            while not stop.wait(0.1):
+                with self.lock:
+                    try:
+                        self._now()
+                    except PermissionError:
+                        return  # Closed or clock regression already purged the session.
+
+        worker = threading.Thread(target=sweep, name="session-expiry", daemon=True)
+        worker.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            worker.join()
 
     def _owner(self, tenant, actor):
         self._now()
