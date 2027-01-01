@@ -150,8 +150,17 @@ class PackageNetwork:
                     body = self.edge.package(self.workload, self.principal, token,
                                              MIRROR, ("192.0.2.17",))
             self.events["package-allow" if body else "package-deny"] += 1
+            with self.edge.db:
+                self.edge._audit(self.workload, "mirror-authorized", bool(body), len(body or b""))
             if body:
-                conn.sendall(body)
+                try:
+                    conn.sendall(body)
+                except OSError:
+                    with self.edge.db:
+                        self.edge._audit(self.workload, "mirror-send-failed", False)
+                    raise
+                with self.edge.db:
+                    self.edge._audit(self.workload, "mirror-sent", True, len(body))
 
     def probe(self, packet):
         with self._probe_lock:

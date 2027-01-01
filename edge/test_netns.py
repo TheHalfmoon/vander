@@ -59,6 +59,26 @@ class NamespaceTests(unittest.TestCase):
             self.assertFalse(net.worker.is_alive())
             self.assertEqual([net.proxy.fileno(), net.dns.fileno(), net.channel.fileno()], [-1] * 3)
 
+    def test_dns_wire_and_failed_transfer(self):
+        import struct
+        from unittest.mock import Mock
+        net = self.start("blue")
+        net.probe(b"T"+REQUEST)
+        net.configure(True)
+        packet = net.probe(b"Dab"+QUESTION)[1:]
+        self.assertEqual(struct.unpack("!HHHHHH",packet[:12]), (0x6162,0x8500,1,1,0,0))
+        self.assertEqual(struct.unpack("!HHHIH4s", packet[-16:]),
+                         (0xc00c,1,1,0,4,socket.inet_aton("127.0.0.1")))
+        conn = Mock()
+        conn.recv.side_effect = [REQUEST,b""]
+        conn.sendall.side_effect = BrokenPipeError()
+        with self.assertRaises(BrokenPipeError):
+            net._deliver(conn)
+        self.assertEqual(self.edge.db.execute("select used from transfers").fetchone()[0],17)
+        events = self.edge.db.execute("select event,allowed,size from audit where event like 'mirror-%' order by id").fetchall()
+        self.assertEqual(events,[("mirror-authorized",0,0),("mirror-authorized",1,17),
+                                 ("mirror-send-failed",0,0)])
+
     def test_pin_and_invalid_requests(self):
         net = self.start("blue")
         net.configure(True)
